@@ -1,0 +1,18 @@
+[
+  ".github/workflows/font-ab-closed-once-20261128.yml",
+  "tools/font-ab-closed/README.md",
+  "tools/font-ab-closed/added-paths.json",
+  "tools/font-ab-closed/admission.mjs",
+  "tools/font-ab-closed/assets/LICENSE.txt",
+  "tools/font-ab-closed/assets/font.woff2",
+  "tools/font-ab-closed/config.mjs",
+  "tools/font-ab-closed/control.mjs",
+  "tools/font-ab-closed/entry.mjs",
+  "tools/font-ab-closed/fixture.mjs",
+  "tools/font-ab-closed/gateway.mjs",
+  "tools/font-ab-closed/native.mjs",
+  "tools/font-ab-closed/record.mjs",
+  "tools/font-ab-closed/source-pins.json",
+  "tools/font-ab-closed/test.mjs",
+  "tools/font-ab-closed/unit.mjs"
+]

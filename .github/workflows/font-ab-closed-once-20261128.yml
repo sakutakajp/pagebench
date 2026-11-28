@@ -1,0 +1,58 @@
+name: One-time closed WOFF2 pause A B comparison
+on:
+  push:
+    branches: [diag/font-ab-closed-once-20261128]
+    paths: [.github/workflows/font-ab-closed-once-20261128.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-font-ab-closed-once-20261128
+  cancel-in-progress: false
+jobs:
+  closed:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/font-ab-closed-once-20261128' &&
+      github.run_attempt == 1 &&
+      github.event.created == true &&
+      github.event.forced == false &&
+      github.event.deleted == false &&
+      github.event.head_commit.message == 'diagnostic: closed WOFF2 pause A B comparison once (20261128-ap1)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Existing locked dependencies without scripts or browser download
+        working-directory: tools/lighthouse-once
+        run: npm ci --ignore-scripts
+      - name: Node24 original and A B controls
+        run: node tools/font-ab-closed/unit.mjs node24 >/dev/null 2>&1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Node22 original and A B controls
+        run: node tools/font-ab-closed/unit.mjs node22 >/dev/null 2>&1
+      - name: Exact admission then Node transport and isolated native A B cells
+        env:
+          CHROME_PATH: /opt/google/chrome/chrome
+        run: node --unhandled-rejections=strict tools/font-ab-closed/entry.mjs --closed-once >/dev/null 2>&1
+      - name: Fixed evidence only even on failure
+        if: always()
+        run: node tools/font-ab-closed/entry.mjs --publish 2>/dev/null
+      - name: Fixed counters and enum receipts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-ab-closed-fixed-20261128-ap1
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            font-ab-units.json
+            font-ab-fixed.json
