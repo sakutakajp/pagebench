@@ -1,0 +1,6 @@
+{
+  ".github/workflows/terminal-projection-closed-once-20261130.yml": "a73352d7699bb428e5c66c5759a2f483e2ce4a80cce2acb7a7ac90a30e488cd6",
+  "tools/terminal-projection/closed.py": "3dc580bd8c63fe016f288fbdf2198fa6ecdfedcf98b1549e080ff6d9350758c4",
+  "tools/terminal-projection/controls.py": "6cfc992c9ed6b31f6e50c4e405315894d5487c1a721179e8fd7d336c68462a43",
+  "tools/terminal-projection/projection.py": "b71c504711997964f6c4ed826913d102f8ab6d488bc98ded027dc128eb24138f"
+}
