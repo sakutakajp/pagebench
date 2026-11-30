@@ -1,0 +1,11 @@
+{
+  ".github/workflows/single-page-audit-closed-once-20261130.yml": "61e7422f21a72e65ad0b7ee93c80d779e5dd61ebe3c670783e51d48f58c5385b",
+  "tools/single-page-audit/README.md": "543b81d11c608586da0c40694118c56543225005afbb60f786b35e1b57705b93",
+  "tools/single-page-audit/audit.mjs": "7ba54ed3a31be004e06668bda6f2daf9028022580bd070f1a0492a57376a5fcb",
+  "tools/single-page-audit/audit.test.mjs": "6e2168f0c37cb87f4e334ffed5d4a1f2db3e9d0456e517ccb0951792461f77f1",
+  "tools/single-page-audit/authority.py": "b45ad59ea0e48fc4e9f4e6ec025dc01b728bded5f78316c74925b3c5da18064f",
+  "tools/single-page-audit/controls.py": "23fe003070a8ab6bbfad181d09925e1a2b086f4eafc04c4df1b895d8ae26a77f",
+  "tools/single-page-audit/entry.py": "e5bb93587df91869c1859f9715b4382d57674f17a3608a8e4d5257bfb973bffe",
+  "tools/single-page-audit/peer.py": "b479348d92cbf69ae2cc323bd3f0efe40ba6faeacfe407a4317bc5d7538b00d1",
+  "tools/single-page-audit/single.py": "b6678b34e41409b8ac508c53b6dabda35985e384d81b99fac48ba5ff379f35bd"
+}

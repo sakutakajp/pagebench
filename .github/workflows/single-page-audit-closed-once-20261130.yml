@@ -1,0 +1,61 @@
+name: Closed isolated single-page Lighthouse audit
+on:
+  push:
+    branches: [diag/single-page-audit-closed-once-20261130]
+    paths: [.github/workflows/single-page-audit-closed-once-20261130.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-single-page-audit-closed-once-20261130
+  cancel-in-progress: false
+jobs:
+  closed:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/single-page-audit-closed-once-20261130' &&
+      github.run_attempt == 1 && github.event.created == true &&
+      github.event.forced == false && github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: audit one isolated fixture page (20261130)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Closed local controls
+        run: /usr/bin/python3 -I -B tools/private-root-canary/controls.py
+      - name: Private mount controls
+        run: /usr/bin/python3 -I -B tools/private-run-view/controls.py
+      - name: Root-relative mount controls
+        run: /usr/bin/python3 -I -B tools/checked-view-write/controls.py
+      - name: Select an installed tested Node
+        shell: bash
+        run: |
+          for dir in "$(dirname "$(command -v node)")" "$RUNNER_TOOL_CACHE/node/22.19.0/x64/bin" "$RUNNER_TOOL_CACHE/node/24.19.0/x64/bin"; do
+            if [[ -x "$dir/node" && -x "$dir/npm" ]] && "$dir/node" -e "process.exit(['22.19.0','24.19.0'].includes(process.versions.node)?0:1)"; then
+              echo "$dir" >> "$GITHUB_PATH"
+              exit 0
+            fi
+          done
+          echo NODE_VERSION
+          exit 1
+      - name: Install pinned Lighthouse on the controller
+        working-directory: tools/lighthouse-once
+        run: |
+          node -e "if (!['22.19.0', '24.19.0'].includes(process.versions.node)) process.exit(1)" || { echo NODE_VERSION; exit 1; }
+          npm ci --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null 2>&1 || { echo DEPENDENCY_SETUP; exit 1; }
+      - name: Verify closed broker controls
+        run: /usr/bin/python3 -I -B tools/component-group/controls.py
+      - name: Single-page controls
+        run: /usr/bin/python3 -I -B tools/single-page-audit/controls.py
+      - name: Offline Lighthouse and trace controls
+        run: node --test tools/single-page-audit/audit.test.mjs >/dev/null 2>&1 || { echo AUDIT_CONTROLS; exit 1; }
+      - name: Probe then measure the isolated fixture
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/single-page-audit/entry.py --closed
