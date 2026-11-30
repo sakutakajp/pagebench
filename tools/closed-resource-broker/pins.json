@@ -1,0 +1,13 @@
+{
+  "tools/closed-resource-broker/broker.mjs": "a25b75b7ddd18858d016b54f1d41d3f5599b2c7167f3b61b56eaf1310dc28f0a",
+  "tools/closed-resource-broker/broker.test.mjs": "4e261eb94afb09cbb2c872f59a967be84e3911954d4183570a0d6d2e15c10731",
+  "tools/closed-resource-broker/ci.mjs": "407ec1962988f2f7ca128ca091979f325b21b63d489fecb8332503924e2b4b71",
+  "tools/closed-resource-broker/ci.test.mjs": "da66165cc70f48e906aa7eba38bd73157431f72bc8b73ac84eddc8a045bc9c12",
+  "tools/closed-resource-broker/gateway.mjs": "d49f9a3260639ff17a8e1f00d35222029e5751d6f4cb9a532e3fc848c63fa4ea",
+  "tools/closed-resource-broker/measure.mjs": "b46fdccb2ad10edfd337f5832af54c645664ca1b36346c735894bc304769b343",
+  "tools/closed-resource-broker/report.mjs": "b9c71c90435148e946dde0a073f10be18b114b56a7b5fcb04f7462bac1d5db01",
+  "tools/closed-resource-broker/resources.mjs": "ddc83f1cf01f5ed8d959dfeac161695e277ad23ad3c4698c54bf0f362e7f009f",
+  "tools/closed-resource-broker/source.mjs": "b904212e6f2369f1bb674325797b4873d161d863b62cf3674f7daf8065943efe",
+  "tools/closed-resource-broker/worker.mjs": "8e81df21f0c8af162dfc83a18cf92fe21d5fe7d28a8fd816c7669c64646b4137",
+  ".github/workflows/uniform-broker-closed-once-20261130.yml": "71b76dc31a8fc5bde9062285b92968020f786c4992feab053587945b3da1bdc3"
+}

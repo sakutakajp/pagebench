@@ -1,0 +1,50 @@
+name: Closed mobile Lighthouse through a private HTTP broker
+on:
+  push:
+    branches: [diag/uniform-broker-closed-once-20261130]
+    paths: [.github/workflows/uniform-broker-closed-once-20261130.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-uniform-broker-closed-once-20261130
+  cancel-in-progress: false
+jobs:
+  broker:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/uniform-broker-closed-once-20261130' &&
+      github.event.created == true && github.event.forced == false && github.event.deleted == false &&
+      github.run_attempt == 1 &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: exercise uniform closed HTTP broker once (20261130)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Install pinned dependencies
+        working-directory: tools/lighthouse-once
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools/closed-resource-broker/ci.mjs node24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+      - run: node tools/closed-resource-broker/ci.mjs node22
+      - name: Closed brokered renderer and trace
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: node tools/closed-resource-broker/ci.mjs measure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: closed-uniform-broker-fixed
+          path: closed-uniform-broker.json
+          if-no-files-found: error
+          retention-days: 1
