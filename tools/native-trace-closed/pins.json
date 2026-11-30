@@ -1,0 +1,16 @@
+{
+  ".github/workflows/native-trace-closed-once-20261130.yml": "87bf773d19f0637e7b274ddde1e49603179a022400cd449e21192b5478fd6dd3",
+  "tools/native-trace-closed/budget.mjs": "81617c84f54c817e74ca71cc5b23acc5502c7c50eca52c612b922e7919b850ed",
+  "tools/native-trace-closed/budget.test.mjs": "c46aaa0289add6c75354b599b0eaa72dd8ca3fe8c4f27455f53f2c97a5b9faa8",
+  "tools/native-trace-closed/child.mjs": "4575755e1aee2892e22c2fa350348a007c62837f258c3c22d52f936f850b8a4a",
+  "tools/native-trace-closed/denial.test.mjs": "1b89dd7a730f18b122d96424940ac626daaf2c38530a5a12e0036c70fcbdb2bc",
+  "tools/native-trace-closed/entry.mjs": "6a8996989bef193f1cf462cc6f719e178a221972dc48dd70f2d4d7e27b11c115",
+  "tools/native-trace-closed/entry.test.mjs": "b8e3d2d30b1ba5d1da1c9de129dc5b6a3829ee06720367cabfd0d669fa94639f",
+  "tools/native-trace-closed/fixtures.mjs": "cfd54626d91d723ec2963f8cdd8a0822a438c170111e8a6ea7aee432ae8a459f",
+  "tools/native-trace-closed/native.mjs": "272584d5b2c202ec24c91eb4367d7d67f8886f35d7902c1abce459587171544f",
+  "tools/native-trace-closed/native.test.mjs": "415e38762115cd9a23df24767a0171da509d1db717ae63b0883f448d1eb97f6f",
+  "tools/native-trace-closed/prefetch.mjs": "a46019b455263b0e9085450e0178cc40d6626a087657da30ac3e5585b6fede77",
+  "tools/native-trace-closed/private-denials.mjs": "30587d61d003ed39f033677f3bdf73b3e5281c5215891576d6c4c7b6fe763ea5",
+  "tools/native-trace-closed/protocol.mjs": "d26018f012d4d1d102a6b3a2429cf78f1149b7277cc29b0601a979376ee65eec",
+  "tools/native-trace-closed/unit.mjs": "e7662e9d38e083d549fa24fba6970fb953b22092e1d6c06ce861c583507eb6c7"
+}
