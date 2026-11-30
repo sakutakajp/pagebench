@@ -1,0 +1,8 @@
+{
+  ".github/workflows/pregrant-readback-closed-once-20261130.yml": "cfba4438ef8430743778fdc675b89cc833e679fcfce84c60d1222f7f2eab20a5",
+  "tools/pregrant-readback/README.md": "0abb2f698a1813de5b5c15acee12f500a5fdd1d30c7d2284112622d81f92c4ea",
+  "tools/pregrant-readback/controls.py": "fa40b428408439cef96fbd5fcea36622c4106c626fe31327781d80b5ce9dfa47",
+  "tools/pregrant-readback/entry.py": "97a7b7b39357cc43580cffb54936c7a6dde0760c0408292d88372dd133fb7e53",
+  "tools/pregrant-readback/peer.py": "2d5f7b9f496fac7afee5dc542267f14282fc913c6c340a302cbd318487433779",
+  "tools/pregrant-readback/reconcile.py": "f0bac9353993443e04c8519274a1c4bf041abdb5787d4b8fbdaec8492fa99b13"
+}
