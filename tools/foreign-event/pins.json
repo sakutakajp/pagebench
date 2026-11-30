@@ -1,0 +1,13 @@
+{
+  ".github/workflows/foreign-event-ja-once-20261130.yml": "b8018ec69743f56120088d65af886f5574313b5bf85c56b41cca9c50783f931d",
+  "tools/foreign-event/broker.mjs": "a0537e7b7921a93982e649a9e4c0bc748367af1f2d73626587df733b4d7ed736",
+  "tools/foreign-event/controls.py": "ea48fef1bb3248ac7359aaa3acdd91363fde432d7f7968cf49755d6acfc83c52",
+  "tools/foreign-event/event_evidence.py": "b04e5837f6784c409c8c061e7368f444c74185b825ac57847a3bdf32d9964178",
+  "tools/foreign-event/jit.mjs": "855bb9dca4a9e0ae5ad0af7ec161d8b3ac375d2efb39bd94beefc5f60e588e77",
+  "tools/foreign-event/jit.test.mjs": "cae6072f1a4d96a8fcd6dffcd99abbaaf6df04c11ee11a86287eaeb3d64e2f3e",
+  "tools/foreign-event/launch.py": "cd0e41bab301348343cce0b262e7a09eaf29dc41919ec0cc7826bd60b7758d9c",
+  "tools/foreign-event/owner.mjs": "c5f7377220799013006bcb69215f4b0466e88af0dc1a7a37ae2dec626f25e881",
+  "tools/foreign-event/owner.test.mjs": "79741dde7fa467091497445b206c6adb7e9211f7bce72c3c6dff1b706b4d2105",
+  "tools/foreign-event/owner_controls.py": "4176a7f8051b7cf1b7b5a30039a921db5fc284a1189eba6d5ffecb682c145b5e",
+  "tools/foreign-event/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
