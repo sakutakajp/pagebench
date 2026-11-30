@@ -1,0 +1,9 @@
+{
+  ".github/workflows/page-capability-closed-once-20261130.yml": "55eda179e7c246ddb0eda8bf5facaa74beaf8c021e0d1682b172f4a20f88f751",
+  "tools/page-capability/README.md": "1832761624aba1c2d29fce17ee69025821b9b031ccd1e502424a91d1572b5b69",
+  "tools/page-capability/boundary.py": "8898b4b5d79e9e0124cc4ecfdc038fbb1dc295cd60624b34e71e3b506f9ec174",
+  "tools/page-capability/controls.py": "a9f57dd5dd17cb7684a0f4fb667ec748c044fcf9193faf26b304423682d6f9e4",
+  "tools/page-capability/peer.py": "7eea31fd38ccd58132a2932e170e21d9d1907e295459c8689fc8c80dc9e8b6a1",
+  "tools/page-capability/run.py": "0ee891f1574b239e625554855df7dc36bdd8681ec2589849d3881e1ae6209cff",
+  "tools/page-capability/wrapper.py": "332150abe7ad1e6397f53a66f057d156d5ea0abcc27d501243ec269485a613fb"
+}
