@@ -1,0 +1,216 @@
+[
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "User-Agent": "inert"
+      },
+      "referrerPolicy": "strict-origin"
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "User-Agent": "inert"
+      },
+      "referrerPolicy": "no-referrer-when-downgrade"
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "User-Agent": "inert"
+      },
+      "referrerPolicy": "no-referrer"
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "User-Agent": "inert"
+      },
+      "referrerPolicy": "same-origin"
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "User-Agent": "inert"
+      },
+      "referrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {}
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "Origin": "https://staging.hirameki.dev",
+        "Referer": "https://staging.hirameki.dev/"
+      }
+    },
+    "reason": null
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": "https://staging.hirameki.dev/ja/"
+      }
+    },
+    "reason": null
+  },
+  {
+    "request": {},
+    "reason": "LOCAL_HEADERS_ABSENT"
+  },
+  {
+    "request": {
+      "headers": null
+    },
+    "reason": "LOCAL_HEADERS_TYPE"
+  },
+  {
+    "request": {
+      "headers": []
+    },
+    "reason": "LOCAL_HEADERS_TYPE"
+  },
+  {
+    "request": {
+      "headers": {
+        "origin": "null"
+      }
+    },
+    "reason": "LOCAL_ORIGIN_MISMATCH"
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "about:client"
+      }
+    },
+    "reason": "LOCAL_REFERER_MISMATCH"
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "inert"
+      }
+    },
+    "reason": "LOCAL_REFERER_MISMATCH"
+  },
+  {
+    "request": {
+      "headers": {
+        "Referer": "",
+        "referer": ""
+      }
+    },
+    "reason": "HEADER_DUPLICATE"
+  },
+  {
+    "request": {
+      "headers": {
+        "Cookie": "inert"
+      }
+    },
+    "reason": "CREDENTIAL"
+  },
+  {
+    "request": {
+      "headers": {
+        "Host": "inert"
+      }
+    },
+    "reason": "HEADER_AUTHORITY"
+  },
+  {
+    "request": {
+      "headers": {
+        "X-Private": "inert"
+      }
+    },
+    "reason": "LOCAL_HEADER_UNREVIEWED"
+  },
+  {
+    "request": {
+      "headers": {
+        "accept": "a\nb"
+      }
+    },
+    "reason": "HEADER_SYNTAX"
+  },
+  {
+    "request": {
+      "headers": {
+        "Authorization": "inert"
+      }
+    },
+    "reason": "CREDENTIAL"
+  },
+  {
+    "request": {
+      "headers": {
+        "Origin": null
+      }
+    },
+    "reason": "HEADER_SYNTAX"
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": ""
+      }
+    },
+    "reason": "LOCAL_EMPTY_REFERRER_POLICY"
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": ""
+      },
+      "referrerPolicy": "unsafe-url"
+    },
+    "reason": "LOCAL_EMPTY_REFERRER_POLICY"
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": ""
+      },
+      "referrerPolicy": "origin"
+    },
+    "reason": "LOCAL_EMPTY_REFERRER_POLICY"
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": ""
+      },
+      "referrerPolicy": []
+    },
+    "reason": "LOCAL_EMPTY_REFERRER_POLICY"
+  },
+  {
+    "request": {
+      "headers": {
+        "referer": ""
+      },
+      "referrerPolicy": "origin-when-cross-origin"
+    },
+    "reason": "LOCAL_EMPTY_REFERRER_POLICY"
+  }
+]
