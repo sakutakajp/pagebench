@@ -1,0 +1,140 @@
+"""Two isolated invocations in one job. No scoring artifact exists on a failed gate."""
+from pathlib import Path
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import time
+
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent/'blank-css'))
+import closed
+sys.path[:0]=[str(HERE),str(HERE.parent/'brokered-staging')]
+from measure import Broker,Measure
+from burst import native_gate
+from stage_single import auditor
+from authority import require
+from runtime import Stop
+
+from closed_projection import ProjectedMeasure
+closed.collector.Measure=ProjectedMeasure
+
+service=closed.service
+service.HERE=HERE
+service.DIR="tools/observed-prefetch/"
+service.BRANCH="diag/observed-prefetch-ja-once-20261130"
+service.PARENT="b104f167e0fefc1161ece8b75efaa2488c0528f4"
+service.SUBJECT="measurement: require witnessed natural prefetch before staging (20261130)"
+service.WF=".github/workflows/observed-prefetch-ja-once-20261130.yml"
+BINARY="08d5a3fba3197010b28113da201bd31a49b4439619dbf558f8040e4015c787bb"
+SETTINGS="e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84"
+CHECKS="same_run_closed same_binary one_use_admission sandbox exact_scope request_policy egress_policy pause_limit shared_inflight_limit natural_prefetch denial_record_complete main_document visible_expected_page font_integrity trace_complete lhr_valid settings_verified physical_cleanup".split()
+from pair_facts import PY_FAULTS, JS_FAULTS
+STOPS=closed.collector.LABELS|PY_FAULTS|JS_FAULTS|set("OP_TOTAL_LIMIT OP_ACTIVE_LIMIT FIRST_PREFETCH_PROOF BURST_PREFETCH_PROOF BURST_PROOF EXTRA_UNBOUND PAUSE_TOTAL REQUEST_TOTAL HALF_TIMEOUT HALF_MEMORY QUEUE_MEMORY QUEUE_DEADLINE PERMIT_DEADLINE PERMIT_STATE PAIR_MESSAGE DUPLICATE_MEMBER HEADER_DUPLICATE HEADER_SYNTAX HEADER_AUTHORITY HEADER_PURPOSE HEADER_SHAPE HEADER_COVERAGE ARGS READBACK JIT EXPIRED CONSUMED BIND VISIBLE REQUEST BODY METHOD REDIRECT MIME TLS HEADERS DNS STOPPED ORIGIN BEACON OWNER FRAME PAIR REPLAY LIMIT NAVIGATION CANCELLED BYTES RESPONSE_HEADERS ENCODING HTTP_STATUS HOP_HEADERS TRUNCATED REFERER UA UPGRADE TRANSPORT CONNECTION_LIMIT CREDENTIAL SCOPE CLEANUP NETWORK_GAP RESPONSE UNMATCHED BROKER_BIND BROKER_CLEANUP BROKER_IO BROKER_LIMIT PAGE_ERROR TRACE_BIND CLOSE_STATE CLOSE_UNSETTLED CLOSE_EVENT".split())
+def identity():
+    run=os.environ.get('GITHUB_RUN_ID','')
+    require(re.fullmatch('[1-9][0-9]{0,14}',run) and os.environ.get('GITHUB_JOB')=='staging','ADMISSION')
+    return {'run':run,'head':os.environ['GITHUB_SHA'],'attempt':1,'job':'staging','closed':True}
+
+def private_write(path,body):
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as f:
+        f.write(body);f.flush();os.fsync(f.fileno())
+    require(path.read_bytes()==body,'READBACK')
+
+def require_prefetch_views(views):
+    require(views=={'network':'Other','fetch':'Fetch','pauseMarked':True},'FIRST_PREFETCH_PROOF')
+
+def valid_closed(result):
+    p,m=result['probe'],result['measurement']
+    for row in (p,m):
+        require(row['binary']==BINARY and row['chrome']=='Chrome/158.0.8127.36' and
+                all(row[k] is True for k in ('inside_boundary','page_bound','clean_protocol','unit_collected','root_removed'))
+                and row['unit_exit']=='CLEAN' and row['shutdown']['eof'] and not any(row['paths'].values()),'PROCESS_BARRIER')
+    require(p['renderer_sandbox'] and not p['reads'] and m['trace_closed'] and m['trace_bytes']>0 and
+            m['reads']==m['acks']==m['finished']==m['terminals']==m['pauses']==5 and m.get('headerProjection')=={'pairs':5,'marked':1} and m['marked']==1 and m['custom_font']
+            and m['source_closed'] and m['source_removed'] and closed.collector.valid_report(result['fixture']),'REPORT_BOUNDARY')
+
+def use_once(directory,scope):
+    require((directory/'closed.json').is_file() and (directory/'jit.json').is_file(),'JIT')
+    closed_record=json.loads((directory/'closed.json').read_bytes())
+    witness=closed_record.get('pairWitness')
+    require(witness=='OTHER_FETCH' and closed_record=={**scope,'pairWitness':witness},'JIT')
+    grant=json.loads((directory/'jit.json').read_bytes())
+    issued=grant.pop('issued',None)
+    require(grant==closed_record and type(issued) is int and 0<=time.time()*1000-issued<=30000,'JIT')
+    try:private_write(directory/'consumed',b'1')
+    except FileExistsError:raise Stop('CONSUMED') from None
+    return witness
+
+def artifact(row,report,art,scope):
+    t=row['producer'];o=report['observations'];n=o['pauses']
+    require(all(row[k] is True for k in ('inside_boundary','page_bound','rendered','custom_font','trace_closed',
+            'clean_protocol','unit_collected','root_removed','source_closed','source_removed')) and row['unit_exit']=='CLEAN'
+            and row['shutdown']['eof'] and row['binary']==BINARY and row['chrome']=='Chrome/158.0.8127.36'
+            and row['trace_bytes']>0 and not any(row['paths'].values()) and row['cdp_denied']==0
+            and t['brokerClosed'] and t['denials']==[] and t['http']==t['ack']==t['finished']==row['reads']==row['pauses']==n
+            and 1<=n<=400 and 1<=t['peak']<=6 and 1<=o['complete_fonts']==o['expected_fonts']<=n
+            and report['version']=='13.6.0' and report['traceFrameMatched'] and report['settingsDigest']==SETTINGS
+            and report['profile']=='STAGING_BROKER_MOBILE_SIMULATED_V3'
+            and (report['rttMs'],report['throughputKbps'],report['cpuSlowdownMultiplier'])==(300,800,6),'REPORT_BOUNDARY')
+    metric={'first-contentful-paint':'fcp_ms','largest-contentful-paint':'lcp_ms','speed-index':'speed_index_ms',
+            'total-blocking-time':'tbt_ms','cumulative-layout-shift':'cls'}
+    score=report['performance']
+    require(type(score) in (int,float) and 0<=score<=1 and set(report['metrics'])==set(metric)
+            and all(type(v) in (int,float) and math.isfinite(v) and v>=0 for v in report['metrics'].values()),'LH_METRIC')
+    return dict(repository='sakutakajp/pagebench',target='STAGING_JA',method='PAGEBENCH_BROKERED_MOBILE_SIMULATED_V3',
+                kind='PAGEBENCH_CLI_LIVE_ADOPTED_V1',attempt=1,run_id=scope['run'],job_key=scope['job'],head_sha=scope['head'],
+                measured_utc=art['fetchTime'],performance_raw=score,performance_100=math.floor(score*100+.5),
+                metrics={metric[k]:v for k,v in report['metrics'].items()},checks={k:'PASS' for k in CHECKS},
+                observations=dict(main_navigations=1,main_http=200,**o,peak_inflight=t['peak'],refusals=0,pending=0,unaccounted=0),
+                settings_sha256=SETTINGS,lighthouse=report['version'],chrome=row['chrome'],chrome_sha256=BINARY,
+                trace_sha256=t['traceDigest'],trace_bytes=row['trace_bytes'],upstream_bytes=t['externalBytes'],
+                broker_wait_us_sum=t['brokerWaitUs'],marked_prefetch=t['marked'],revision_status='UNKNOWN',revision=None)
+
+def main():
+    row=None;closed_proof=None;status='UNKNOWN';phase='ADMISSION'
+    try:
+        require(len(sys.argv)==2 and sys.argv[1] in ('--closed','--staging'),'ARGS')
+        service.admission();scope=identity();directory=Path(os.environ['RUNNER_TEMP'])/('pagebench-staging-'+scope['run'])
+        if sys.argv[1]=='--closed':
+            directory.mkdir(mode=0o700);phase='CLOSED_NATIVE';result={}
+            closed.collector.collect(result);valid_closed(result)
+            m=result['measurement'];closed_proof={'rendererSandbox':True,'sameBinary':True,'reads':m['reads'],'acks':m['acks'],
+                'terminals':m['terminals'],'prefetch':m['marked'],'customGlyphs':m['custom_font'],'traceBytes':m['trace_bytes'],'bothClean':True,'headerProjection':m['headerProjection']}
+            phase='CLOSED_QUEUE'
+            views=m['prefetchViews'];closed_proof['prefetchViews']=views
+            require_prefetch_views(views)
+            row=service.receipt();closed_proof['burst']=native_gate(service,BINARY,row,'OTHER_FETCH');row=None
+            # Live can use the directional projection only after BOTH independent native fixtures prove it.
+            scope['pairWitness']='OTHER_FETCH'
+            private_write(directory/'closed.json',json.dumps(scope,separators=(',',':')).encode())
+        else:
+            phase='JIT';witness=use_once(directory,scope)
+            phase='STAGING';Broker.grant={**scope,'binary':BINARY,'pairWitness':witness};row=service.receipt();holder=[]
+            def create(*args):
+                w=Measure(*args);w.witness=witness;holder.append(w);return w
+            service.Wire=create;service.exercise(row)
+            phase='AUDIT';art=holder.pop().artifacts
+            record=artifact(row,auditor('--audit',art),art,scope)
+            del art
+            data=auditor('--encode',record,raw=True)
+            require(0<len(data)<=16384,'REPORT_BOUNDARY')
+            private_write(directory/'pagebench-cli-measurement-v1.json',data)
+        status='PASS'
+    except Stop as e:status=str(e) if str(e) in STOPS else 'UNKNOWN'
+    except Exception:pass
+    # Only controller-generated enums/aggregates are projected; never browser strings.
+    safe={'phase':phase,'status':status}
+    if closed_proof:safe['closedProof']=closed_proof
+    if row:
+        safe['dispositionsSent']=row['cdp_denied'];safe['paths']=row['paths']
+        safe['pathCoverage']='RECONCILED' if status=='PASS' else 'OBSERVED_ONLY'
+        safe['unitCollected']=row['unit_collected'];safe['rootRemoved']=row['root_removed']
+        if 'producer' in row:safe['network']={k:v for k,v in row['producer'].items() if k!='traceDigest'}
+    print(json.dumps(safe,separators=(',',':')),flush=True)
+    return int(status!='PASS')
+
+if __name__=='__main__':sys.exit(main())
