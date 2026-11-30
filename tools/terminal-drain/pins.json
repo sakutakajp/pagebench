@@ -1,0 +1,6 @@
+{
+  ".github/workflows/terminal-drain-closed-once-20261130.yml": "c82909d75ee03eb46d0cafd101fc7c912cf36f0cbe40f81c27b7f2215034bebf",
+  "tools/terminal-drain/controls.py": "307cadfffbd1d5bac7e7281e40636b8b24786190a5a375ea0ddf31a49b4fb516",
+  "tools/terminal-drain/entry.py": "d49557fad9aead0682b1c59c73120a6d2894516b942de992387e73113f6f50c9",
+  "tools/terminal-drain/shutdown.py": "e0c853ee869e41b6933d4ec83afcf576b7bde9e2113b7c2e07bdd758d2c10345"
+}
