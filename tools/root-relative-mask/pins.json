@@ -1,0 +1,7 @@
+{
+  ".github/workflows/root-relative-mask-closed-once-20261130.yml": "1a58abce43d4048c2aa0e429c871f910725c30dddd8f6f2ec04f9f7b1d3b4f4e",
+  "tools/root-relative-mask/controls.py": "e9f2e1d58ea2d21b770faa91fea3ad9ad13b793b9173a165cf1474278f006ff6",
+  "tools/root-relative-mask/inside.c": "46c06e6f4982c457cc6fe143e9d3004ab69c1a12f3219a595fba381c75f043db",
+  "tools/root-relative-mask/run.py": "bd5b052c292948a2578085c6a6ce558f483ebbc37acb1cb2ee686a6c70affd1b",
+  "tools/root-relative-mask/view.h": "060f316b8cc1479a505685f3aba5610ebf4b3839daee875e3f4839be372ca524"
+}
