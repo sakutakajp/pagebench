@@ -1,0 +1,22 @@
+{
+  ".github/workflows/projected-headers-ja-once-20261130.yml": "38e442dfe10c7269c5c87883687034e2aed19a82a21adcb99fb7b6c9870802a7",
+  "tools/projected-headers/broker.mjs": "1fbda0897fa6bfc91f2aabccc193f9759ae952e6b1dadab9dee47b969750085b",
+  "tools/projected-headers/closed-proof.mjs": "6ef7758c41253b24c0fd8b45ebe044cd2dd83d073a7bbc9f180713420a4ae086",
+  "tools/projected-headers/closed_projection.py": "6973480533a8ad32abe46375d34daf2ff339ede8d3b631358c375208148c0a48",
+  "tools/projected-headers/contract.mjs": "9082d712d39aa1367036654e9e3e4a344ac5b890ea02107c57662dfaad0c9e95",
+  "tools/projected-headers/controls.py": "4eb3cafe7880c202a3c882091ef80feb52d63e4dc0c9b071a7357fa578d045cf",
+  "tools/projected-headers/fixture-source.mjs": "b2e2c28ee9b36685a23e7e823a07fa38861f73e9bdb1623e08fc6fa5a3dd2bdd",
+  "tools/projected-headers/headers.mjs": "718c1d579e341b7b100b7cd096893be1ce0848b0a89f70ddd8f827231ef3b866",
+  "tools/projected-headers/headers.test.mjs": "dbda6689f8e930b2944e98b4f78db67ea2868cd69126aa851ce30ddfc1bb86d4",
+  "tools/projected-headers/https.mjs": "bb109641f48dc03275c056ee13a8c6e56a152965c0eeec76b94831d29435d0bf",
+  "tools/projected-headers/jit.mjs": "1918b211c51fdac5136b0e9010ee800ca2b79d430d513d153eed730f0f339a2d",
+  "tools/projected-headers/jit.test.mjs": "9c6bb44bc4a6d77a5ddea6e0143bc7a047197bc2a45f617666e1100b3b240c0d",
+  "tools/projected-headers/measure.py": "b4c7824d6b0e77b133f988f5b032a2f2c268e48bb8717f847cf8d6d55581aa6b",
+  "tools/projected-headers/operations.mjs": "5ec6bb76bcc46df7342898e6a10dafdfbbf841ec54297c5cd8d5a14dc8815667",
+  "tools/projected-headers/producer.py": "042d3a427a90ac06b250f5eb6f60502cf8922e03384c746013c626281ef40ee5",
+  "tools/projected-headers/projection_controls.py": "bfcbe574d61cde83c25b7af56c03ceb611c5a8ae0a99ac1435e2d32fc0e292b1",
+  "tools/projected-headers/safe_headers.py": "b012babb0068ff2581f8c6586d834b39a98fdf999664f45058cabc9921482e9c",
+  "tools/projected-headers/stage-audit.mjs": "34b7ef23fa12c1aa9dee12e0315fa6a655d11b37480ac1af573c6d74e9527cec",
+  "tools/projected-headers/stage_single.py": "2ce5ebcdb30c5f835d46a1c6ec89871ec946adaa648d7257e178fb793c9b90d0",
+  "tools/projected-headers/transport.test.mjs": "f60411bc43d428f7c2b14322ed7efab5f66f2d99462954c51ba85822541f5e92"
+}
