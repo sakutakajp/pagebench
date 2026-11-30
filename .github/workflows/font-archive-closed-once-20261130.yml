@@ -1,0 +1,65 @@
+name: One-time closed CfT comparison with signed Ubuntu bwrap
+on:
+  push:
+    branches: [diag/font-archive-closed-once-20261130]
+    paths: [.github/workflows/font-archive-closed-once-20261130.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-font-archive-closed-once-20261130
+  cancel-in-progress: false
+jobs:
+  closed:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/font-archive-closed-once-20261130' &&
+      github.run_attempt == 1 &&
+      github.event.created == true &&
+      github.event.forced == false &&
+      github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: signed Ubuntu bwrap and closed CfT comparison once (20261130)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Install existing locked dependencies without lifecycle scripts
+        working-directory: tools/lighthouse-once
+        run: env -i PATH="$PATH" HOME="$RUNNER_TEMP/cft-npm-home" npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1
+      - name: Node 24 existing and setup controls
+        run: |
+          node tools/font-ab-closed/unit.mjs node24 >/dev/null 2>&1
+          node tools/font-archive-closed/unit.mjs node24 >/dev/null 2>&1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Node 22 existing and setup controls
+        run: |
+          node tools/font-ab-closed/unit.mjs node22 >/dev/null 2>&1
+          node tools/font-archive-closed/unit.mjs node22 >/dev/null 2>&1
+      - name: Admitted signed package setup and loopback-only comparison
+        env:
+          PB_HOSTED_RUNNER: ${{ runner.environment }}
+        run: node --unhandled-rejections=strict tools/font-archive-closed/entry.mjs --closed-once >/dev/null 2>&1
+      - name: Emit reconstructed fixed evidence
+        id: publish
+        if: always()
+        run: node tools/font-archive-closed/entry.mjs --publish 2>/dev/null
+      - name: Fixed projection only
+        if: always() && steps.publish.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cft-font-archive-closed-fixed
+          path: cft-fixed.json
+          if-no-files-found: error
+          retention-days: 1
+
