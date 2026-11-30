@@ -1,0 +1,6 @@
+{
+  ".github/workflows/context-retirement-closed-once-20261130.yml": "af79425b3567f38301bbab0030269a0ad5152386b7c14431226673601fa8d127",
+  "tools/context-retirement/closed.py": "efc600c905e5413e0fbba9866b5337ab311bdbb218ef9e83b4d6b2cc539dc2fc",
+  "tools/context-retirement/controls.py": "f28c8a3a5411b2ca47df71c14553137c1b24e1dab2834494b5a52a6d637c3b90",
+  "tools/context-retirement/retire.py": "b362bceea5baea9d507601e757d7b07a55646f3f961ae29f779c6cb5778b8261"
+}
