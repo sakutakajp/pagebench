@@ -1,0 +1,13 @@
+{
+  ".github/workflows/component-group-closed-once-20261130.yml": "b68b058bba892e9a4e8a181353c22b5a6a4e0b9a6f1b2cc2f82bceb7bedc54b7",
+  "tools/component-group/README.md": "2bf7b36a378c389352895ecedffa48facde261429a86a02514cc26177095f22a",
+  "tools/component-group/broker.mjs": "dee0a2594ae1dc18de6902c7efe30a3afba081fefb77071898e0469c6d2dbbe5",
+  "tools/component-group/catalog.py": "00891234604464f2f4f9e305e615fee669c0007f5afe768c9c744b9261f3961f",
+  "tools/component-group/controls.py": "55bed0f3ae103319fea9872eec0f1c8849092ca4158302abd0ca748c136418f2",
+  "tools/component-group/dispatcher.py": "896db49e5c007af4de6807264d1ddf1025969eb5114f7c12d16a738aee1f5e92",
+  "tools/component-group/inside.c": "a82ce2eff45b89a40d75dac6be637bc57e3b254aedc3e19e26d55628145f1c79",
+  "tools/component-group/inventory.py": "71c1588c723e66d9ec186e649836c016b202214c9c85dcd87c0003fe0a8f39dc",
+  "tools/component-group/manifest-controls.pak": "7302043ed4c1bb0f1d329452022256fc4bc672870b2b5bd84bcc1947e6def887",
+  "tools/component-group/run.py": "1b30837961666a49696d286f14e3833255e297bf3d6efc9c9ba510747223441f",
+  "tools/component-group/sidecar.mjs": "ce861f078ce609348a18eacfae1ec9c751b9c6c092c8d824f68029e5de489399"
+}
