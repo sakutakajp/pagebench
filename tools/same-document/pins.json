@@ -1,0 +1,15 @@
+{
+  ".github/workflows/same-document-ja-once-20261130.yml": "39abac235af984066985747daf52c9d3c9e6d2fe93c80e0b605079f7e8e5b837",
+  "tools/same-document/broker.mjs": "a0537e7b7921a93982e649a9e4c0bc748367af1f2d73626587df733b4d7ed736",
+  "tools/same-document/controls.py": "4ad3d3c13e594ea60f272f486a574f528ad7825a1ff0ab6cb8f7219c6c7295e8",
+  "tools/same-document/fixture-source.mjs": "2e685e347c922431f8bdc3cca3b6a90b571bfdbbf5bdba606ae6494fcd034e26",
+  "tools/same-document/fixture.test.mjs": "831fbbfb7498e9466257f2657f655016494050bc4deacdbdd4bf77008abf4484",
+  "tools/same-document/history_page.py": "87d27961bde89908cf188a2ac412e9cf67cfcf38cfde6864ab2851e3662f0b33",
+  "tools/same-document/jit.mjs": "dbed557859ec179f9934c62e6d90b632891e8d88691c88c6a2b0fbddebfcdf47",
+  "tools/same-document/jit.test.mjs": "47402206dc28cbb816c14fbdab7c43a42cc75b839c5c41a528b45f2fefdd3232",
+  "tools/same-document/launch.py": "3dc369d5ec17c8821974a3241aef0ec3c7c65f96d4fd8c4b94ef3076a4c66a49",
+  "tools/same-document/owner.mjs": "345509dd64cda5a694fc20c18211594838c74e71aa8bc563028f999c1f91c08d",
+  "tools/same-document/owner.test.mjs": "79741dde7fa467091497445b206c6adb7e9211f7bce72c3c6dff1b706b4d2105",
+  "tools/same-document/owner_controls.py": "f19eadc901107cfb4e780646d226f1db5cefc45c49983b88c27652f0870c35b3",
+  "tools/same-document/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
