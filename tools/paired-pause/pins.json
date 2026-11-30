@@ -1,0 +1,6 @@
+{
+  ".github/workflows/paired-pause-closed-once-20261130.yml": "71cbeff2b5240b974c5619d5154dad0d199233a013dd76420d13482d70beebb6",
+  "tools/paired-pause/closed.py": "61660b356fd0b15bc1cf88f7bd60b725dc2963a3aebb5e2626c7b93f5a189443",
+  "tools/paired-pause/controls.py": "0a69ee9221b1ce6f0578eaf36b0eb792fa709972be00038401fd407d51c48cad",
+  "tools/paired-pause/pairing.py": "97225dfe4281c05aa9ef345e97bbbe46211704fb8ebf1a7cc18498941c2cb053"
+}
