@@ -1,0 +1,15 @@
+{
+  ".github/workflows/mobile-font-baseline-closed-once-20261130.yml": "bb84a4b9deeba7bc180a60fc79b56155a90274328a6d35f24a24fd981f393216",
+  "tools/mobile-baseline-closed/budget.mjs": "5d7fb0a8e394f76d67f89d22536babe98cff38e982edd7cea5f176c0b342e12a",
+  "tools/mobile-baseline-closed/budget.test.mjs": "fe874d6e71c5c6f3ef744a6964bb26cbf90eeecc204d0290e33dc34f951480a0",
+  "tools/mobile-baseline-closed/child.mjs": "61ed85199a3e71820569322707a03bdc83d6567c1b9d79bb18f3c840428a9a31",
+  "tools/mobile-baseline-closed/entry.mjs": "dfe236a11f671ee81db263b3cc8dfa6175a3991083f236b5b9fcaddba6fad149",
+  "tools/mobile-baseline-closed/entry.test.mjs": "d7d99e71c1a4820713d73c0807adc4ef37a03393adc8acb9a42427b1d4b8cb62",
+  "tools/mobile-baseline-closed/native.mjs": "b0a2692a77ddc84709d00875fa24b4183e610a091df03cf339578890444a0d34",
+  "tools/mobile-baseline-closed/native.test.mjs": "dd4e48deb72a7409ef020f5618f36f587cba2793c1ce504b2d3f4b2cc912ef8d",
+  "tools/mobile-baseline-closed/prefetch.mjs": "5ceaf7532038a263b623d0cdd7a15ad543deb6d3cf82b8d963fffc9b6b44ea79",
+  "tools/mobile-baseline-closed/prefetch.test.mjs": "e5887daea4de1f1433121b8b2106a85000e89f0bc9f5a1a05a11ec707d5eee54",
+  "tools/mobile-baseline-closed/protocol.mjs": "b1169bb739fb3e103e93777517491ceb02f03cc8b70dfd302f5665b905af6ce0",
+  "tools/mobile-baseline-closed/relay.mjs": "3f9379caf08060b9f69c7bfecb62a8553c27bfc035feb7def239f5721840b02c",
+  "tools/mobile-baseline-closed/unit.mjs": "cea41d1a7b178c6c7475890bb67d2677873ae587740e71d97369e5a558b8f705"
+}

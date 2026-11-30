@@ -1,0 +1,55 @@
+name: One-time closed native and relay mobile comparison
+on:
+  push:
+    branches: [diag/mobile-font-baseline-closed-once-20261130]
+    paths: [.github/workflows/mobile-font-baseline-closed-once-20261130.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-mobile-font-baseline-closed-once-20261130
+  cancel-in-progress: false
+jobs:
+  comparison:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/mobile-font-baseline-closed-once-20261130' &&
+      github.event.created == true && github.event.forced == false && github.event.deleted == false &&
+      github.run_attempt == 1 &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: compare native and relay font delivery closed once (20261130)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Install locked tooling before the closed test
+        working-directory: tools/lighthouse-once
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Node 24 closed controls
+        run: node tools/mobile-baseline-closed/unit.mjs node24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+      - name: Node 22 closed controls
+        run: node tools/mobile-baseline-closed/unit.mjs node22
+      - name: Admit one closed comparison with the installed Chrome
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: node --unhandled-rejections=strict tools/mobile-baseline-closed/entry.mjs --closed
+      - name: Publish bounded receipt
+        if: always()
+        run: node tools/mobile-baseline-closed/entry.mjs --publish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-font-comparison-closed-20261130
+          path: mobile-font-public.json
+          if-no-files-found: error
+          retention-days: 1
