@@ -1,0 +1,7 @@
+{
+  ".github/workflows/checked-view-write-closed-once-20261130.yml": "f527574a1732a608ecee349492419ba6bbc703c89c40cc72e50fd855d02100a7",
+  "tools/checked-view-write/controls.py": "d21417f93c3760083aa192af34345e08e6113569549ccbd56a6188acef7ea7bd",
+  "tools/checked-view-write/inside.c": "46c06e6f4982c457cc6fe143e9d3004ab69c1a12f3219a595fba381c75f043db",
+  "tools/checked-view-write/run.py": "3f18a99713a8af78bc0c2222012e44ca9ae03ff5b5b9153fda0edd81cdfa1620",
+  "tools/checked-view-write/view.h": "ae87212157eacc97fcf7eac77ba62ce5dc8726a82f8dd198cc20d2f74b5a6812"
+}
