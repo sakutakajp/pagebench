@@ -1,0 +1,6 @@
+{
+  ".github/workflows/startup-worker-closed-once-20261130.yml": "854a3045bc523755a73dfd9c71391f95bfc628eb80fa40cbcab50d056b64d154",
+  "tools/startup-worker/controls.py": "eca003b63e2657fceb8fd4cb8161f5d6539d53cee121fba0307764957f1dd118",
+  "tools/startup-worker/run.py": "c9570eee2f496550532ac3b9b95de3242d365c642e5de6ad4c24f1e1c7b74d24",
+  "tools/startup-worker/startup.py": "2439cddf9361f2859c48fcb48f45f914ab7b0f3ddffabab0c6547763dedd8f49"
+}
