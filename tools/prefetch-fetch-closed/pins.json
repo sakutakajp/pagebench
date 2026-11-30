@@ -1,0 +1,11 @@
+{
+  ".github/workflows/prefetch-fetch-closed-once-20261130.yml": "ea71485ca05d513357688e77877ea08886174ee95598d4c2dcab0d28aeccacd0",
+  "tools/prefetch-fetch-closed/child.mjs": "29498ab89c8be2caf5ff9e6ec694406f4641183d2d434a4abf0f502a1b2a2688",
+  "tools/prefetch-fetch-closed/entry.mjs": "ffc6dd0600f9bafaaa90222774d083cc5e86e014691d5725f02c5b052e359dea",
+  "tools/prefetch-fetch-closed/entry.test.mjs": "9e5d3f4378257593889f2a2a27fe95dc3f20d10ad36812bc5f4a2ff3d82a6bb7",
+  "tools/prefetch-fetch-closed/prefetch.mjs": "c6bce4e9bc03ab3e3700733069921d8850521e60a8c7d3e94b3786ead242a99b",
+  "tools/prefetch-fetch-closed/prefetch.test.mjs": "9b0599fb7ed6f10dcc7dfe8d054c971ab6de5d2cb324ca15f7d962911a623488",
+  "tools/prefetch-fetch-closed/protocol.mjs": "7de032d482722227c95620c270c4abc633dba6268721543008d5f6b7b05d9313",
+  "tools/prefetch-fetch-closed/terminal.test.mjs": "9dee75ed3c65bf4fc6b0dcafd0c01cd1b2e604c8027a00452ea67c9854aa5ae4",
+  "tools/prefetch-fetch-closed/unit.mjs": "19104283eef5633f66a54582c641c29ecb5286d0f9ad117c52edd26524c19c00"
+}
