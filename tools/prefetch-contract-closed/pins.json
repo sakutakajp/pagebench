@@ -1,0 +1,16 @@
+{
+  ".github/workflows/prefetch-contract-closed-once-20261130.yml": "d63d659fa32cc7a913579150b5be373c2b3bfd8347b0bab44cef51395e60e089",
+  "tools/prefetch-contract-closed/budget.mjs": "5e5a80c33935f870b0ac076f2888f1092a354d850039bd45ce8e9d2b4ffdc826",
+  "tools/prefetch-contract-closed/child.mjs": "a78b82610d126f973fdde2d1aa6f5d0db2577c263a6b194a979acb10c50e4165",
+  "tools/prefetch-contract-closed/denial.test.mjs": "4a96e3025f755bb6b40608e4c442a341e8aa83ff7e93cd9501210b0a325d8a2a",
+  "tools/prefetch-contract-closed/entry.mjs": "18e3e8e66437c28698b961508b7353771ddf79290dfeb1a4b11c3d41e38d1c0e",
+  "tools/prefetch-contract-closed/entry.test.mjs": "1d8fae90cd8345f4fc92e915638cf3462a404fefd7dd80ed42923fc4b8c5f452",
+  "tools/prefetch-contract-closed/fixtures.mjs": "9ce0bc50a2516314d3aed2f681836deeed1c4c7880d4ffd62f0741988a83284d",
+  "tools/prefetch-contract-closed/native.mjs": "34aa6a8f52bf844c8a89a1d085feb4095606769f0c47ae7f55f0d10fa75a066a",
+  "tools/prefetch-contract-closed/native.test.mjs": "14e3ff57b73190436dc0e55036610c99b6aaeb22d3986c5c6262f36f76880a81",
+  "tools/prefetch-contract-closed/prefetch.mjs": "e137bbf4587b9d9179e9cb09c50c4f54e5cbbb676cf11b1011c3a4cfb2b9b5d9",
+  "tools/prefetch-contract-closed/prefetch.test.mjs": "d3e1f93bd89e72e398f3f87852dd7336ece57c17761c78e0e8c27e08d7d83a9b",
+  "tools/prefetch-contract-closed/private-denials.mjs": "5aee0b29ef8a1a5a21ab667ed1ad73752283305ead44c01879385d90a88e6968",
+  "tools/prefetch-contract-closed/protocol.mjs": "21301f5b04ec14c10c435570353c598f9e529f00edcf35e22c5a1f8c44169efb",
+  "tools/prefetch-contract-closed/unit.mjs": "707fa0a513e17cac330fb743e9bf6b5da0be1790590ac24b8020ef146284284b"
+}
