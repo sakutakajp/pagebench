@@ -1,0 +1,52 @@
+// Closed source only. The URL keys exercise the staged policy; all representations
+// come from this finite map and the bundled font. No DNS, HTTPS agent, or socket.
+import {createInterface} from 'node:readline';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
+import {asset} from '../font-ab-closed/fixture.mjs';
+import {serve} from './broker.mjs';
+import {check,verifyMime} from './operations.mjs';
+import {outgoing} from './https.mjs';
+import {profile} from '../single-page-audit/audit.mjs';
+const origin='https://staging.hirameki.dev',images='https://image.hirameki.dev',doc=origin+'/ja/';
+const scripts=count=>Array.from({length:count},(_,i)=>origin+'/_nuxt/burst-'+i+'.js');
+const img=Array.from({length:6},(_,i)=>images+'/burst-'+i+'.svg');
+const style=origin+'/_nuxt/burst.css',font=origin+'/_nuxt/burst.woff2',prefetch=origin+'/_nuxt/future.js';
+export async function memorySource(delay=1200,wideModel=false,inlineFixture=false,percentFixture=false){
+  const js=scripts(wideModel?25:8);
+  const files=new Map(),seen=new Set();let open=0,peak=0,marked=0;
+  const add=(url,mime,body,types,slow=false)=>files.set(url,{mime,body:Buffer.from(body),types,slow});
+  add(doc,'text/html','<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=icon href="data:,"><link rel=stylesheet href="'+style+'">'+
+    js.map(u=>'<script async src="'+u+'"></script>').join('')+'<link rel=prefetch href="'+prefetch+'"><main id=home-content><h1 id=home-title>ABC 123</h1><p>Closed rendering and request concurrency control.</p>'+
+    (inlineFixture?'<img id="pb-inline" width="2" height="2" src="data:image/svg+xml;base64,'+
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#318b4e"/></svg>').toString('base64')+'">':'')+
+    (percentFixture?'<img width="2" height="2" src="data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2"><g fill="#318b4e"><rect width="2" height="2"/><circle cx="1" cy="1" r="1"/></g></svg>')+'">':'')+
+    img.map(u=>'<img width=8 height=8 src="'+u+'" alt="">').join('')+'</main>',['Document']);
+  add(style,'text/css','@font-face{font-family:Joint;src:url("'+font+'") format("woff2");font-display:block}h1{font-family:Joint}', ['Stylesheet']);
+  add(font,'font/woff2',await asset(),['Font']);
+  add(prefetch,'text/javascript','void 0;',['Fetch','Other','Prefetch']);
+  for(const u of js)add(u,'text/javascript','void 0;',['Script'],true);
+  for(const u of img)add(u,'image/svg+xml','<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>',['Image'],true);
+  return {
+    async read(op,signal,charge){
+      const f=files.get(op.url);check(f&&op.method==='GET'&&f.types.includes(op.type)&&!seen.has(op.url),'SCOPE');
+      const h=outgoing(op,profile.ua),marker=(h.purpose==='prefetch'||h['sec-purpose']==='prefetch');
+      check(marker===(op.url===prefetch),'HEADER_PURPOSE');if(marker)marked++;
+      verifyMime(op,f.mime);seen.add(op.url);peak=Math.max(peak,++open);
+      try{
+        if(f.slow)await sleep(delay,undefined,{signal});
+        check(!signal.aborted,'CANCELLED');charge(f.body.length);
+        return {responseCode:200,mime:f.mime,bytes:f.body.length,body:f.body.toString('base64'),
+          responseHeaders:[{name:'Content-Type',value:f.mime},{name:'Cache-Control',value:'no-store'}]};
+      }finally{open--}
+    },
+    verify(){check(seen.size===files.size&&marked===1&&!open&&peak===6,'PERMIT_STATE')},
+    urls:[...files.keys()]
+  };
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const f=await memorySource(1200,process.argv[2]==='--model35',process.argv[2]==='--inline-fixture',process.argv[2]==='--percent-fixture');
+  process.stdout.write(JSON.stringify({ready:true})+'\0');
+  await serve(createInterface({input:process.stdin}),o=>process.stdout.write(JSON.stringify(o)+'\0'),
+    {close:async()=>f.verify()},f.read,null); // Memory-only source; no HTTPS agent exists.
+}
