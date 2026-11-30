@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,access,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {jit} from './jit.mjs';
+test('one exact metadata GET, dummy credential only, closed/JIT/scope binding',async t=>{
+ for(const mode of ['ok','rect-only','missing-inline','old-witness','no-witness','no-token','no-closed','missing-row','wrong-sha','duplicate','wrong-branch','403','429','oversize','attempt-two','other-job']){
+  await t.test(mode,async()=>{
+   const tmp=await mkdtemp(join(tmpdir(),'pb74-jit-')),repo='sakutakajp/pagebench',sha='a'.repeat(40),run='123',branch='diag/method-evidence-ja-once-20261130';
+   const env={RUNNER_TEMP:tmp,GITHUB_REPOSITORY:repo,GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/'+branch,
+    GITHUB_JOB:mode==='other-job'?'wrong':'staging',GITHUB_RUN_ATTEMPT:mode==='attempt-two'?'2':'1',GITHUB_SHA:sha,GITHUB_RUN_ID:run};
+   if(mode!=='no-token')env.GITHUB_TOKEN='dummy';
+   const dir=join(tmp,'pagebench-staging-'+run);await mkdir(dir);
+   if(mode!=='no-closed')await writeFile(join(dir,'closed.json'),JSON.stringify({head:sha,run,attempt:1,job:'staging',closed:true,inlineControl:mode==='rect-only'?'PRIVATE_RECT_RENDERED':mode==='missing-inline'?undefined:'PERCENT_AND_RECT_RENDERED',pairWitness:mode==='old-witness'?'PREFETCH_FETCH':mode==='no-witness'?undefined:'OTHER_FETCH'}));
+   let calls=0;
+   try{
+    const task=jit(env,async(url,o)=>{
+      calls++;assert.equal(url,'https://api.github.com/repos/'+repo+'/actions/runs?head_sha='+sha+'&event=push&per_page=100');
+      assert.equal(o.method,'GET');assert.equal(o.redirect,'error');assert.equal(o.headers.Authorization,'Bearer dummy');assert(!('GITHUB_TOKEN'in env));
+      const w={id:123,repository:{full_name:repo},head_repository:{full_name:repo},event:'push',head_sha:mode==='wrong-sha'?'b'.repeat(40):sha,run_attempt:1,
+       head_branch:mode==='wrong-branch'?'wrong':branch,path:'.github/workflows/method-evidence-ja-once-20261130.yml',status:'in_progress'};
+      const data=JSON.stringify({total_count:mode==='duplicate'?2:1,workflow_runs:mode==='missing-row'?[]:[w]});
+      return {url,redirected:false,ok:!['403','429'].includes(mode),status:['403','429'].includes(mode)?Number(mode):200,
+       headers:new Headers({'content-length':mode==='oversize'?'262145':String(data.length)}),body:[Buffer.from(data)]};
+    });
+    if(mode==='ok'){await task;await access(join(dir,'jit.json'));}
+    else {await assert.rejects(task);await assert.rejects(access(join(dir,'jit.json')));}
+    assert.equal(calls,['rect-only','missing-inline','old-witness','no-witness','no-token','no-closed','attempt-two','other-job'].includes(mode)?0:1);
+    assert(!('GITHUB_TOKEN'in env));
+   }finally{await rm(tmp,{recursive:true,force:true});}
+  });
+ }
+});
