@@ -1,0 +1,11 @@
+{
+  ".github/workflows/initial-webui-closed-once-20261130.yml": "0e4f684357e964e69acc9d015866d506e49ad5341b02bbe8a0f0ca8b039f092a",
+  "tools/initial-webui/README.md": "f9c75e54d61fc30f061eefa7e62b8bd08a011d07ac6d943c6e6c38d63ca48783",
+  "tools/initial-webui/controls.py": "6c2a0e0016919ccf0e77e3203dfaec9a8b4b75592e8a5b7343b4a01fd50483e5",
+  "tools/initial-webui/inside.c": "1ce52ac9d128eda34f807b39d42326632ed45a351da1dbd4d7cc6663c3505790",
+  "tools/initial-webui/launch_contract.py": "fe80cee5920e599f5d9e5996916fc1a241c0845dc11dabcffac817911bf84b46",
+  "tools/initial-webui/peer.py": "40b3920d9da00b8106ab45cd07d0b1d7524fa02874bb7b3bf887f996b8d7bfcc",
+  "tools/initial-webui/run.py": "3459a7007a541389480dd9115745a00585219d75e5abeda02ca30b17f5cc6903",
+  "tools/initial-webui/toolbar_profile.py": "0f8eb0982d0e0c107deeb81828c80a12342464a6a8d56cda8ce23468252730d3",
+  "tools/initial-webui/wrapper.py": "3c85babfb0d0370b18285579c8c2a4ad992fb64cd9b728f1faa1a1fabd9ed2d2"
+}
