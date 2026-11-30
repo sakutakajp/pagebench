@@ -1,0 +1,47 @@
+name: Closed Chrome root inventory and five-resource control
+on:
+  push:
+    branches: [diag/root-self-closed-once-20261130]
+    paths: [.github/workflows/root-self-closed-once-20261130.yml]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-root-self-closed-once-20261130
+  cancel-in-progress: false
+jobs:
+  closed:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/root-self-closed-once-20261130' &&
+      github.run_attempt == 1 && github.event.created == true &&
+      github.event.forced == false && github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: reconcile closed Chrome pipe owner separately (20261130)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Closed local controls
+        run: /usr/bin/python3 -I -B tools/private-root-canary/controls.py
+      - name: Private mount controls
+        run: /usr/bin/python3 -I -B tools/private-run-view/controls.py
+      - name: Root-relative mount controls
+        run: /usr/bin/python3 -I -B tools/checked-view-write/controls.py
+      - name: Closed target lifecycle controls
+        run: /usr/bin/python3 -I -B tools/owned-page/controls.py
+      - name: Startup worker lifecycle controls
+        run: /usr/bin/python3 -I -B tools/startup-worker/controls.py
+      - name: Component launch and five-resource controls
+        run: /usr/bin/python3 -I -B tools/component-group/controls.py
+      - name: Root inventory and fixture controls
+        run: /usr/bin/python3 -I -B tools/root-self/controls.py
+      - name: Isolate and inspect Chrome
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/root-self/run.py --closed

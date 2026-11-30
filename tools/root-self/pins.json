@@ -1,0 +1,7 @@
+{
+  ".github/workflows/root-self-closed-once-20261130.yml": "db76fed9207d61d363ccda8b62831d814ee0700c6ab339a0202c43cba47df7d6",
+  "tools/root-self/README.md": "7a5e717bc777f516fa3cf05afb097c3c08036e3e555bbaca874fff19bc1536cc",
+  "tools/root-self/controls.py": "ccda028d8d3af03c063e35d912ae178aa568ea3481d60ca4f5da5f288e15041c",
+  "tools/root-self/rootwire.py": "bc1f0feef5868d208c58ac3148ddc62f209d21d8c6e586091f25e59ee5e7f8ee",
+  "tools/root-self/run.py": "651aaa35aefd1b3ee0f4287fd7961e9b9811dd79c434060e4fe72c05fdb33923"
+}
