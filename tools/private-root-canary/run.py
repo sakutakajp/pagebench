@@ -1,0 +1,238 @@
+"""One-shot closed service. Only the system manager client runs with elevated uid."""
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from runtime import ENV, Stop, build
+from protocol import Wire
+
+PARENT = "1df6ee44ce5edd6f786af148db0133fe8b1ed886"
+BRANCH = "diag/private-root-chrome-closed-once-20261130"
+SUBJECT = "diagnostic: isolate stock Chrome in a private runtime root once (20261130)"
+WF = ".github/workflows/private-root-chrome-closed-once-20261130.yml"
+DIR = "tools/private-root-canary/"
+UNIT = "pagebench-private-root-chrome-once.service"
+BINARY = "/opt/google/chrome/chrome"
+MARK = "/tmp/pb-stock-isolation-canary.sock"
+CG = Path("/sys/fs/cgroup/system.slice") / UNIT
+FIXED = {"IDENTITY","CAPABILITIES","NAMESPACE","ROOT_VIEW","SOCKET_POLICY","HOST_UNIX",
+         "HOST_VIEW","MOUNT_VIEW","PRIVATE_IPC","DESCRIPTORS","PROFILE"}
+STOPS = FIXED | {"ADMISSION","HOST","TOOLS","PACKAGE_DATABASE","PACKAGE_FILE","PACKAGE_DIGEST",
+                 "PACKAGE_ASSET","LIBRARY_SOURCE","LIBRARY_SET","LOADER","ROOT_LAYOUT","ROOT_COLLISION",
+                 "ROOT_BUILD","FONT_DATABASE","LIBRARY_MISSING","BINARY_PIN","SENTINELS","UNIT_BUSY","UNIT_PROPERTIES","UNIT_OR_BROWSER_EXIT","PIPE_TIMEOUT",
+                 "PIPE_LIMIT","CDP_COMMAND","CDP_BINDING","COMMAND_LIMIT","TARGET_COUNT","TARGET_TYPE",
+                 "CHROME_SANDBOX","VERSION","FIXTURE_CHECK","TERMINAL","ABORT_ACK","PAUSE_BOUNDARY",
+                 "OBSERVATION_GAP","UNEXPECTED_REQUEST","UNEXPECTED_RESPONSE","FINAL_COVERAGE",
+                 "UNIT_CLEANUP","ROOT_CLEANUP","UNKNOWN","PASS"}
+PROPERTIES = ("DynamicUser=yes","User=pbchromecanary","NoNewPrivileges=yes",
+              "CapabilityBoundingSet=","AmbientCapabilities=","PrivateNetwork=yes",
+              "PrivateDevices=yes","PrivateIPC=yes","ProtectSystem=strict","ProtectHome=yes",
+              "ProtectProc=invisible","ProcSubset=pid","MountAPIVFS=yes","NotifyAccess=none",
+              "MountFlags=private","InaccessiblePaths=/sys -/dev/hugepages -/dev/mqueue","RestrictAddressFamilies=AF_UNIX","SystemCallArchitectures=native",
+              "SystemCallFilter=~io_uring_setup io_uring_enter io_uring_register pidfd_getfd",
+              "TemporaryFileSystem=/work:mode=1777,nosuid,nodev /dev/shm:mode=1777,nosuid,nodev /run:mode=0755,nosuid,nodev",
+              "ProtectKernelModules=yes","ProtectKernelTunables=yes","ProtectControlGroups=yes",
+              "UMask=0077","LimitCORE=0","TasksMax=256","MemoryMax=1536M","RuntimeMaxSec=55",
+              "TimeoutStopSec=4","KillMode=control-group","Restart=no","Delegate=no")
+
+
+def receipt():
+    return {"scope":"CLOSED_STOCK_CHROME_ISOLATION","phase":"ADMISSION","status":"UNKNOWN",
+            "inside_boundary":False,"renderer_sandbox":False,"rendered":False,
+            "page_targets":0,"observed_http":0,"cdp_denied":0,"abort_acks":0,
+            "paths":{"fixed":0,"redacted":0,"missing":0},"observed_paths":{"fixed":0,"redacted":0},"terminal_verified":False,
+            "path_coverage":"UNKNOWN","receiver":"NOT_CONFIGURED","receiver_denials":0,
+            "os_attempts":"UNKNOWN","unit_exit":"UNOBSERVED","unit_collected":False,"root_removed":False,"chrome":None,
+            "binary":None,"live_enabled":False,"score_adopted":False}
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git",*args],env=ENV,stderr=subprocess.DEVNULL,
+                                   timeout=5).decode().strip()
+
+
+def admitted(env,e,sha):
+    return (env.get("GITHUB_REPOSITORY")=="sakutakajp/pagebench" and env.get("GITHUB_ACTIONS")=="true"
+            and env.get("GITHUB_REF")=="refs/heads/"+BRANCH and env.get("GITHUB_RUN_ATTEMPT")=="1"
+            and env.get("GITHUB_EVENT_NAME")=="push" and env.get("GITHUB_SHA")==sha and len(sha)==40
+            and all(c in "0123456789abcdef" for c in sha) and env.get("PB_HOSTED")=="github-hosted"
+            and env.get("RUNNER_OS")=="Linux" and env.get("RUNNER_ARCH")=="X64"
+            and e.get("created") is True and e.get("deleted") is False and e.get("forced") is False
+            and e.get("before")=="0"*40 and e.get("ref")==env["GITHUB_REF"] and e.get("after")==sha
+            and e.get("head_commit",{}).get("id")==sha and e["head_commit"].get("message")==SUBJECT
+            and e.get("repository",{}).get("full_name")==env["GITHUB_REPOSITORY"]
+            and not any(k in env for k in ("GH_TOKEN","GITHUB_TOKEN")))
+
+
+def admission():
+    event = Path(os.environ["GITHUB_EVENT_PATH"])
+    if event.stat().st_size>4_000_000 or not admitted(os.environ,json.loads(event.read_bytes()),git("rev-parse","HEAD")):
+        raise Stop("ADMISSION")
+    pins=json.loads((HERE/"pins.json").read_bytes())
+    names=git("diff","--name-status",PARENT,"HEAD").splitlines()
+    if (git("show","-s","--format=%P")!=PARENT or git("show","-s","--format=%s")!=SUBJECT or
+        git("status","--porcelain","--untracked-files=all") or
+        sorted(names)!=sorted("A\t"+n for n in [*pins,DIR+"pins.json"]) or WF not in pins or
+        any((n!=WF and not n.startswith(DIR)) or hashlib.sha256(Path(n).read_bytes()).hexdigest()!=h for n,h in pins.items())):
+        raise Stop("ADMISSION")
+
+
+def host():
+    if (Path("/proc/1/comm").read_text().strip()!="systemd" or
+        not Path("/run/systemd/system").is_dir() or os.getuid()==0 or
+        os.uname().machine!="x86_64" or not Path(BINARY).is_file()):
+        raise Stop("HOST")
+    if 'VERSION_ID="24.04"' not in Path("/etc/os-release").read_text(): raise Stop("HOST")
+    with Path("/etc/passwd").open() as local_accounts:
+        if any(row.startswith("pbchromecanary:") for row in local_accounts):
+            raise Stop("IDENTITY")
+    for name in ("/usr/bin/sudo","/usr/bin/systemd-run","/usr/bin/systemctl"):
+        info=Path(name).stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid or info.st_mode&0o022: raise Stop("TOOLS")
+
+
+def unit_args(root):
+    return ["/usr/bin/sudo","-n","--","/usr/bin/systemd-run","--system","--quiet","--pipe",
+            "--wait","--collect","--service-type=exec","--slice=system.slice","--unit="+UNIT,
+            *("--property="+p for p in PROPERTIES),"--property=RootDirectory="+str(root),
+            "/canary","--chrome"]
+
+
+def manager_proof(root):
+    expected={"User":"pbchromecanary","DynamicUser":"yes","NoNewPrivileges":"yes",
+              "PrivateNetwork":"yes","PrivateIPC":"yes","PrivateDevices":"yes",
+              "ProtectSystem":"strict","ProtectProc":"invisible","ProcSubset":"pid","CapabilityBoundingSet":"","AmbientCapabilities":"",
+              "RootDirectory":str(root),"ControlGroup":"/system.slice/"+UNIT,
+              "KillMode":"control-group","RestrictAddressFamilies":"AF_UNIX"}
+    query=["/usr/bin/systemctl","show","--all",UNIT,"--property="+",".join([*expected,"MainPID"])]
+    proc=subprocess.run(query,env=ENV,capture_output=True,timeout=4)
+    if proc.returncode or len(proc.stdout)>8192: raise Stop("UNIT_PROPERTIES")
+    props=dict(line.split("=",1) for line in proc.stdout.decode("ascii").splitlines())
+    pid=props.pop("MainPID","")
+    if props!=expected or not pid.isdecimal() or int(pid)<=1 or pid not in (CG/"cgroup.procs").read_text().split():
+        raise Stop("UNIT_PROPERTIES")
+
+
+def absent():
+    p=subprocess.run(["/usr/bin/systemctl","show",UNIT,"--property=LoadState","--value"],
+                     env=ENV,capture_output=True,timeout=4)
+    return p.returncode in (0,4) and p.stdout.strip()==b"not-found" and not CG.exists()
+
+
+@contextlib.contextmanager
+def sentinels():
+    with socket.socket(socket.AF_UNIX) as file, socket.socket(socket.AF_UNIX) as abstract:
+        file.bind(MARK)
+        try:
+            abstract.bind("\0pb-stock-isolation-canary")
+            for sock in (file,abstract):
+                sock.listen(1)
+                sock.setblocking(False)
+            yield
+            for sock in (file,abstract):
+                try:
+                    conn,_=sock.accept()
+                except BlockingIOError:
+                    continue
+                conn.close()
+                raise Stop("HOST_UNIX")
+        finally:
+            os.unlink(MARK)
+
+
+def exercise(r):
+    host()
+    if not absent(): raise Stop("UNIT_BUSY")
+    directory=Path(tempfile.mkdtemp(prefix="pb-private-root-",dir="/tmp"))
+    root=directory/"tree"
+    p=None
+    try:
+        r["phase"]="ROOT_BUILD"
+        helper=directory/"helper"
+        subprocess.run(["/usr/bin/cc","-static","-Wall","-Wextra","-Werror","-O2",
+                        HERE/"inside.c","-o",helper],capture_output=True,env=ENV,timeout=20,check=True)
+        binary=build(root,helper," ".join(str(os.stat("/proc/self/ns/"+n).st_ino) for n in ("net","mnt")))
+        if binary != "08d5a3fba3197010b28113da201bd31a49b4439619dbf558f8040e4015c787bb":
+            raise Stop("BINARY_PIN")
+        r["binary"]=binary
+        r["phase"]="SYSTEM_SERVICE"
+        with sentinels():
+            p=subprocess.Popen(unit_args(root),env=ENV,cwd="/",close_fds=True,stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            try:
+                w=Wire(p,r)
+                outcome=w.frame(b"\n",64)
+                if outcome!=b"PB1 ISOLATED":
+                    label=outcome.removeprefix(b"PB1 ").decode("ascii")
+                    raise Stop(label if label in FIXED else "UNIT_OR_BROWSER_EXIT")
+                manager_proof(root)
+                p.stdin.write(b"G")
+                p.stdin.flush()
+                r["inside_boundary"]=True
+                r["phase"]="CHROME"
+                w.exercise()
+                w.drain()
+                if not w.ended(): raise Stop("FINAL_COVERAGE")
+                r["path_coverage"]="FIXTURE_SESSION_RECONCILED"
+            finally:
+                p.stdin.close()
+                try:
+                    rc=p.wait(timeout=65)
+                    r["unit_exit"] = {0:"CLEAN",1:"FAILURE",203:"EXEC",210:"CHROOT",216:"GROUP",
+                                      217:"USER",225:"NETWORK",226:"NAMESPACE",
+                                      228:"SECCOMP"}.get(rc,"OTHER")
+                finally:
+                    p.stdout.close()
+                for _ in range(20):
+                    if absent():
+                        r["unit_collected"]=True
+                        break
+                    time.sleep(.1)
+                if not r["unit_collected"] or rc!=0 and r["terminal_verified"]:
+                    raise Stop("UNIT_CLEANUP")
+    finally:
+        # Keep runtime available until manager collection; never delete from under a running service.
+        if p is None or r["unit_collected"]:
+            try:
+                shutil.rmtree(directory)
+                r["root_removed"]=not directory.exists()
+            except OSError:
+                raise Stop("ROOT_CLEANUP")
+    if not r["root_removed"] or not r["unit_collected"]: raise Stop("UNIT_CLEANUP")
+
+
+def main():
+    r=receipt()
+    try:
+        if sys.argv[1:]==["--preflight"]:
+            host()
+            raise Stop("ADMISSION")
+        if sys.argv[1:]!=["--closed"]: raise Stop("ADMISSION")
+        try:
+            admission()
+        except Exception:
+            raise Stop("ADMISSION") from None
+        exercise(r)
+        r["phase"]="COMPLETE"
+        r["status"]="PASS"
+    except Stop as e:
+        r["status"]=str(e) if str(e) in STOPS else "UNKNOWN"
+    except Exception:
+        r["status"]="ROOT_BUILD" if r["phase"]=="ROOT_BUILD" else "UNKNOWN"
+    print(json.dumps(r,separators=(",",":")),flush=True)
+    return int(r["status"]!="PASS")
+
+
+if __name__=="__main__":
+    sys.exit(main())

@@ -1,0 +1,8 @@
+{
+  "tools/private-root-canary/controls.py": "799a2b6ae98a72896e3bd053069015b956da6c6b61bc21ec88ac494eaedacc45",
+  "tools/private-root-canary/inside.c": "0de60f5ef75403cb042431ab7ad6102c4ce75f44588b0b15fd91dc06d87df824",
+  "tools/private-root-canary/protocol.py": "648baf5077631ce2fdc046bf4112c3f0e71d949fb57ae699da730511089e346d",
+  "tools/private-root-canary/run.py": "3b95e6911d849d4e1e68a24a1881012945349301d9d0d9f995c6568585fa9e2a",
+  "tools/private-root-canary/runtime.py": "82d32e024767f3fa7842f2dbb629299dc3c98e471f4b499485c1fd2428f0860d",
+  ".github/workflows/private-root-chrome-closed-once-20261130.yml": "3e0f1b47c23a8de912d3bfa66dc7372697c09dc2b25743e9aa62ab91b660cb18"
+}
