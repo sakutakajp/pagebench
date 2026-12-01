@@ -1,0 +1,21 @@
+{
+  ".github/workflows/inspector-terminal-staging-once-20261201.yml": "11df3c89fcc50e405793c1c277b026ff3c836ae9604f475acc760cc62c362794",
+  "tools/inspector-terminal/audit.mjs": "62ec0daefecbb7777b65e94612e6c154c2e983c94e11ec4c7cfb55b864205c65",
+  "tools/inspector-terminal/audit_entry.py": "d8a7c3609face5e190038242984ddd85c2b1811f334e4a6ce5f2ed2c9df6485a",
+  "tools/inspector-terminal/broker.mjs": "c6ef56d94a9276f9daa783cdc5e9674ab2612a046bd5c6b166ce36118318c1f8",
+  "tools/inspector-terminal/controls.py": "12fcd1cb39f741e91b8014bb96ffeea8ae60907d07bdbf144f3f358f00a18698",
+  "tools/inspector-terminal/issuer_controls.py": "6a12d46e0d31cfa47f431d3336d5c5dd4e67aac61f4fa65c45f8ff6e975515e2",
+  "tools/inspector-terminal/jit.mjs": "5de256478b17da97f04c948757576814da2a3db9a987479a04060c0b756b4942",
+  "tools/inspector-terminal/jit.test.mjs": "c7fa3e6cd664aa13d75ec1b61b38f10f6b010628e3bde18205cecfecc9aa6937",
+  "tools/inspector-terminal/joined.mjs": "887585e219ed73a77f7eb204051f71bf321e4d13cfc5ad5ba1d0a1dab88eda6a",
+  "tools/inspector-terminal/joined.test.mjs": "e62cd9a0e09beb506ad0528f1645c3029eea0fb5e2eedebfe7a8d221d45af932",
+  "tools/inspector-terminal/launch.py": "0e3a3fa053f4e280a5ee8a1f6fe89a7fb1a9fbc3bcf8b2bd4c6ecfc501b3b58f",
+  "tools/inspector-terminal/owner.mjs": "42cacf3919acbf5e64b7ae76677e17f1bc4a462a608aaf24a2d3766cd5a4ce49",
+  "tools/inspector-terminal/owner_controls.py": "7ee15ca415541d532edf85f0ac54448b28c0557e316e56cacedbe96b2eeda40c",
+  "tools/inspector-terminal/rum.py": "6c5a400ef8fb836a2d20cd104101b153620cb01503111f83d69b7b7c8e61306e",
+  "tools/inspector-terminal/terminal.mjs": "a9c77b9e92e3b15dc0dc6673ad0d51697e5ffcda00fd65e9cd5bd8c6b36031ea",
+  "tools/inspector-terminal/terminal.py": "6a91e037c5a4c9b827d3a53bd7640a8746c073744a60dc97ce485643f7468dde",
+  "tools/inspector-terminal/terminal.test.mjs": "3cd76fdf91d33471e114b31b4cc9495856ff855d4f0be25a021d049a94d273fd",
+  "tools/inspector-terminal/terminal_controls.py": "6a63cfe7e1fc04a3e5b1d766c50de072b786da649511ee95dfb93560342eb587",
+  "tools/inspector-terminal/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
