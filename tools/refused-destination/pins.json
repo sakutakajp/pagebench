@@ -1,0 +1,13 @@
+{
+  ".github/workflows/refused-destination-ja-once-20261201.yml": "b5cc09f3f371064058fb5d3802dbc8005d5db3d1f98c4098fe3a2d20b2d40ab0",
+  "tools/refused-destination/broker.mjs": "a0537e7b7921a93982e649a9e4c0bc748367af1f2d73626587df733b4d7ed736",
+  "tools/refused-destination/controls.py": "c7704dd3d03cc7f391d65bded1674f470e685719a12ac075a4d037956fc18a80",
+  "tools/refused-destination/destination.py": "61bb8a34de09004656ca0448aa5c4a7bf58912360600e0eeac1531ae4ffe571f",
+  "tools/refused-destination/jit.mjs": "543627940db35aef4d6c96f32ce6d90a8810b643cf4fc8e77f346acb579f364f",
+  "tools/refused-destination/jit.test.mjs": "c939caeed5f476564f5cc33f8b8729f9d54b40a59a7d640f742385302500a8c1",
+  "tools/refused-destination/launch.py": "1487dee515516ed26f67215229e6db07efee631c63c67aa8ffdabe1d017b87b4",
+  "tools/refused-destination/owner.mjs": "ad7727e853457768b5cfb296fc9df23da5d6dcda9f14121b2631198c1b5afea6",
+  "tools/refused-destination/owner.test.mjs": "79741dde7fa467091497445b206c6adb7e9211f7bce72c3c6dff1b706b4d2105",
+  "tools/refused-destination/owner_controls.py": "3931b734cc7d6f0a370bd9ce5213c26993bb50406781b5a685d1006e5a754942",
+  "tools/refused-destination/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
