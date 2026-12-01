@@ -20,7 +20,7 @@ def begin(db,fn):
     try:v=fn();db.commit();return v
     except BaseException:db.rollback();raise
 
-def batch(db,indices,run,launch,deadline,clock=time.monotonic,wall=time.time,sleep=time.sleep):
+def batch(db,indices,run,launch,deadline,clock=time.monotonic,wall=time.time,sleep=time.sleep,*,explain=False):
     checked(type(indices) is tuple and 1<=len(indices)<=15 and len(set(indices))==len(indices) and
             all(type(i) is int and 0<=i<213 for i in indices),'SELECTION')
     selection=json.dumps(indices,separators=(',',':'))
@@ -32,15 +32,19 @@ def batch(db,indices,run,launch,deadline,clock=time.monotonic,wall=time.time,sle
             db.execute('INSERT INTO jobs VALUES(?,?,?)',(run,PLAN,selection))
     begin(db,register)
     result=[]
+    skipped='RETIREMENT_HOLD'
     for ix in indices:
-        if db.execute("SELECT 1 FROM visits WHERE state IN ('ACTIVE','UNCERTAIN')").fetchone() or clock()+156>=deadline:break
+        if db.execute("SELECT 1 FROM visits WHERE state IN ('ACTIVE','UNCERTAIN')").fetchone():break
+        if clock()+156>=deadline:
+            skipped='DEADLINE';break
         old=db.execute('SELECT number,run,state,receipt FROM visits WHERE ix=? ORDER BY number DESC LIMIT 1',(ix,)).fetchone()
         if old and (old[2]!='RETRYABLE' or old[0]>=2 or old[1]==run):
             result.append(dict(index=ix,state='PRIOR_ATTEMPT',priorState=old[2],priorRun=old[1],number=old[0]));continue
         number=2 if old else 1
         last=db.execute('SELECT max(ended) FROM visits').fetchone()[0]
         if last is not None:sleep(max(0,last+5-wall()))
-        if clock()+150>=deadline:break
+        if clock()+150>=deadline:
+            skipped='DEADLINE';break
         def claim():
             # Unique host lock plus exact PK/unique run prevents overlapping or replayed claims.
             checked(not db.execute("SELECT 1 FROM visits WHERE state IN ('ACTIVE','UNCERTAIN')").fetchone(),'HOST_BUSY')
@@ -70,7 +74,8 @@ def batch(db,indices,run,launch,deadline,clock=time.monotonic,wall=time.time,sle
         result.append(receipt)
         if state=='UNCERTAIN':break
     seen={r['index'] for r in result}
-    return result+[dict(index=i,state='UNATTEMPTED') for i in indices if i not in seen]
+    return result+[dict(index=i,state='UNATTEMPTED',**({'reason':skipped} if explain else {}))
+                   for i in indices if i not in seen]
 
 def restore_pilot(db,zip_bytes,metadata,independent_pin):
     """Import an independently verified pilot artifact before taking the next sequential lease.

@@ -24,7 +24,7 @@ class Entry(unittest.TestCase):
         for ix in c.SELECTION:
             result=subprocess.check_output(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',str(ix)])
             self.assertEqual(json.loads(result),dict(integration='EXACT_DOCUMENT_BOUND',index=ix))
-        for v in ('0','3','51','42','205','01','213','2','-1','https://hirameki.dev'):
+        for v in ('0','1','3','42','01','213','2','-1','https://hirameki.dev'):
             self.assertNotEqual(subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',v],capture_output=True).returncode,0)
 
     def test_sealed_owner(self):
@@ -42,15 +42,15 @@ class Entry(unittest.TestCase):
             (folder/'closed.json').write_bytes(data(closed))
             (folder/'jit.json').write_bytes(data(dict(closed,issued=int(time.time()*1000))))
             (folder/'consumed').write_bytes(b'1')
-            ix=1
-            lease=dict(binding=c.binding(ix,run,head),issued=int(time.time()),closed=True,jit=True)
-            invoke=lambda:subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(ix)],env=env,capture_output=True)
-            for value in (dict(lease,issued=0),dict(lease,binding=c.binding(3,run,head)),dict(lease,jit=False)):
-                (folder/'lease-1').write_bytes(data(value));self.assertNotEqual(invoke().returncode,0)
-            (folder/'lease-1').write_bytes(data(lease))
-            actual=invoke()
-            self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,{'index':1,'sealed':True,'operations':0}))
-            self.assertNotEqual(invoke().returncode,0)
+            for ix in c.SELECTION:
+                lease=dict(binding=c.binding(ix,run,head),issued=int(time.time()),closed=True,jit=True)
+                invoke=lambda:subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(ix)],env=env,capture_output=True)
+                for value in (dict(lease,issued=0),dict(lease,binding=c.binding(3,run,head)),dict(lease,jit=False)):
+                    (folder/f'lease-{ix}').write_bytes(data(value));self.assertNotEqual(invoke().returncode,0)
+                (folder/f'lease-{ix}').write_bytes(data(lease))
+                actual=invoke()
+                self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,{'index':ix,'sealed':True,'operations':0}))
+                self.assertNotEqual(invoke().returncode,0)
 
 class Serial(unittest.TestCase):
     def exercise(self,db,indices,run,fn,remaining=500):
@@ -72,8 +72,8 @@ class Serial(unittest.TestCase):
             db.close()
     def test_capacity(self):
         db=open_ledger(':memory:')
-        for r in range(60):self.exercise(db,(1,),str(r+1),lambda *_:self.fail(),15)
-        with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):self.exercise(db,(1,),'61',lambda *_:self.fail(),15)
+        for r in range(c.MAX_RUNS):self.exercise(db,(1,),str(r+1),lambda *_:self.fail(),15)
+        with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):self.exercise(db,(1,),str(c.MAX_RUNS+1),lambda *_:self.fail(),15)
         with self.assertRaisesRegex(ValueError,'SELECTION'):self.exercise(db,tuple(range(16)),'1',lambda *_:self.fail())
         db.close()
 

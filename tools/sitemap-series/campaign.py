@@ -10,16 +10,16 @@ ORIGIN='https://staging.hirameki.dev'
 PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
-SELECTION=(1,)
-PARENT='e75f377e79da75e445dd000c3ca15fa805c12462'
-BRANCH='diag/sitemap-refused-style-once-20261201'
+SELECTION=(4,51,195,205)
+PARENT='219ab06a997e45a383d9dba83d748064385073d9'
+BRANCH='diag/sitemap-ja-small-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: classify the first refused stylesheet on the frozen spin page'
+SUBJECT='measurement: run four frozen Japanese pages sequentially'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
 SERIES='STAGING_BROKERED_MOBILE_SITEMAP_TEMPLATE_V1'
-MAX_RUNS=60
+MAX_RUNS=100
 # Only post-retirement presentation disagreements may leave the serial lane open.
 CLEAN_FAILURES=frozenset(("HTML_HEADING","HTML_LOCALE","HTML_CANONICAL","RENDER_WITNESS","RENDER_GLYPHS"))
 def digest(blob):return hashlib.sha256(blob).hexdigest()
@@ -90,11 +90,10 @@ def install_launch_check(service):
             raise service.Stop("ADMISSION")
         directory = "tools/sitemap-series/"
         changes = {WORKFLOW} | {directory + name for name in (
-            "campaign.py", "native/cold.py", "jit.mjs", "jit.test.mjs", "broker.mjs",
+            "campaign.py", "jit.mjs", "jit.test.mjs", "broker.mjs",
             "controls.py", "coordinator.py", "runner.py", "store.py")}
         pinfile = directory + "pins.json"
-        additions = {directory + "pilot_review.py", directory + "refusal_controls.py"}
-        # The new offline review and test files are the only allowed additions.
+        additions = {directory + "resume.py", directory + "resume_controls.py", directory + "plans/ja-history.json"}
         raw = git("diff", "--raw", "--no-renames", PARENT, "HEAD").splitlines()
         paths = set()
         for row in raw:

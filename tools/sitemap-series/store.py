@@ -43,7 +43,8 @@ def validate_report(r,b):
 def official_rows(blob,meta,expected):
     contracts = {
         'pagebench-staging-sitemap-pilot-v1': (PILOT_BRANCH, PILOT_PARENT, PILOT),
-        'pagebench-staging-sitemap-spin-diagnostic-v1': (BRANCH, PARENT, SELECTION),
+        'pagebench-staging-sitemap-spin-diagnostic-v1': ('diag/sitemap-refused-style-once-20261201','e75f377e79da75e445dd000c3ca15fa805c12462',(1,)),
+        'pagebench-staging-sitemap-ja-small-v1': (BRANCH, PARENT, SELECTION),
     }
     checked(meta.get('namespace') in contracts, 'OFFICIAL')
     branch, parent, selection = contracts[meta['namespace']]
@@ -65,6 +66,19 @@ def official_rows(blob,meta,expected):
         stopped=False
         for o in outcomes:
             checked(not stopped or o['state']=='UNATTEMPTED','NON_SERIAL')
+            if meta['namespace']=='pagebench-staging-sitemap-ja-small-v1':
+                if o['state']=='UNATTEMPTED':
+                    checked(set(o)=={'index','state','reason'} and o['reason'] in ('RETIREMENT_HOLD','DEADLINE'),'UNATTEMPTED')
+                if o['state']=='REDIRECT_ONLY':
+                    red=o.get('redirect')
+                    checked(isinstance(red,dict) and set(red)=={'status','source','destination','measured','relation'}
+                        and red['source']==o['index'] and red['status'] in (301,302,303,307,308)
+                        and red['measured'] is False,'REDIRECT')
+                    dest=red['destination']
+                    if red['relation'] in ('SAME_ORIGIN_MEMBER','SELF'):
+                        checked(type(dest) is int and 0<=dest<213 and (dest==o['index'])==(red['relation']=='SELF'),'REDIRECT')
+                    else:
+                        checked(red['relation'] in ('OFF_ORIGIN','OUTSIDE_EXACT_PLAN','UNPROVEN') and dest is None,'REDIRECT')
             clean_refusal=o['state']=='FAILED' and o.get('first') in CLEAN_FAILURES and o.get('clean') is True and o.get('unitCollected') is True and o.get('rootRemoved') is True
             if selection != PILOT:
                 clean_refusal = clean_refusal and completed_retirement(o)

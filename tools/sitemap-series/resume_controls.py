@@ -1,0 +1,194 @@
+"""Network-free batch, restart and immutable evidence controls."""
+import sqlite3
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
+import campaign as c
+import coordinator
+import resume
+import runner
+import store
+
+FIELDS=('protocol','dispose','eof','broker','unit','root')
+RUN='1234567'
+HEAD='a'*40
+
+
+def archive(states):
+    headings=json.loads((HERE/'plans/headings.json').read_bytes())['records']
+    out=[]
+    buf=io.BytesIO()
+    with ZipFile(buf,'w') as z:
+        for ix,state in zip(c.SELECTION,states):
+            o={'index':ix,'state':state}
+            if state=='SCORED_AWAITING_OFFICIAL':
+                h=headings[ix]
+                r=dict(binding=c.binding(ix,RUN,HEAD),settings='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84',
+                    score=80,performance=.8,metrics=dict.fromkeys(store.METRICS,1),uaProfile=[300,800,6],
+                    lighthouse='13.6.0',chrome='Chrome/158.0.8127.36',clean=True,markedPrefetch=0,
+                    peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                    presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256']),
+                    observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                    local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                    observed_starts=1,rum_refused=0))
+                raw=runner.data(r)
+                o.update(clean=True,retirement=dict.fromkeys(FIELDS,True),report=c.digest(raw))
+                z.writestr(f'{ix:03}-1.json',raw)
+            if state=='UNATTEMPTED':o['reason']='RETIREMENT_HOLD'
+            if state=='FAILED':o.update(first='ORIGIN',clean=False)
+            if state=='REDIRECT_ONLY':o.update(redirect=dict(source=ix,status=302,destination=3,relation='SAME_ORIGIN_MEMBER',measured=False),clean=False)
+            out.append(o)
+        z.writestr('coverage.json',runner.data(dict(plan=c.PLAN,series=c.SERIES,run=RUN,head=HEAD,outcomes=out)))
+    blob=buf.getvalue()
+    complete=all(o['state']=='SCORED_AWAITING_OFFICIAL' for o in out)
+    meta=dict(repoId=1461221435,repo='sakutakajp/pagebench',attempt=1,ref='refs/heads/'+c.BRANCH,
+        parent=c.PARENT,workflow=c.WORKFLOW,event='push',jobName='staging',sha=HEAD,run=RUN,job='2',id='3',
+        namespace=resume.NAMESPACE,gates=['closed4','jit','pilot' if complete else 'pilot-failed','publish'],
+        conclusion='success' if complete else 'failure',size=len(blob),digest=c.digest(blob))
+    return blob,meta
+
+
+def metadata(status):
+    return dict(repoId=1461221435,attempt=1,event='push',workflow=c.WORKFLOW,branch=c.BRANCH,
+                sha=HEAD,run=RUN,status=status,artifactCount=0)
+
+
+class Resume(unittest.TestCase):
+    def test_frozen_bootstrap(self):
+        s=resume.history()
+        self.assertEqual(resume.summary(s),(98,{1,3},5))
+        self.assertEqual(resume.select(s,c.SELECTION,RUN),(4,51,195,205))
+        for vals in [(3,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
+            with self.assertRaises(ValueError):resume.select(s,vals)
+        for run in s['runs']:
+            with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
+        self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
+        self.assertIsNone(store.RELEASE)
+
+    def test_unique_charge_and_independent_full_archive(self):
+        start=resume.history()
+        m=metadata('in_progress')
+        busy=resume.official_attempt(start,m,m)
+        self.assertEqual(resume.summary(busy)[0],97)
+        self.assertEqual(resume.official_attempt(busy,m,m),busy)
+        with self.assertRaises(ValueError):resume.propose(busy,1)
+        bad=dict(m,sha='b'*40)
+        with self.assertRaisesRegex(ValueError,'HISTORY_CONFLICT'):resume.official_attempt(busy,bad,bad)
+        with self.assertRaises(ValueError):resume.official_attempt(start,dict(m,attempt=2),m)
+        blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*4)
+        for supplied in [blob[:-1],blob+b'x']:
+            with self.assertRaises(ValueError):resume.reconcile(busy,supplied,meta,meta)
+        with self.assertRaises(ValueError):resume.reconcile(busy,blob,meta,dict(meta,digest='0'*64))
+        complete=resume.reconcile(busy,blob,meta,meta)
+        self.assertEqual(resume.reconcile(complete,blob,meta,meta),complete)
+        self.assertEqual(resume.summary(complete),(97,{1,3,*c.SELECTION},15))
+        self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*4)
+        next15=resume.propose(complete,15)
+        self.assertEqual(len(next15),15)
+        self.assertFalse(set(next15)&{0,1,2,3,*c.SELECTION})
+        self.assertEqual(resume.select(complete,next15,'9999'),next15)
+        db=coordinator.open_ledger(':memory:');self.addCleanup(db.close)
+        now=[1.]
+        called=[]
+        def launch(ix,number):
+            called.append((ix,number,now[0]))
+            return dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(FIELDS,True))
+        def advance(n):now[0]+=n
+        out=coordinator.batch(db,next15,'9999',launch,1021,lambda:now[0],lambda:now[0],advance)
+        self.assertEqual([o['index'] for o in out],list(next15))
+        self.assertEqual(called,[(ix,1,1.+5*n) for n,ix in enumerate(next15)])
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'model.sqlite'
+            writer=sqlite3.connect(path,isolation_level=None);self.addCleanup(writer.close)
+            reader=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True);self.addCleanup(reader.close)
+            writer.execute(store.DDL)
+            with self.assertRaisesRegex(ValueError,'READBACK'):resume.confirm_storage(complete,blob,meta,meta,reader,4)
+            row=store.official_rows(blob,meta,meta)[0]
+            store.record(writer,row)
+            saved=resume.confirm_storage(complete,blob,meta,meta,reader,4)
+            self.assertEqual(saved['runs'][RUN]['states'],['STORED_READBACK']+['OFFICIALLY_VERIFIED']*3)
+            self.assertEqual(resume.reconcile(saved,blob,meta,meta),saved)
+        with self.assertRaises(ValueError):resume.propose(complete,16)
+        with self.assertRaises(ValueError):resume.select(complete,c.SELECTION,'9999')
+
+    def test_partial_redirect_or_failure_and_missing_archive(self):
+        for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):
+            blob,m=archive(['SCORED_AWAITING_OFFICIAL',failure,'UNATTEMPTED','UNATTEMPTED'])
+            s=resume.reconcile(resume.history(),blob,m,m)
+            self.assertEqual(s['runs'][RUN]['states'],['OFFICIALLY_VERIFIED',failure,'UNATTEMPTED','UNATTEMPTED'])
+            self.assertEqual(resume.select(s,c.SELECTION[2:],'9999'),(195,205))
+            with self.assertRaises(ValueError):resume.select(s,(51,),'9999')
+            with self.assertRaises(ValueError):resume.propose(s,15)
+        m=metadata('completed')
+        held=resume.official_attempt(resume.history(),m,m)
+        self.assertEqual(resume.summary(held),(97,{1,3,*c.SELECTION},5))
+        self.assertEqual(resume.official_attempt(held,m,m),held)
+        blob,m=archive(['REDIRECT_ONLY','SCORED_AWAITING_OFFICIAL','UNATTEMPTED','UNATTEMPTED'])
+        with self.assertRaisesRegex(ValueError,'NON_SERIAL'):resume.reconcile(resume.history(),blob,m,m)
+
+    def test_four_or_five_and_credits_boundary(self):
+        # Synthetic history, no official measurements or credentials.
+        base=resume.history()
+        for count in (3,4,5):
+            record=dict(selection=list(range(10,10+count)),states=['OFFICIALLY_VERIFIED']*count,
+                        head=HEAD,archive='e'*64,kind='JA_BATCH')
+            s=resume.observed_run(base,RUN,record)
+            self.assertEqual(resume.summary(s)[2],15 if count>=4 else 5)
+        s=base
+        for rid in range(98):
+            r=dict(selection=[207],states=['UNATTEMPTED'],head=HEAD,archive='e'*64,kind='JA_BATCH')
+            s=resume.observed_run(s,str(100+rid),r)
+        self.assertEqual(resume.summary(s)[0],0)
+        self.assertEqual(resume.observed_run(s,'197',r),s)
+        with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'198',r)
+
+    def test_deadline_and_cooldown(self):
+        now=[1000];seen=[]
+        def launch(i,n):
+            seen.append(i);now[0]+=100
+            return dict(index=i,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(FIELDS,True))
+        def sleep(t):now[0]+=t
+        db=coordinator.open_ledger(':memory:');self.addCleanup(db.close)
+        out=coordinator.batch(db,c.SELECTION,RUN,launch,1260,lambda:now[0],lambda:now[0],sleep,explain=True)
+        self.assertEqual(seen,[4,51])
+        self.assertEqual(out[-2:],[dict(index=i,state='UNATTEMPTED',reason='DEADLINE') for i in (195,205)])
+
+    def test_pilot_entry_partial_and_quarantine(self):
+        # The scheduler invokes the exact per-page argv. Only the child and hosted JIT are modeled.
+        g=dict(run=RUN,head=HEAD)
+        producer=SimpleNamespace(service=SimpleNamespace(admission=lambda:None),identity=lambda:g,use_once=lambda *_:None)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
+                patch.dict(sys.modules,{'native_closed':SimpleNamespace(producer=producer)}):
+            d=runner.trusted_dir(RUN);d.mkdir()
+            seen=[]
+            def child(argv,**kw):
+                ix=c.SELECTION[len(seen)];seen.append(ix)
+                self.assertEqual(argv,['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(ix)])
+                self.assertTrue(kw['close_fds'])
+                self.assertNotIn('GITHUB_TOKEN',kw['env'])
+                self.assertEqual(json.loads((d/f'lease-{ix}').read_bytes())['binding'],c.binding(ix,RUN,HEAD))
+                raw=b'offline placeholder';(d/'pending'/f'{ix:03}-1.json').write_bytes(raw)
+                if len(seen)==2:
+                    raise runner.subprocess.TimeoutExpired(argv,150)
+                receipt=dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(FIELDS,True),report=c.digest(raw))
+                return SimpleNamespace(returncode=0,stdout=runner.data(receipt))
+            with patch.object(runner.subprocess,'run',side_effect=child), patch.object(sys,'argv',['runner.py','--pilot']):
+                self.assertEqual(runner.main(),1)
+            self.assertEqual(seen,[4,51])
+            self.assertEqual({p.name for p in (d/'reports').iterdir()},{'004-1.json','coverage.json'})
+            out=json.loads((d/'reports/coverage.json').read_bytes())['outcomes']
+            self.assertEqual(out[1]['first'],'PAGE_TIMEOUT')
+            self.assertEqual([o.get('reason') for o in out[2:]],['RETIREMENT_HOLD']*2)
+
+
+if __name__=='__main__':unittest.main(verbosity=2)
