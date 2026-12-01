@@ -1,7 +1,7 @@
-name: Observe the first refused stylesheet on one frozen staging page
+name: Verify the declared stylesheet on one frozen staging page
 on:
   push:
-    branches: [diag/sitemap-refused-style-once-20261201]
+    branches: [diag/sitemap-spin-logo-css-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-refused-style-once-20261201' &&
+      github.ref == 'refs/heads/diag/sitemap-spin-logo-css-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: classify the first refused stylesheet on the frozen spin page'
+      github.event.head_commit.message == 'measurement: verify the frozen English logo stylesheet only'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
@@ -99,7 +99,7 @@ jobs:
           /usr/bin/python3 -I -B tools/sitemap-series/controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/refusal_controls.py
           python3 -B tools/sitemap-series/review.py test
-          node --test tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/jit.test.mjs
+          node --test tools/sitemap-series/runtime/logo-css.test.mjs tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/jit.test.mjs
           /usr/bin/python3 -I -B tools/inspector-terminal/controls.py
           /usr/bin/python3 -I -B tools/ja-font-roles/controls.py
           /usr/bin/python3 -I -B tools/inspector-terminal/terminal_controls.py
@@ -124,7 +124,7 @@ jobs:
         if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-sitemap-spin-diagnostic-v1
+          name: pagebench-staging-sitemap-spin-logo-css-v1
           path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
           if-no-files-found: error
           retention-days: 7

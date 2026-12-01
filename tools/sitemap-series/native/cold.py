@@ -59,8 +59,33 @@ class ScopedBroker(ModuleLive):
                 env={'PATH':'/usr/bin:/bin','LANG':'C','PB_GRANT_FD':str(r),'PB_RUN':g['run'],'PB_HEAD':g['head']})
         finally:os.close(r)
         self.buf=bytearray();self.bound=False
+    def send(self,packet):
+        if packet['op']=='pair':
+            from campaign import LOGO_CSS
+            a=packet['start']; b=packet['pause']
+            if a['params']['request']['url']==LOGO_CSS:
+                main=self.page.resources.get(getattr(self.page,'first_html_id',None),{})
+                require(INDEX==1 and a['sessionId']==b['sessionId']==b['startSessionId']==self.page.session
+                        and a['params']['documentURL']==DOC and a['params']['loaderId']==self.page.loader
+                        and a['params']['frameId']==b['params']['frameId']==self.page.frame_key
+                        and a['params']['requestId']==b['params']['networkId']
+                        and a['params']['type']==b['params']['resourceType']=='Stylesheet'
+                        and a['params']['request']['method']==b['params']['request']['method']=='GET'
+                        and b['params']['request']['url']==LOGO_CSS,'SCOPE')
+                require(main.get('ack') is True and main.get('handle') in self.page.broker_replies
+                        and getattr(self.page,'first_html',None),'STYLE_DOCUMENT')
+                require(not hasattr(self.page,'logo_pause'),'REPLAY')
+                self.page.logo_pause=b
+        return super().send(packet)
+
     def pop(self):
         p=super().pop()
+        self.font_fault=None
+        f=p.get('refusedFont')
+        if (p.get('error')=='ORIGIN' and ident(p.get('handle')) and isinstance(f,dict)
+                and set(f)=={'match','released'} and f['match'] in ('NO_CSS_REPLY','CSS_UNRECOGNIZED','DECLARED_WOFF2','NOT_DECLARED')
+                and type(f['released']) is bool):
+            self.font_fault=(p['handle'],f)
         if p.get('error')=='REDIRECT' and 'redirect' in p and hasattr(self,'page'):
             red=p['redirect']
             require(red.get('source')==INDEX and red.get('measured') is False and red.get('status') in (301,302,303,307,308) and
@@ -81,10 +106,20 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
             if (first and len(rows) == 1 and INDEX == 1 and session == self.session
                     and reason == 'ORIGIN' and kind == 'Stylesheet'
                     and rows[0].get('phase') == 'REFUSAL' and rows[0].get('route') == 'OTHER_ORIGIN'):
-                from campaign import refused_style
+                from campaign import refused_style,LOGO_CSS
                 request = event.get('request') if isinstance(event, dict) else None
                 url = request.get('url') if isinstance(request, dict) else None
                 rows[0]['destinationClass'] = refused_style(url)
+                if rows[0]['destinationClass']=='HTTPS_GOOGLE_FONTS_API_CSS2':
+                    rows[0]['logoRequest']='FROZEN_EXACT' if url==LOGO_CSS else 'DIFFERENT_SPELLING'
+
+            if (first and len(rows)==1 and INDEX==1 and session==self.session and reason=='ORIGIN'
+                    and kind=='Font' and rows[0].get('phase')=='REFUSAL' and rows[0].get('route')=='OTHER_ORIGIN'):
+                fault=getattr(self.source,'font_fault',None)
+                if fault:
+                    rec=self.resources.get(self.handle_ids.get(fault[0]),{})
+                    if rec.get('type')=='Font' and rec.get('url')==event.get('request',{}).get('url'):
+                        rows[0]['fontEvidence']=fault[1]
 
     def refused(self):
         return int(self.rum is not None)
@@ -113,6 +148,23 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
         self.heading_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':node},self.session)['fonts']
         require(isinstance(self.heading_glyphs,list) and 0<len(self.heading_glyphs)<=32 and
                 any(type(f.get('glyphCount')) is int and f['glyphCount']>0 for f in self.heading_glyphs),'RENDER_GLYPHS')
+        if INDEX==1:
+            # The full measured trace has been sealed and the broker has closed.
+            expr="""(() => {
+              const rows=document.querySelectorAll('.i18n-logo-text');
+              if(rows.length!==1)return false;
+              const n=rows[0], box=n.getBoundingClientRect(), style=getComputedStyle(n);
+              return n.isConnected && document.visibilityState==='visible' && box.width>0 && box.height>0 &&
+                n.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+                n.innerText.trim()==='HIRAMEKI.DEV' && style.fontWeight==='800';
+            })()"""
+            proof=self.call('Runtime.evaluate',{'contextId':ctx,'expression':expr,'timeout':2000,'returnByValue':True,
+                'allowUnsafeEvalBlockedByCSP':False},self.session)
+            require('exceptionDetails' not in proof and proof.get('result',{}).get('value') is True,'RENDER_WITNESS')
+            logo=self.call('DOM.querySelector',{'nodeId':root,'selector':'.i18n-logo-text'},self.session).get('nodeId')
+            require(type(logo) is int and logo>0,'RENDER_GLYPHS')
+            self.logo_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':logo},self.session).get('fonts')
+            require(isinstance(self.logo_glyphs,list) and 0<len(self.logo_glyphs)<=32,'RENDER_GLYPHS')
         if INDEX==3:
             from font_roles import verify_render
             require(verify_render(self,root,node) is True,'FONT_ROLE')

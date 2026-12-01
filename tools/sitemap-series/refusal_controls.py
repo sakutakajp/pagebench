@@ -45,6 +45,42 @@ class RefusalTests(unittest.TestCase):
                     base.replace('fonts.','name@fonts.'),base+'?x\ny',base+'?'+'a'*8192):
             self.assertEqual(c.refused_style(raw),'OTHER')
 
+    def test_declared_css_join_before_broker_and_font_diagnostic(self):
+        from types import SimpleNamespace
+        with patch.object(sys, 'argv', ['runner.py','--inspect-page','1']):
+            cold = runner.native_module()
+        from measure import PathLabels
+        from copy import deepcopy
+        page = SimpleNamespace(session='s',frame_key='f',loader='l',first_html_id='d',first_html=b'doc',
+                               resources={'d':{'ack':True,'handle':'hd'}},broker_replies={'hd'})
+        broker = object.__new__(cold.ScopedBroker)
+        broker.page=page
+        a=dict(frameId='f',loaderId='l',documentURL=c.target(1)['target'],requestId='n',type='Stylesheet',
+               request=dict(url=c.LOGO_CSS,method='GET'))
+        b=dict(frameId='f',networkId='n',requestId='hn',resourceType='Stylesheet',request=dict(url=c.LOGO_CSS,method='GET'))
+        packet=dict(op='pair',start=dict(sessionId='s',params=a),pause=dict(sessionId='s',startSessionId='s',params=b))
+        with patch.object(cold.ModuleLive,'send') as wire:
+            for field,value in [('frameId','child'),('networkId','foreign'),('resourceType','Font')]:
+                q=deepcopy(packet);q['pause']['params'][field]=value
+                with self.assertRaisesRegex(cold.Stop,'SCOPE'):broker.send(q)
+            page.resources['d']['ack']=False
+            with self.assertRaisesRegex(cold.Stop,'STYLE_DOCUMENT'):broker.send(packet)
+            page.resources['d']['ack']=True
+            wire.assert_not_called();broker.send(packet);wire.assert_called_once_with(packet)
+            with self.assertRaisesRegex(cold.Stop,'REPLAY'):broker.send(packet)
+        for handle in ('h','different'):
+            w=object.__new__(cold.ColdPage);w.session='s';w.waits={};w.handle_ids={'h':'n'}
+            w.resources={'n':{'type':'Font','url':'https://fonts.gstatic.com/s/montserrat/v1/Synthetic.woff2'}}
+            w.source=SimpleNamespace(child=SimpleNamespace(poll=lambda:0),
+                                     font_fault=(handle,dict(match='DECLARED_WOFF2',released=True)))
+            w.path_labels=PathLabels();w.tally={'denials':[]};w.r={'pauses':1,'paths':dict(fixed=0,redacted=0,missing=0)}
+            with self.assertRaisesRegex(cold.Stop,'ORIGIN'):
+                w.deny('ORIGIN','s',{'request':{'url':w.resources['n']['url']}},'Font')
+            public=runner.public_denials(w.tally,1,{'ORIGIN'})[0]
+            self.assertEqual(public.get('fontEvidence'),w.source.font_fault[1] if handle=='h' else None)
+            self.assertNotIn('Synthetic',json.dumps(public))
+            self.assertTrue(w.cut)
+
     def test_resume_and_hold(self):
         db=coordinator.open_ledger(':memory:')
         self.addCleanup(db.close)

@@ -1,3 +1,4 @@
+import {verifyLogo} from './logo-audit.mjs';
 import {verifyPresentation} from '../presentation.mjs';
 import {documentFor} from '../target.mjs';
 // Offline auditor. No browser connection and no navigation API.
@@ -41,6 +42,7 @@ export async function audit(p,page){
     Number.isFinite(hostDPR) && hostDPR>0 && Number.isFinite(Date.parse(fetchTime)));
   const observations=joined(p,page);
   const presentation=verifyPresentation(p,page);
+  const stylesheetPolicy=page.index===1?verifyLogo(p,page):null;
   if(page.index===3)check(fontProof(p)==='STAGE_VERIFIED','FONT_ROLE');
   const starts=log.filter(e=>e.method==='Network.requestWillBeSent');
   check(starts.length===observations.observed_starts && starts.every(e=>e.params.frameId===frame && e.params.loaderId===loader));
@@ -71,7 +73,7 @@ export async function audit(p,page){
   }
   check(digest(r.configSettings)===settingsDigest,'LH_REPORT');
   return {version:r.lighthouseVersion,performance:perf.score,metrics,observations,
-    settingsDigest,presentation,
+    settingsDigest,presentation,stylesheetPolicy,
     profile:'STAGING_BROKERED_MOBILE_SITEMAP_TEMPLATE_V1',rttMs:th.rttMs,throughputKbps:th.throughputKbps,
     cpuSlowdownMultiplier:th.cpuSlowdownMultiplier,traceFrameMatched:true};
 }

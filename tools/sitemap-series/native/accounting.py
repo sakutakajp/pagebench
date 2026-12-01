@@ -113,6 +113,8 @@ class CountedLocal(LocalMeasure,CountedMeasure):
         self.artifacts['contentPauses']=[r['contentPause'] for r in self.resources.values() if 'contentPause' in r]
         self.artifacts['localEvidence']=[dict(id=n,url=v['url'],length=v['length'],rendered=True) for n,v in self.local.items()]
         self.artifacts['documentForLocal']=base64.b64encode(self.first_html).decode() if urls else None
+        self.artifacts['logoGlyphs']=getattr(self,'logo_glyphs',None)
+        self.artifacts['logoPause']=getattr(self,'logo_pause',None)
         self.artifacts.update(rumWire=dict(self.rumWire,session=self.session,issuer=self.rum['issuer']) if self.rum else None,
             selectedSession=self.session,campaignOwner=self.snapshot_owner,existingDocument=self.presentation,
             headingGlyphs=self.heading_glyphs,originalHTML=base64.b64encode(self.first_html).decode())

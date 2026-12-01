@@ -43,6 +43,12 @@ def public_denials(t, index, labels):
             bucket = d.get('destinationClass')
             if bucket in ('HTTPS_GOOGLE_FONTS_API_CSS2', 'OTHER'):
                 denials[0]['destinationClass'] = bucket
+                if bucket=='HTTPS_GOOGLE_FONTS_API_CSS2' and d.get('logoRequest') in ('FROZEN_EXACT','DIFFERENT_SPELLING'):
+                    denials[0]['logoRequest']=d['logoRequest']
+        if len(denials)==1 and index==1 and reason=='ORIGIN' and d.get('phase')=='REFUSAL' and denials[0]['resource']=='Font' and denials[0]['route']=='OTHER_ORIGIN':
+            f=d.get('fontEvidence')
+            if isinstance(f,dict) and f.get('match') in ('NO_CSS_REPLY','CSS_UNRECOGNIZED','DECLARED_WOFF2','NOT_DECLARED') and type(f.get('released')) is bool:
+                denials[0]['fontEvidence']={'match':f['match'],'released':f['released']}
     return denials
 
 
@@ -119,7 +125,8 @@ def command_page(index,mode):
                   obs['rum_refused']==refused and obs['observed_starts']==len(w.resources)+len(w.local)+refused<=400 and
                   result['version']=='13.6.0' and result['settingsDigest']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and
                   result['traceFrameMatched'] is True and result['profile']==c.SERIES,'AUDIT_BOUNDARY')
-        record=dict(binding=bind,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
+        c.checked(index==1 and result.get('stylesheetPolicy')==c.LOGO_POLICY,'AUDIT_BOUNDARY')
+        record=dict(logoStylesheetPolicy=c.LOGO_POLICY,binding=bind,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
           performance=result['performance'],metrics=result['metrics'],observations=obs,
           uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],presentation=result['presentation'],
           markedPrefetch=t['marked'],peak=t['peak'],externalBytes=t['externalBytes'],brokerWaitUs=t['brokerWaitUs'],

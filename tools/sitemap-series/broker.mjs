@@ -10,7 +10,7 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from './target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/sitemap-series/runner.py';
-const entryHash='ccd63d5a0d15d8c3e61c1a90556cf8813201de9aa9c4f0b198bd0894f5455442';
+const entryHash='e952afd37b2bdfad2e91a45411d3bec6f8df8492951aadf05ff49367d3cadde5';
 export function owner(pid,grant,env,mode='--page') {
   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,run' ||
     grant.index!==1 || grant.plan!==planDigest || mode!=='--page' ||
@@ -34,7 +34,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     const g=JSON.parse(b);if(!owner(process.ppid,g,process.env))throw Error();
     page=selectPage(g.index);
   }catch{process.stdout.write('{"error":"OWNER"}\0');process.exit(1)}
-  const agent=new PinnedAgent();
+  const agent=new PinnedAgent({page});
   process.stdout.write('{"ready":true}\0');
   await serve(createInterface({input:process.stdin,crlfDelay:Infinity}),o=>process.stdout.write(JSON.stringify(o)+'\0'),agent,
      (op,signal,charge,parent)=>readResponse(op,signal,charge,{agent,ua:profile.ua,parent,page}),'OTHER_FETCH',page);
