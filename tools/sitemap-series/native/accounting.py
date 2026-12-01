@@ -115,6 +115,9 @@ class CountedLocal(LocalMeasure,CountedMeasure):
         self.artifacts['documentForLocal']=base64.b64encode(self.first_html).decode() if urls else None
         self.artifacts['logoGlyphs']=getattr(self,'logo_glyphs',None)
         self.artifacts['logoPause']=getattr(self,'logo_pause',None)
+        self.artifacts['fontPause']=getattr(self,'logo_font_pause',None)
+        self.artifacts['sheetBody']=getattr(self,'logo_pause_body',None)
+        self.artifacts['fontBody']=getattr(self,'logo_font_pause_body',None)
         self.artifacts.update(rumWire=dict(self.rumWire,session=self.session,issuer=self.rum['issuer']) if self.rum else None,
             selectedSession=self.session,campaignOwner=self.snapshot_owner,existingDocument=self.presentation,
             headingGlyphs=self.heading_glyphs,originalHTML=base64.b64encode(self.first_html).decode())

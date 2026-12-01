@@ -44,7 +44,8 @@ def official_rows(blob,meta,expected):
     contracts = {
         'pagebench-staging-sitemap-pilot-v1': (PILOT_BRANCH, PILOT_PARENT, PILOT),
         'pagebench-staging-sitemap-spin-diagnostic-v1': ('diag/sitemap-refused-style-once-20261201','e75f377e79da75e445dd000c3ca15fa805c12462',(1,)),
-        'pagebench-staging-sitemap-spin-logo-css-v1': (BRANCH, PARENT, SELECTION),
+        'pagebench-staging-sitemap-spin-logo-css-v1': ('diag/sitemap-spin-logo-css-once-20261202','219ab06a997e45a383d9dba83d748064385073d9',(1,)),
+        'pagebench-staging-sitemap-spin-woff2-v1': (BRANCH, PARENT, SELECTION),
     }
     checked(meta.get('namespace') in contracts, 'OFFICIAL')
     branch, parent, selection = contracts[meta['namespace']]
@@ -83,8 +84,10 @@ def official_rows(blob,meta,expected):
                 expected_outcome['retirement'] = out['retirement']
             checked(out==expected_outcome,'OUTCOME')
             if meta['namespace']=='pagebench-staging-sitemap-spin-logo-css-v1':
+                checked(ix==1 and r.pop('logoStylesheetPolicy',None)=='EN_SPIN_DECLARED_MONTSERRAT_800_CSS_ONLY_V1','CSS_POLICY')
+            if meta['namespace']=='pagebench-staging-sitemap-spin-woff2-v1':
                 from campaign import LOGO_POLICY
-                checked(ix==1 and r.pop('logoStylesheetPolicy',None)==LOGO_POLICY,'CSS_POLICY')
+                checked(ix==1 and r.pop('logoStylesheetPolicy',None)==LOGO_POLICY and r.get('observations',{}).get('complete_fonts',0)>=1,'CSS_POLICY')
             validate_report(r,binding(ix,meta['run'],meta['sha']))
             rows.append((PLAN,ix,meta['run'],1,sha,meta['digest'],meta['id'],meta['job'],raw.decode()))
     return rows

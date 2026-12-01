@@ -10,7 +10,7 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from './target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/sitemap-series/runner.py';
-const entryHash='e952afd37b2bdfad2e91a45411d3bec6f8df8492951aadf05ff49367d3cadde5';
+const entryHash='53564fa96a440fd1576f2d3f4fcc9b10379a2fbde1cbf95c52d1ecfc9d271653';
 export function owner(pid,grant,env,mode='--page') {
   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,run' ||
     grant.index!==1 || grant.plan!==planDigest || mode!=='--page' ||
@@ -37,5 +37,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const agent=new PinnedAgent({page});
   process.stdout.write('{"ready":true}\0');
   await serve(createInterface({input:process.stdin,crlfDelay:Infinity}),o=>process.stdout.write(JSON.stringify(o)+'\0'),agent,
-     (op,signal,charge,parent)=>readResponse(op,signal,charge,{agent,ua:profile.ua,parent,page}),'OTHER_FETCH',page);
+     (op,signal,charge,parent,ticket)=>readResponse(op,signal,charge,{agent,ua:profile.ua,parent,page,ticket}),'OTHER_FETCH',page);
 }

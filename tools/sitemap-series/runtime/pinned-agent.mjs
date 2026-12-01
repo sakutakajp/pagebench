@@ -6,10 +6,10 @@ import {lookup} from 'node:dns/promises';
 import {publicIPv4} from '../../cdp-startup-diagnostic/staging-egress.mjs';
 import {ORIGINS} from '../../staging-beacon-policy-v2/registry.mjs';
 import {check,limits} from './operations.mjs';
-import {logoPage,logoURL} from './logo-css.mjs';
+import {logoPage,logoURL,fontHost,fontTicket,socketFont,siteOrigin} from './logo-css.mjs';
 const allowedHosts=ORIGINS.map(s=>new URL(s).hostname);
 function hostAllowed(host,page){
-  return allowedHosts.includes(host)||(host==='fonts.googleapis.com'&&logoPage(page));
+  return allowedHosts.includes(host)||((host==='fonts.googleapis.com'||host===fontHost)&&logoPage(page));
 }
 export function firstPublic(records){
   check(Array.isArray(records)&&records.length>0&&records.length<=16&&records.every(r=>r.family===4&&publicIPv4(r.address)),'DNS');
@@ -23,6 +23,13 @@ export class PinnedAgent extends https.Agent {
   constructor({resolveName=lookup,openTLS=tls.connect,page}={}){super({keepAlive:true,maxSockets:6,maxTotalSockets:6,maxFreeSockets:3,maxCachedSessions:0});
     this.page=page;this.resolveName=resolveName;this.openTLS=openTLS;this.opened=0;this.closed=false;this.pins=new Map();this.peers=new Set();}
   addRequest(req,options){
+    if(options.host===fontHost){
+      check(socketFont(options[fontTicket],this.page,'https://'+fontHost+req.path,true)&&req.method==='GET'&&
+        Number(options.port)===443&&req.getHeader('host')===fontHost&&
+        req.getHeaderNames().every(k=>['host','user-agent','accept','accept-encoding','origin'].includes(k))&&
+        [undefined,siteOrigin].includes(req.getHeader('origin')),'SCOPE');
+      options={...options,__pagebenchFontURL:'https://'+fontHost+req.path};
+    }
     if(options.host==='fonts.googleapis.com'){
       const u=new URL(logoURL);
       check(logoPage(this.page)&&req.method==='GET'&&Number(options.port)===443&&req.path===u.pathname+u.search&&
@@ -33,6 +40,9 @@ export class PinnedAgent extends https.Agent {
   }
   createConnection(options,callback){
     const host=options.host;
+    if(host===fontHost&&!socketFont(options[fontTicket],this.page,options.__pagebenchFontURL)){
+      queueMicrotask(()=>callback(Error('CONNECT'),null));return;
+    }
     if(this.closed||!hostAllowed(host,this.page)||Number(options.port)!==443){
       queueMicrotask(()=>callback(Error('CONNECT'),null));return;
     }

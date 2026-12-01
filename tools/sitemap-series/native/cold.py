@@ -76,10 +76,38 @@ class ScopedBroker(ModuleLive):
                         and getattr(self.page,'first_html',None),'STYLE_DOCUMENT')
                 require(not hasattr(self.page,'logo_pause'),'REPLAY')
                 self.page.logo_pause=b
+            elif a['params']['request']['url'].startswith('https://fonts.gstatic.com/'):
+                css = getattr(self.page, 'logo_pause', None)
+                left, right = a['params'], b['params']
+                require(INDEX == 1 and css and self.page.owner.granted and not self.page.owner.closing
+                        and not self.page.cut and self.page.trace_phase == 'ACTIVE'
+                        and a['sessionId'] == b['sessionId'] == b['startSessionId'] == self.page.session
+                        and left['documentURL'] == DOC and left['loaderId'] == self.page.loader
+                        and left['frameId'] == right['frameId'] == self.page.frame_key
+                        and left['requestId'] == right['networkId'] and left['type'] == right['resourceType'] == 'Font'
+                        and left['request']['url'] == right['request']['url']
+                        and left['request']['method'] == right['request']['method'] == 'GET', 'SCOPE')
+                rec = self.page.resources.get(css['params']['networkId'], {})
+                require(rec.get('url') == LOGO_CSS and rec.get('handle') == css['params']['requestId']
+                        and rec.get('mime') == 'text/css' and rec.get('ack') and rec.get('response')
+                        and rec.get('finished') and rec['handle'] in self.page.broker_replies
+                        and rec['handle'] in self.page.closed_dispatch and rec['network'] not in self.page.active,
+                        'STYLE_DOCUMENT')
+                require(not hasattr(self.page, 'logo_font_pause'), 'REPLAY')
+                self.page.logo_font_pause = b
         return super().send(packet)
 
     def pop(self):
         p=super().pop()
+        if 'error' not in p and ident(p.get('handle')):
+            for field, limit, mime in [('logo_pause', 65536, 'text/css'), ('logo_font_pause', 262144, 'font/woff2')]:
+                pause = getattr(self.page, field, None)
+                if pause and p['handle'] == pause['params']['requestId']:
+                    require(p.get('responseCode') == 200 and p.get('mime') == mime
+                            and type(p.get('bytes')) is int and 0 < p['bytes'] <= limit
+                            and isinstance(p.get('body'), str) and len(p['body']) == 4*((p['bytes']+2)//3)
+                            and not hasattr(self.page, field+'_body'), 'BROKER_BIND')
+                    setattr(self.page, field+'_body', p['body'])
         self.font_fault=None
         f=p.get('refusedFont')
         if (p.get('error')=='ORIGIN' and ident(p.get('handle')) and isinstance(f,dict)

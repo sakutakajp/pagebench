@@ -81,6 +81,38 @@ class RefusalTests(unittest.TestCase):
             self.assertNotIn('Synthetic',json.dumps(public))
             self.assertTrue(w.cut)
 
+    def test_font_release_and_owner_before_sidecar(self):
+        from copy import deepcopy
+        from types import SimpleNamespace
+        with patch.object(sys, 'argv', ['runner.py','--inspect-page','1']):
+            cold = runner.native_module()
+        url='https://fonts.gstatic.com/s/montserrat/v1/Synthetic.woff2'
+        request={'url':url,'method':'GET'}
+        start=dict(sessionId='s',params=dict(request=request,requestId='n',frameId='f',loaderId='l',documentURL=cold.DOC,type='Font'))
+        pause=dict(sessionId='s',startSessionId='s',params=dict(request=request,requestId='h',networkId='n',frameId='f',resourceType='Font'))
+        for missing in (None,'ack','response','finished','active','disposition','reply','sender','loader','duplicate'):
+            css=dict(url=c.LOGO_CSS,handle='style-h',network='style-n',mime='text/css',ack=True,response=True,finished=True)
+            w=SimpleNamespace(owner=SimpleNamespace(granted=True,closing=False),cut=False,trace_phase='ACTIVE',
+                session='s',frame_key='f',loader='l',logo_pause={'params':{'networkId':'style-n','requestId':'style-h'}},
+                active=set(),resources={'style-n':css},closed_dispatch={'style-h'},broker_replies={'style-h'})
+            a,b=deepcopy(start),deepcopy(pause)
+            if missing in ('ack','response','finished'): css[missing]=False
+            if missing=='active': w.active.add('style-n')
+            if missing=='disposition': w.closed_dispatch.clear()
+            if missing=='reply': w.broker_replies.clear()
+            if missing=='sender': b['sessionId']='other'
+            if missing=='loader': a['params']['loaderId']='old'
+            if missing=='duplicate': w.logo_font_pause=b
+            broker=object.__new__(cold.ScopedBroker);broker.page=w
+            packet=dict(op='pair',start=a,pause=b)
+            with patch.object(cold.ModuleLive,'send') as downstream:
+                if missing:
+                    with self.assertRaises(cold.Stop): broker.send(packet)
+                    downstream.assert_not_called()
+                else:
+                    broker.send(packet);downstream.assert_called_once_with(packet)
+                    self.assertIs(w.logo_font_pause,b)
+
     def test_resume_and_hold(self):
         db=coordinator.open_ledger(':memory:')
         self.addCleanup(db.close)

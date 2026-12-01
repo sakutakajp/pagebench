@@ -4,8 +4,13 @@ import parse5 from '../../quoted-source/vendor/parse5/lib/index.js';
 import {documentFor} from '../target.mjs';
 
 export const logoURL='https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap';
+export const fontHost='fonts.gstatic.com';
+export const siteOrigin='https://staging.hirameki.dev';
+export const maxFont=256*1024;
+const fontPattern=/^https:\/\/fonts\.gstatic\.com\/s\/montserrat\/v[0-9]{1,4}\/[A-Za-z0-9_-]{1,240}\.woff2$/;
+export const fontURL=url=>typeof url==='string' && fontPattern.exec(url)?.[0]===url;
 export const maxSheet=65536;
-export const policyTag='EN_SPIN_DECLARED_MONTSERRAT_800_CSS_ONLY_V1';
+export const policyTag='EN_SPIN_DECLARED_MONTSERRAT_800_WOFF2_V1';
 export function logoPage(page) {
   return documentFor(page)==='https://staging.hirameki.dev/en/spin-wheel/' && page.index===1;
 }
@@ -61,7 +66,67 @@ export function fontURLs(bytes) {
     if(fields.has('unicode-range')&&!/^U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?(?:,\s*U\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?)*$/i.test(fields.get('unicode-range')))return null;
     const src=/^url\((https:\/\/fonts\.gstatic\.com\/s\/montserrat\/v\d{1,4}\/[A-Za-z0-9_-]{1,240}\.woff2)\)\s+format\('woff2'\)$/.exec(fields.get('src')??'');
     if(!src)return null;
+    if(!fontURL(src[1]))return null;
     urls.add(src[1]);
   }
   return urls.size?urls:null;
+}
+
+const permits=new WeakMap();
+export const fontTicket=Symbol('font-operation');
+// A transport permit is derived only from the CSS response of this broker and
+// its later release. No browser message can provide a candidate URL list.
+export class DeliveredLogo {
+  #page; #css; #declared; #released=false; #issued=false;
+  constructor(page){this.#page=page}
+  received(op,response){
+    if(this.#css||!logoPage(this.#page)||op.kind!=='LOGO_CSS'||op.url!==logoURL||
+      op.type!=='Stylesheet'||op.method!=='GET'||response.responseCode!==200||
+      response.mime!=='text/css'||!Number.isSafeInteger(response.bytes)||response.bytes<=0||
+      response.bytes>maxSheet||typeof response.body!=='string'||response.body.length!==4*Math.ceil(response.bytes/3))throw Error('STYLE_DOCUMENT');
+    const body=Buffer.from(response.body,'base64');
+    if(body.length!==response.bytes||body.toString('base64')!==response.body)throw Error('STYLE_DOCUMENT');
+    this.#declared=fontURLs(body);
+    if(!this.#declared)throw Error('STYLE_DOCUMENT');
+    this.#css={handle:op.handle,network:op.network};
+  }
+  classification(url){
+    return !this.#css?'NO_CSS_REPLY':this.#declared.has(url)?'DECLARED_WOFF2':'NOT_DECLARED';
+  }
+  release(handle,network){
+    if(!this.#css||this.#css.handle!==handle||this.#css.network!==network||this.#released)throw Error('PERMIT_STATE');
+    this.#released=true;
+  }
+  check(op){
+    if(!this.#released||!this.#declared?.has(op.url)||!fontURL(op.url)||
+       op.kind!=='LOGO_FONT'||op.type!=='Font'||op.method!=='GET')throw Error('SCOPE');
+  }
+  ticket(op){
+    this.check(op);
+    if(this.#issued)throw Error('REPLAY');
+    this.#issued=true;
+    const token=Object.freeze({});
+    permits.set(token,{page:this.#page,url:op.url,handle:op.handle,network:op.network,used:false});
+    return token;
+  }
+}
+export function consumeFont(token,page,op){
+  const v=permits.get(token);
+  if(!v||v.used||v.page!==page||v.url!==op.url||v.handle!==op.handle||v.network!==op.network)throw Error('SCOPE');
+  v.used=true;
+}
+export function socketFont(token,page,url,begin=false){
+  const v=permits.get(token);
+  if(!v?.used||v.page!==page||v.url!==url)return false;
+  if(begin){if(v.socket)return false;v.socket=true;}
+  return v.socket===true;
+}
+export function validFontBytes(bytes){
+  if(!Buffer.isBuffer(bytes)||bytes.length<49||bytes.length>maxFont||
+    bytes.toString('latin1',0,4)!=='wOF2'||bytes.readUInt32BE(8)!==bytes.length||
+    ![0x00010000,0x4f54544f].includes(bytes.readUInt32BE(4))||
+    !bytes.readUInt16BE(12)||bytes.readUInt16BE(12)>128||bytes.readUInt16BE(14)!==0||
+    bytes.readUInt32BE(16)<12||bytes.readUInt32BE(16)>2*1024*1024||
+    bytes.readUInt32BE(36)>2*1024*1024||
+    !bytes.readUInt32BE(20)||bytes.readUInt32BE(20)>bytes.length-48)throw Error('MIME');
 }

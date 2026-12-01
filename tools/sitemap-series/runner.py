@@ -135,7 +135,7 @@ def command_page(index,mode):
         outcome=dict(index=index,state='SCORED_AWAITING_OFFICIAL',report=c.digest(raw),clean=True,
                      retirement=c.retirement_facts(row))
         c.checked(c.completed_retirement(outcome),'CLEANUP')
-        private(directory/'reports'/f'{index:03d}-1.json',raw)
+        private(directory/'pending'/f'{index:03d}-1.json',raw)
         return outcome
     except Exception as exc:
         # A partial navigation cannot qualify as a score. Even an observed redirect is
@@ -153,6 +153,7 @@ def pilot():
     scope(producer.service);producer.service.admission()
     g=producer.identity();d=trusted_dir(g['run']);producer.use_once(d,g)
     reports=d/'reports';reports.mkdir(mode=0o700)
+    (d/'pending').mkdir(mode=0o700)
     from coordinator import open_ledger,batch
     db=open_ledger(d/"campaign.sqlite")
     def launch(index,number):
@@ -167,6 +168,11 @@ def pilot():
                      env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=150,close_fds=True)
             c.checked(x.returncode==0 and 0<len(x.stdout)<=65536,'CHILD')
             receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
+            if receipt.get('state')=='SCORED_AWAITING_OFFICIAL':
+                name=f'{index:03d}-1.json'
+                raw=(d/'pending'/name).read_bytes()
+                c.checked(c.completed_retirement(receipt) and len(raw)<=16384 and c.digest(raw)==receipt.get('report'),'CHILD_REPORT')
+                private(reports/name,raw)
         except (subprocess.TimeoutExpired,ValueError,OSError):
             receipt={'index':index,'state':'UNCERTAIN','clean':False}
         private(d/f'outcome-{index}',data(receipt))

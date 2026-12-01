@@ -12,11 +12,11 @@ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
 SELECTION=(1,)
 LOGO_CSS='https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap'
-LOGO_POLICY='EN_SPIN_DECLARED_MONTSERRAT_800_CSS_ONLY_V1'
-PARENT='219ab06a997e45a383d9dba83d748064385073d9'
-BRANCH='diag/sitemap-spin-logo-css-once-20261202'
+LOGO_POLICY='EN_SPIN_DECLARED_MONTSERRAT_800_WOFF2_V1'
+PARENT='eeec11402ae287de8e76f58f7d6038919169c52e'
+BRANCH='diag/sitemap-spin-woff2-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: verify the frozen English logo stylesheet only'
+SUBJECT='measurement: verify one stylesheet-bound English logo font'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -92,14 +92,15 @@ def install_launch_check(service):
             raise service.Stop("ADMISSION")
         directory = "tools/sitemap-series/"
         changes = {WORKFLOW} | {directory + name for name in (
-            "broker.mjs", "campaign.py", "jit.mjs", "jit.test.mjs", "native/accounting.py",
-            "native/cold.py", "refusal_controls.py", "runner.py", "runtime/audit.mjs",
-            "runtime/channel.mjs", "runtime/https.mjs", "runtime/operations.mjs", "runtime/scheduler.mjs",
-            "store.py")}
+            'broker.mjs', 'campaign.py', 'jit.mjs',
+            'jit.test.mjs', 'native/accounting.py', 'native/cold.py',
+            'refusal_controls.py', 'runner.py', 'runtime/https.mjs',
+            'runtime/logo-audit.mjs', 'runtime/logo-css.mjs', 'runtime/logo-css.test.mjs',
+            'runtime/operations.mjs', 'runtime/pinned-agent.mjs', 'runtime/scheduler.mjs',
+            'store.py',
+        )}
         pinfile = directory + "pins.json"
-        additions = {directory + name for name in (
-            "evidence/I18nLogoText.vue", "runtime/logo-audit.mjs", "runtime/logo-css.mjs",
-            "runtime/logo-css.test.mjs", "runtime/pinned-agent.mjs")}
+        additions = set()
         raw = git("diff", "--raw", "--no-renames", PARENT, "HEAD").splitlines()
         paths = set()
         for row in raw:

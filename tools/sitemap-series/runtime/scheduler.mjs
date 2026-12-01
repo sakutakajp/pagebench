@@ -3,7 +3,7 @@
 import {performance} from 'node:perf_hooks';
 import {Operations,check,limits,verifyPair} from './operations.mjs';
 import {ModuleLedger} from '../../template-edge/module-ledger.mjs';
-import {logoURL,logoPage,logoDeclared,fontURLs} from './logo-css.mjs';
+import {logoURL,logoPage,logoDeclared,DeliveredLogo} from './logo-css.mjs';
 import {styleHints} from './style-hints.mjs';
 import {outgoing as legacyOutgoing} from '../../module-parent/https.mjs';
 import {outgoing} from './https.mjs';
@@ -11,11 +11,12 @@ import {documentFor} from '../target.mjs';
 export const faults='OP_TOTAL_LIMIT OP_ACTIVE_LIMIT CONNECTION_LIMIT PAUSE_TOTAL REQUEST_TOTAL HALF_TIMEOUT HALF_MEMORY QUEUE_MEMORY QUEUE_DEADLINE PERMIT_DEADLINE PERMIT_STATE PAIR_MESSAGE'.split(' ');
 export class Scheduler {
   constructor(owner,read,reply,fail,ua,now=()=>performance.now()){
-    this.owner=owner;this.modules=new ModuleLedger();
+    this.owner=owner;this.face=new DeliveredLogo(owner.campaignPage);this.modules=new ModuleLedger();
     this.ops=new Operations(owner,(op,signal,charge)=>{
       this.verifyStyle(op);
       const parent=this.modules.verifyAtRead(op);
-      return read(op,signal,charge,parent);
+      const ticket=op.kind==='LOGO_FONT'?this.face.ticket(op):undefined;
+      return read(op,signal,charge,parent,ticket);
     });this.reply=reply;this.fail=fail;this.ua=ua;this.now=now;
     this.ids=new Set();this.handles=new Set();this.queue=[];this.leases=new Map();this.tasks=new Set();
     this.memory=0;this.closed=false;this.queued=0;this.resumed=0;this.peak=0;this.waitUs=0;this.document=false;
@@ -34,9 +35,14 @@ export class Scheduler {
     check(!this.closed,'STOPPED');
     const op=verifyPair(start,pause,this.owner);
     this.verifyStyle(op);
+    if(op.kind==='LOGO_FONT'){
+      this.face.check(op);
+      check(!this.fontHandle,'REPLAY'); // One file for the English logo, across all Unicode ranges.
+      this.fontHandle=op.handle;
+    }
     if(op.kind==='LOGO_CSS'){
       check(!this.logoHandle,'REPLAY');
-      this.logoHandle=op.handle;
+      this.logoHandle=op.handle;this.logoOp=op;
     }
     const parent=this.modules.admit(op,claim);
     if(this.owner.campaignPage)outgoing(op,this.ua,parent,this.owner.campaignPage);
@@ -64,9 +70,7 @@ export class Scheduler {
       if(r.request.urlFragment||r.request.hasPostData||['postData','postDataEntries'].some(k=>Object.hasOwn(r.request,k))||
         r.redirectHasExtraInfo||['redirectedRequestId','redirectResponse','responseStatusCode','responseErrorReason','responseHeaders'].some(k=>Object.hasOwn(r,k)))return undefined;
     }
-    const match=this.logoFonts===undefined?'NO_CSS_REPLY':this.logoFonts===null?'CSS_UNRECOGNIZED':
-      this.logoFonts.has(a.request.url)?'DECLARED_WOFF2':'NOT_DECLARED';
-    return {match,released:this.logoReleased===true};
+    return {match:this.face.classification(a.request.url),released:this.logoReleased===true};
   }
   expire(){
     const t=this.now();
@@ -86,7 +90,7 @@ export class Scheduler {
         this.modules.received(p.network,result);
         if(p.handle===this.logoHandle){
           check(result.kind==='LOGO_CSS'&&result.mime==='text/css'&&result.responseCode===200,'MIME');
-          this.logoFonts=fontURLs(Buffer.from(result.body,'base64'));
+          this.face.received(this.logoOp,result);
         }
         // Account for synchronous evidence processing against the original deadlines.
         this.expire();if(this.closed)return;
@@ -109,7 +113,7 @@ export class Scheduler {
     check(!this.closed&&r?.delivered&&r.network===network,'PERMIT_STATE');
     this.expire();check(!this.closed,'STOPPED');
     this.modules.release(network,handle,completed);
-    if(handle===this.logoHandle)this.logoReleased=true;
+    if(handle===this.logoHandle){this.face.release(handle,network);this.logoReleased=true;}
     this.leases.delete(handle);this.drain();
   }
   receipt(){

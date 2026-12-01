@@ -9,7 +9,7 @@ export const limits=Object.freeze({count:registration.request_limit,active:regis
   response:8*1024*1024,total:32*1024*1024,header:32768,sockets:32});
 export const check=(value,reason)=>{if(!value)throw Error(reason)};
 const id=v=>typeof v==='string'&&v.length>0&&v.length<=256;
-import {logoPage,logoURL} from './logo-css.mjs';
+import {logoPage,logoURL,fontURL} from './logo-css.mjs';
 export function classify(e,kind,page){
   const r=e?.request;
   check(r&&typeof r.url==='string'&&r.url.length<=8192&&typeof r.headers==='object'&&r.headers!==null&&!Array.isArray(r.headers),'REQUEST');
@@ -17,10 +17,11 @@ export function classify(e,kind,page){
   check(!r.hasPostData&&!['postData','postDataEntries'].some(k=>Object.hasOwn(r,k)),'BODY');
   check(!r.urlFragment,'ORIGIN');
   const u=new URL(r.url);
-  if(r.url===logoURL && logoPage(page)){
-    check(kind==='Stylesheet' && r.method==='GET','SCOPE');
+  if((r.url===logoURL||fontURL(r.url)) && logoPage(page)){
+    const font=fontURL(r.url);
+    check(kind===(font?'Font':'Stylesheet') && r.method==='GET','SCOPE');
     check(!Object.keys(r.headers).some(k=>/^(authorization|proxy-authorization|cookie2?|x-api-key|x-goog-api-key|sec-purpose|purpose)$/i.test(k)),'CREDENTIAL');
-    return 'LOGO_CSS';
+    return font?'LOGO_FONT':'LOGO_CSS';
   }
   const raw=r.url.replace(/^https:\/\/([a-z.]+):443\//,'https://$1/');
   check(u.href===raw&&ORIGINS.includes(u.origin)&&!u.username&&!u.password&&!u.hash,'ORIGIN');
@@ -63,6 +64,10 @@ export function verifyPair(start,pause,owner){
     network:a.requestId,handle:b.requestId};
 }
 export function verifyMime(op,mime){
+  if(op.kind==='LOGO_FONT'){
+    check(fontURL(op.url)&&op.method==='GET'&&op.type==='Font'&&mime==='font/woff2','MIME');
+    return;
+  }
   if(op.kind==='LOGO_CSS'){
     check(op.url===logoURL && op.method==='GET' && op.type==='Stylesheet' && mime==='text/css','MIME');
     return;
