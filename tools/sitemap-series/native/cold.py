@@ -71,6 +71,21 @@ class ScopedBroker(ModuleLive):
 
 class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
     broker_class=ScopedBroker
+    def deny(self, reason, session, event, kind=None):
+        # Classify only the actual first refusal emitted by the inherited gate.
+        first = not self.tally['denials']
+        try:
+            return super().deny(reason, session, event, kind)
+        finally:
+            rows = self.tally['denials']
+            if (first and len(rows) == 1 and INDEX == 1 and session == self.session
+                    and reason == 'ORIGIN' and kind == 'Stylesheet'
+                    and rows[0].get('phase') == 'REFUSAL' and rows[0].get('route') == 'OTHER_ORIGIN'):
+                from campaign import refused_style
+                request = event.get('request') if isinstance(event, dict) else None
+                url = request.get('url') if isinstance(request, dict) else None
+                rows[0]['destinationClass'] = refused_style(url)
+
     def refused(self):
         return int(self.rum is not None)
     def rum_ok(self):

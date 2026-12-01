@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 import time
-from campaign import checked, MAX_RUNS, PLAN
+from campaign import checked, completed_retirement, CLEAN_FAILURES, MAX_RUNS, PLAN
 
 # Store only fixed outcome fields, never request/response contents or browser identifiers.
 SCHEMA="""CREATE TABLE IF NOT EXISTS jobs(run TEXT PRIMARY KEY, plan TEXT NOT NULL, selection TEXT NOT NULL) STRICT;
@@ -54,7 +54,17 @@ def batch(db,indices,run,launch,deadline,clock=time.monotonic,wall=time.time,sle
             if receipt['state']=='RETRYABLE':
                 checked(receipt.get('first')=='TEMPORARY_UPSTREAM' and receipt['clean'] is True,'RETRY')
         except Exception:receipt=dict(index=ix,state='UNCERTAIN',clean=False)
-        state=receipt['state'] if receipt['clean'] and receipt['state']!='UNCERTAIN' else 'UNCERTAIN'
+        state = receipt['state']
+        if state == 'SCORED_AWAITING_OFFICIAL':
+            safe = completed_retirement(receipt)
+        else:
+            known = ((state == 'FAILED' and receipt.get('first') in CLEAN_FAILURES)
+                     or (state == 'RETRYABLE' and receipt.get('first') == 'TEMPORARY_UPSTREAM'))
+            safe = known and completed_retirement(receipt)
+        if not safe:
+            if state == 'SCORED_AWAITING_OFFICIAL':
+                receipt = dict(index=ix,state='UNCERTAIN',first='RETIREMENT',clean=False)
+            state = 'UNCERTAIN'
         db.execute('UPDATE visits SET state=?,receipt=?,ended=? WHERE ix=? AND number=? AND state=\'ACTIVE\'',
                    (state,json.dumps(receipt,separators=(',',':')),int(wall()+0.999999),ix,number))
         result.append(receipt)
@@ -68,6 +78,7 @@ def restore_pilot(db,zip_bytes,metadata,independent_pin):
     Cannot authorize another job. Conflicting history rolls back atomically. A partial run
     with uncertain cleanup leaves the same host lock as a locally interrupted process.
     """
+    checked(metadata.get('namespace') == 'pagebench-staging-sitemap-pilot-v1', 'PILOT_NAMESPACE')
     from io import BytesIO
     from zipfile import ZipFile
     from store import official_rows,parse
@@ -101,3 +112,31 @@ def restore_pilot(db,zip_bytes,metadata,independent_pin):
             else:
                 db.execute('INSERT INTO visits VALUES(?,?,?,?,?,?,?)',(ix,1,run,PLAN,persist,receipt,None))
     begin(db,apply)
+
+
+def review_batches(db):
+    """Read the latest ledger attempt per index. Groups are proposals, never leases."""
+    from campaign import target
+    target(0)  # Revalidate the full frozen input digests before proposing indices.
+    checked(db.execute('SELECT count(*) FROM jobs WHERE plan!=?', (PLAN,)).fetchone() == (0,), 'CHECKPOINT_PLAN')
+    checked(db.execute('SELECT count(*) FROM visits WHERE plan!=?', (PLAN,)).fetchone() == (0,), 'CHECKPOINT_PLAN')
+    latest = db.execute("""SELECT v.ix,v.state,v.receipt FROM visits v
+        WHERE v.number=(SELECT max(p.number) FROM visits p WHERE p.ix=v.ix)
+        ORDER BY v.ix""").fetchall()
+    states = {}
+    held = []
+    for ix, state, receipt in latest:
+        checked(type(ix) is int and 0 <= ix < 213, 'CHECKPOINT_INDEX')
+        if state == 'VERIFIED':
+            states[ix] = 'VERIFIED'
+        elif state == 'ACTIVE' or receipt is None:
+            states[ix] = 'INCOMPLETE'
+        else:
+            observed = json.loads(receipt)
+            checked(observed.get('index') == ix and observed.get('state') in FINAL, 'CHECKPOINT_OUTCOME')
+            states[ix] = observed['state']
+        if state in ('UNCERTAIN', 'ACTIVE'):
+            held.append(ix)
+    pending = [ix for ix in range(213) if ix not in states]
+    return dict(plan=PLAN, observed=states, retirementHolds=held,
+                proposedUnattempted=[pending[i:i+15] for i in range(0, len(pending), 15)])

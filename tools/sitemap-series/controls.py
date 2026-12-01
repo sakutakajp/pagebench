@@ -21,10 +21,10 @@ from runner import data
 
 class Entry(unittest.TestCase):
     def test_scope(self):
-        for ix in c.PILOT:
+        for ix in c.SELECTION:
             result=subprocess.check_output(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',str(ix)])
             self.assertEqual(json.loads(result),dict(integration='EXACT_DOCUMENT_BOUND',index=ix))
-        for v in ('01','213','2','-1','https://hirameki.dev'):
+        for v in ('0','3','51','42','205','01','213','2','-1','https://hirameki.dev'):
             self.assertNotEqual(subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',v],capture_output=True).returncode,0)
 
     def test_sealed_owner(self):
@@ -61,7 +61,7 @@ class Serial(unittest.TestCase):
         with tempfile.TemporaryDirectory() as z:
             file=Path(z)/'jobs.sqlite';db=open_ledger(file)
             def attempt(ix,n):
-                return dict(index=ix,state='RETRYABLE',first='TEMPORARY_UPSTREAM',clean=True) if ix==3 and n==1 else dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True)
+                return dict(index=ix,state='RETRYABLE',first='TEMPORARY_UPSTREAM',clean=True,retirement=dict.fromkeys(('protocol','dispose','eof','broker','unit','root'),True)) if ix==3 and n==1 else dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(('protocol','dispose','eof','broker','unit','root'),True))
             self.assertEqual([o['state'] for o in self.exercise(db,(3,1),'1',attempt)],['RETRYABLE','SCORED_AWAITING_OFFICIAL'])
             db.close();db=open_ledger(file)
             self.assertEqual([o['state'] for o in self.exercise(db,(3,1),'2',attempt)],['SCORED_AWAITING_OFFICIAL','PRIOR_ATTEMPT'])
@@ -92,7 +92,7 @@ class Persistence(unittest.TestCase):
         buf=io.BytesIO()
         with ZipFile(buf,'w') as z:
             z.writestr('003-1.json',raw);z.writestr('coverage.json',data(dict(plan=c.PLAN,series=c.SERIES,head=head,run=run,outcomes=out)))
-        blob=buf.getvalue();meta=dict(repo='sakutakajp/pagebench',ref='refs/heads/'+c.BRANCH,workflow=c.WORKFLOW,parent=c.PARENT,event='push',jobName='staging',sha=head,run=run,job='2',id='3',attempt=1,repoId=1461221435,namespace='pagebench-staging-sitemap-pilot-v1',
+        blob=buf.getvalue();meta=dict(repo='sakutakajp/pagebench',ref='refs/heads/'+c.PILOT_BRANCH,workflow=c.WORKFLOW,parent=c.PILOT_PARENT,event='push',jobName='staging',sha=head,run=run,job='2',id='3',attempt=1,repoId=1461221435,namespace='pagebench-staging-sitemap-pilot-v1',
             gates=['closed4','jit','pilot-failed','publish'],conclusion='failure',size=len(blob),digest=c.digest(blob))
         with self.assertRaises(ValueError):store.official_rows(blob,dict(meta,namespace='production'),meta)
         with self.assertRaises(ValueError):store.official_rows(blob+b'x',meta,meta)
@@ -106,6 +106,11 @@ class Persistence(unittest.TestCase):
         from coordinator import restore_pilot
         nextdb=open_ledger(':memory:');restore_pilot(nextdb,blob,meta,meta);restore_pilot(nextdb,blob,meta,meta)
         self.assertEqual(nextdb.execute('SELECT ix,state FROM visits ORDER BY ix').fetchall(),[(1,'UNCERTAIN'),(3,'VERIFIED')])
+        from coordinator import review_batches
+        review = review_batches(nextdb)
+        self.assertEqual(review['observed'], {1:'FAILED', 3:'VERIFIED'})
+        self.assertEqual(review['retirementHolds'], [1])
+        self.assertEqual(sum(review['proposedUnattempted'], []), [i for i in range(213) if i not in (1,3)])
         self.assertEqual(nextdb.execute('SELECT count(*) FROM jobs').fetchone(),(1,))
         with self.assertRaises(ValueError):restore_pilot(nextdb,blob,dict(meta,workflow='unrelated'),meta)
         nextdb.close()

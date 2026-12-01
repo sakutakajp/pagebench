@@ -27,6 +27,25 @@ def native_module():
     sys.path.insert(0,str(HERE/'native'));import cold
     return cold
 
+def public_denials(t, index, labels):
+    denials=[]
+    routes={'DOCUMENT','UNKNOWN','OTHER_ORIGIN'}|{a+'_'+b for a in ('STAGING','IMAGE','CLOUDFLARE')
+        for b in ('BEACON','BEACON_SUBPATH','CONTENT_QUERY','OTHER_API','NUXT_ASSET','FONT','SCRIPT_OR_STYLE','IMAGE_ASSET','OTHER_PATH')}
+    for d in t.get('denials',[])[:801]:
+        reason=d.get('reason')
+        denials.append({'reason':reason if reason in labels else 'OTHER',
+           'route':d.get('route') if d.get('route') in routes else 'UNKNOWN',
+           'pathRef':d.get('pathRef') if re.fullmatch('P[0-9]{3}',str(d.get('pathRef'))) else 'UNKNOWN',
+           'resource':d.get('type') if d.get('type') in ('Document','Script','Stylesheet','Font','XHR','Fetch','Image','Other') else 'OTHER',
+           'phase':'CLEANUP' if d.get('phase')=='CLEANUP_DISPOSITION' else 'REFUSAL'})
+        if (len(denials) == 1 and index == 1 and reason == 'ORIGIN' and d.get('phase') == 'REFUSAL'
+                and denials[0]['resource'] == 'Stylesheet' and denials[0]['route'] == 'OTHER_ORIGIN'):
+            bucket = d.get('destinationClass')
+            if bucket in ('HTTPS_GOOGLE_FONTS_API_CSS2', 'OTHER'):
+                denials[0]['destinationClass'] = bucket
+    return denials
+
+
 def proof(row,w):
     t=row['producer'];u=row['shutdown'];refused=w.refused()
     c.checked(all(row.get(k) is True for k in ('inside_boundary','page_bound','rendered','campaignGlyphs',
@@ -43,7 +62,7 @@ def trusted_dir(run):
     return Path(os.environ['RUNNER_TEMP'])/('pagebench-staging-'+run)
 
 def command_page(index,mode):
-    c.checked(index in c.PILOT,'PILOT_INDEX')
+    c.checked(index in c.SELECTION,'PILOT_INDEX')
     cold=native_module()
     c.checked(cold.DOC==c.target(index)['target'] and cold.INDEX==index,'DOC')
     if mode=='--inspect-page':
@@ -106,8 +125,11 @@ def command_page(index,mode):
           markedPrefetch=t['marked'],peak=t['peak'],externalBytes=t['externalBytes'],brokerWaitUs=t['brokerWaitUs'],
           traceSha256=t['traceDigest'],traceBytes=row['trace_bytes'],logSha256=c.digest(data(art['log'])),clean=True)
         raw=data(record);c.checked(len(raw)<=16384,'REPORT_SIZE')
+        outcome=dict(index=index,state='SCORED_AWAITING_OFFICIAL',report=c.digest(raw),clean=True,
+                     retirement=c.retirement_facts(row))
+        c.checked(c.completed_retirement(outcome),'CLEANUP')
         private(directory/'reports'/f'{index:03d}-1.json',raw)
-        return dict(index=index,state='SCORED_AWAITING_OFFICIAL',report=c.digest(raw),clean=True)
+        return outcome
     except Exception as exc:
         # A partial navigation cannot qualify as a score. Even an observed redirect is
         # not followed. Unknown process/protocol cleanliness stops all further starts.
@@ -115,18 +137,9 @@ def command_page(index,mode):
         labels={'HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
-        denials=[]
-        routes={'DOCUMENT','UNKNOWN','OTHER_ORIGIN'}|{a+'_'+b for a in ('STAGING','IMAGE','CLOUDFLARE')
-            for b in ('BEACON','BEACON_SUBPATH','CONTENT_QUERY','OTHER_API','NUXT_ASSET','FONT','SCRIPT_OR_STYLE','IMAGE_ASSET','OTHER_PATH')}
-        for d in t.get('denials',[])[:801]:
-            reason=d.get('reason')
-            denials.append({'reason':reason if reason in labels|cold.prior.STOPS else 'OTHER',
-               'route':d.get('route') if d.get('route') in routes else 'UNKNOWN',
-               'pathRef':d.get('pathRef') if re.fullmatch('P[0-9]{3}',str(d.get('pathRef'))) else 'UNKNOWN',
-               'resource':d.get('type') if d.get('type') in ('Document','Script','Stylesheet','Font','XHR','Fetch','Image','Other') else 'OTHER',
-               'phase':'CLEANUP' if d.get('phase')=='CLEANUP_DISPOSITION' else 'REFUSAL'})
+        denials=public_denials(t, index, labels|cold.prior.STOPS)
         return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
-              denials=denials,denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
+              retirement=c.retirement_facts(row),denials=denials,denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
 
 def pilot():
     from native_closed import producer
@@ -151,7 +164,7 @@ def pilot():
             receipt={'index':index,'state':'UNCERTAIN','clean':False}
         private(d/f'outcome-{index}',data(receipt))
         return receipt
-    try:summary=batch(db,c.PILOT,g['run'],launch,time.monotonic()+17*60)
+    try:summary=batch(db,c.SELECTION,g['run'],launch,time.monotonic()+17*60)
     finally:db.close()
     private(reports/'coverage.json',data(dict(plan=c.PLAN,series=c.SERIES,run=g['run'],head=g['head'],outcomes=summary)))
     print(json.dumps(summary,separators=(',',':')),flush=True)
