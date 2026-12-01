@@ -1,0 +1,21 @@
+{
+  ".github/workflows/module-parent-ja-once-20261201.yml": "cc3c8cb541b8b63f481272ad49f1d6eaf17a53e4ed47b260fc3db4051b8d0c0d",
+  "tools/module-parent/broker.mjs": "4e638853ab0b586bc0d7a6195b1b6d7da0cb52e2831bc6d0ac9af09ac68ba00a",
+  "tools/module-parent/channel.mjs": "22d0b24c897c0c2688a4f011f8fff1e8df2e4b57c6601d17c8949b13343a0381",
+  "tools/module-parent/controls.py": "43dd91a492e7cb0d87131ef5a4a15b84286ce4a0c0d00e2ad3b3028795d81d34",
+  "tools/module-parent/fixture-source.mjs": "03891fd774866227179950da7ba5af9a94f20e8ebe9e6964875e7b3524812fa0",
+  "tools/module-parent/headers.mjs": "502c6c0a4a80d58d4c9124798e20783f21543f7e3603370e354868cf91eb4c74",
+  "tools/module-parent/https.mjs": "89eab52567e84490485d1d133b412015f7154efd1ed36d51e2e5c59833d5374a",
+  "tools/module-parent/jit.mjs": "f9e6ff63c7f3a95ecc7629405efeb2e9c2f8e2387abff488b2d08da2fff7a949",
+  "tools/module-parent/jit.test.mjs": "92efc1c0e535be62afa5f0e8fbef41fa8e2c28a45b96e0060635c24712b599fe",
+  "tools/module-parent/launch.py": "8ffe9bcb5ad69189d537bdc9d9ea62b45efe07aa50a158ad312ecd07e0bd2052",
+  "tools/module-parent/module-ledger.mjs": "ad0d94665445ff04814846f470e1de2aca1ffe6b926b68672009b15e811df3fc",
+  "tools/module-parent/module.test.mjs": "29adfd96699a1366f9eece400b63e4fae1f760d59538e91169f265cbbd55ef79",
+  "tools/module-parent/module_page.py": "749aeb573b8589b47a38eb6f766b3b51851cab9e83df0013f00b02ee294e7d44",
+  "tools/module-parent/owner.mjs": "c5ed9852f2a5e8706822f6245ebcfff6fd86fc0b58b5456c8a04d030fea75324",
+  "tools/module-parent/owner.test.mjs": "d97343affc542cbb2c1130f2cc7f258aa5b5517e0b74a13264446c377decc467",
+  "tools/module-parent/owner_controls.py": "c58356c9ba65f08389a1f766b0edecefd3025b4626d9853104f6bda7208ea013",
+  "tools/module-parent/producer94.py": "867c4bf4cd014024fe7561b3f7f0b53fa5ae695fea0ee2352969b42c74e4a325",
+  "tools/module-parent/scheduler.mjs": "eaaa34d9f6e8ffddbca089372d8ef47f684e2ec1c964834fe4d54fc1484edc5a",
+  "tools/module-parent/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
