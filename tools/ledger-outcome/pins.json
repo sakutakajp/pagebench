@@ -1,0 +1,21 @@
+{
+  ".github/workflows/ledger-outcome-ja-once-20261201.yml": "9945e40c81fc71d29927c3d8254e7221a60b1d42ad4457b28fc6912f7d0110eb",
+  "tools/ledger-outcome/broker.mjs": "d33d3008d3dafab554aafe18b438657046ec599bc2c9bf9da0ed15382dd2f9da",
+  "tools/ledger-outcome/channel.mjs": "78f65f84e52e3b7c5c3ac382fe0e92beea33ee1cb9ca26f318698653388005f7",
+  "tools/ledger-outcome/controls.py": "43dd91a492e7cb0d87131ef5a4a15b84286ce4a0c0d00e2ad3b3028795d81d34",
+  "tools/ledger-outcome/fixture-source.mjs": "fa11249943467200e7d02551e75b9322888e48c2824eedf971299398c42b1510",
+  "tools/ledger-outcome/jit.mjs": "761a7e9c557edf48ebde2a7a6de54b736ac0805db2f7b28cd5e33a79d6802b34",
+  "tools/ledger-outcome/jit.test.mjs": "71e2640a1eb1dfd87f248a134755ce257e27b86910c825c66399b3ff54010b0c",
+  "tools/ledger-outcome/launch.py": "582403958163891e7fa4c27fa4f36d8328de48b6ad7efe74a905525c03ee6ad5",
+  "tools/ledger-outcome/ledger.test.mjs": "f0d5bc7129e59c6c5be840b9ac49dd026942bbdc4083f81bef87bd24a1726032",
+  "tools/ledger-outcome/ledger_receipt.py": "7600caef07011bd61570c7554cc8920fd90ea42093daf3d4a6230cdc8bf22766",
+  "tools/ledger-outcome/module-ledger.mjs": "dfd3ae92de02b6ced0c0a2d6774f898720fdb471a6496d70f5886d020b2613e3",
+  "tools/ledger-outcome/module.test.mjs": "bc5ecae7df12af2917b410ee41fcb539fa4247ff1686d74f1891ca9afa9f4ac0",
+  "tools/ledger-outcome/module_page.py": "c379ff8ab389f808d09929eaa98a699003d5ef361718f19096df982ae6fb0b0b",
+  "tools/ledger-outcome/owner.mjs": "d4bed5cbf213b9b188769334dae562c4faf2afce431aa1b2cbe913301cbffb42",
+  "tools/ledger-outcome/owner.test.mjs": "d97343affc542cbb2c1130f2cc7f258aa5b5517e0b74a13264446c377decc467",
+  "tools/ledger-outcome/owner_controls.py": "595ee48fb83f0fc81349546dbe6d1ff715f2466cf0e1e5e04541b85b0a77febe",
+  "tools/ledger-outcome/receipt_controls.py": "322b1ad239cba38dcc2f5c7bdf02d73e3c057448be9ccfb7ee0c9b4fcead8c71",
+  "tools/ledger-outcome/scheduler.mjs": "26e5a48503d9c51def877d50aca0576601450955cdf94b4c9d2defae2ee9f8d1",
+  "tools/ledger-outcome/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
