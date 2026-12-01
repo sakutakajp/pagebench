@@ -1,0 +1,19 @@
+{
+  ".github/workflows/endpoint-refusal-staging-once-20261201.yml": "8cab96fa233a851384a3226a22be3053a393474204052b24a33958b581a3f1e3",
+  "tools/endpoint-refusal/audit.mjs": "2e23d6168b78988a20f8715aa20746676378b9a8e32f708bbb3c20a50509da8c",
+  "tools/endpoint-refusal/audit_entry.py": "d8a7c3609face5e190038242984ddd85c2b1811f334e4a6ce5f2ed2c9df6485a",
+  "tools/endpoint-refusal/broker.mjs": "9a79e4dd180f72356bc4e341b06c2085c6d8ad4b45487d86658c9218c42b46a5",
+  "tools/endpoint-refusal/closed_producer.py": "4e20cea11c182b3f28bd705c183ee8032e263eb6d55dd96ea50275e8ae9c4b01",
+  "tools/endpoint-refusal/controls.py": "cee5d06896dd10261a09bcd6563663f1e122d217f97efa04967165cb18bb7203",
+  "tools/endpoint-refusal/fourth.py": "29cd0ae6572a804f2c8ba8edea95df1219b8b13f8954bfa37738b2582a9f15b2",
+  "tools/endpoint-refusal/jit.mjs": "b899f9a87327b3cfe0a55b16daeffdac7af8b294b465c0631f06784856af5eb1",
+  "tools/endpoint-refusal/jit.test.mjs": "86bb85ce27de1c2171a70b190c5487a924ee1710da5d4c86ee1a2fae8bfd89cc",
+  "tools/endpoint-refusal/joined.mjs": "27ba1abcb0e47ea5343ba9a005949c5a4f92e5f669a555fa73322083b3df8fa4",
+  "tools/endpoint-refusal/joined.test.mjs": "a5c5ee575b2e95eb8db0530189c5f48256938298c0815651d675a2f52a442dd2",
+  "tools/endpoint-refusal/launch.py": "b750a5ef514c854326e95eadd73e55b2a35b0a7a845af6414873399fe1a7ae80",
+  "tools/endpoint-refusal/owner.mjs": "6c6289d4191fb97abc501fec63fcf4db00093506d7f2a17f64abb14f1bfd26ad",
+  "tools/endpoint-refusal/owner_controls.py": "521f003f86140ac7d337ed39a483db1aa73d6156182648800e0d1c3255486771",
+  "tools/endpoint-refusal/profile.json": "5b149abc9087ae7cdd90b8f232491395c98f1c8da9ecfa313073dab01d9f06ff",
+  "tools/endpoint-refusal/rum.py": "1a11b02522e0b2ae482b415916483a6846f0be0fde63c0c7642de47ac9e373fd",
+  "tools/endpoint-refusal/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
