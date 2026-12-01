@@ -1,0 +1,21 @@
+{
+  ".github/workflows/literal-fanout-staging-once-20261201.yml": "82afd04f8b4a8dcb930c021aa36533749eab1a044285656bff5763284715df69",
+  "tools/literal-fanout/broker.mjs": "d33d3008d3dafab554aafe18b438657046ec599bc2c9bf9da0ed15382dd2f9da",
+  "tools/literal-fanout/channel.mjs": "c39edf295fdd7c674451777741896abe4770a3245e79f6fc4cb0aa0a9d03e0a6",
+  "tools/literal-fanout/fixture-source.mjs": "ace1d7dd9c09b3327bdd31144bccfddaa52fad39e7e6e9cf43bf8446fd4a055f",
+  "tools/literal-fanout/fourth.py": "e8f8942e1ed5b33dcc74ae6c8e5652b48419aba13d65a0231826a38b5f8c24e2",
+  "tools/literal-fanout/index.test.mjs": "1fbc07f6cb2bb42c72c4c4c03a10e71b8222b0bac661bc4f2ff1d46a715bc8f6",
+  "tools/literal-fanout/jit.mjs": "8eb60bab5172f7754258393704da5c8f76cbeea48df92f91e20ea4f85db766df",
+  "tools/literal-fanout/jit.test.mjs": "49740199a075e8585cdeed2b91bd6bbd0d98403a472fdd0e5bbd5eb406818944",
+  "tools/literal-fanout/launch.py": "ee297f6670e40e406ab97550511cd824749ef933d9cab08807a9e32c0b66c40c",
+  "tools/literal-fanout/ledger_receipt.py": "063e481be966cc04d4d5e57d15c4973a8c46121e03ee0297dfdcaacd86b402f5",
+  "tools/literal-fanout/literal-index.mjs": "6c1c8e4e8c1ce1124c315d4b9015f5b262304271655cb8299eac24fd49d62cd5",
+  "tools/literal-fanout/module-ledger.mjs": "7d2ca9ab4467fd26040ba490bb6de2bc6ae92f9a11e6ba5355ed3191adf3962f",
+  "tools/literal-fanout/module.test.mjs": "f56d5fb8dcbc599a97fa6ef54eecbca2aa4894d452da1d688c739559b0887e13",
+  "tools/literal-fanout/module_page.py": "8a9fe96e1dcd298094d1cef3265a30b562ac997833530752c4cb6415a2fa2878",
+  "tools/literal-fanout/owner.mjs": "b7cdb3e8c3bde9b5064d2ac0e4b0e4167417c459b7197b8b55fdaadee865be50",
+  "tools/literal-fanout/owner_controls.py": "05932d165c29f463b74d28c4a54202d9023f0bf23ef5702c61f4db43a8aebaea",
+  "tools/literal-fanout/parser_exec.py": "42fc46dea34414b01891f101cce413cc0d93126f2713e89edd1ef8b70e984d32",
+  "tools/literal-fanout/scheduler.mjs": "30fedacdcc1c3f1c973cf1d0821c23bd3683e7a7c64cd271481db5444c63fc16",
+  "tools/literal-fanout/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
