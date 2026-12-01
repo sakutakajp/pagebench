@@ -1,0 +1,14 @@
+{
+  ".github/workflows/unit-outcome-ja-once-20261201.yml": "0a3cce1eb8e39a064e71f2b0eeffa0ff451727350a5e02c51fc17b2188624f26",
+  "tools/unit-outcome/broker.mjs": "a0537e7b7921a93982e649a9e4c0bc748367af1f2d73626587df733b4d7ed736",
+  "tools/unit-outcome/closed_unit.py": "a7ebcfb87d2c9b3d6216afa228ff1832feac39c553a084bb8bdeb66433b2a88b",
+  "tools/unit-outcome/controls.py": "7c78e047c7377c1132f2a2504d269e7eaf90dff5ec6288f2041d0f7e1273b85a",
+  "tools/unit-outcome/jit.mjs": "74170b0bc71cbaffb03801315fa0606d14dfc3d8b6b1a6970c2004cf42461f21",
+  "tools/unit-outcome/jit.test.mjs": "e445789e6b9596db97c7bd8567c1a7b8e3c748a035666085760fe5a3a3254e55",
+  "tools/unit-outcome/launch.py": "4e4b8213347b037082218f45d4911456c84cddbc0e0af5fe44c5ffa584473f5f",
+  "tools/unit-outcome/owner.mjs": "dbcd955e46696db298bcbd2489b4757894063eb5db36bbf18627efbbc7faf504",
+  "tools/unit-outcome/owner.test.mjs": "79741dde7fa467091497445b206c6adb7e9211f7bce72c3c6dff1b706b4d2105",
+  "tools/unit-outcome/owner_controls.py": "ef2aad1e0e2384d894b2b63ca8ff760885ca0091e2eb34de43e5d3d36f049c49",
+  "tools/unit-outcome/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68",
+  "tools/unit-outcome/unit_observer.py": "aea461aea5ff6a1f1db583f749e911615bdfb752a6f46eae1826a539b2e2ca25"
+}
