@@ -14,6 +14,8 @@ sys.path.insert(1, str(HERE.parent / 'private-root-canary'))
 import protocol
 sys.path.pop(1)
 import closed_producer as producer
+from campaign import install_launch_check
+install_launch_check(producer.service)
 sys.path.append(str(HERE.parent / "foreign-event"))
 sys.path.append(str(HERE.parent / "same-document"))
 sys.path.append(str(HERE.parent / "method-evidence"))

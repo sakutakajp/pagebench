@@ -3,7 +3,7 @@ import {takeApiReader} from '../passive-html-beacon-auth/credential.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const repo='sakutakajp/pagebench', branch='diag/sitemap-bound-pilot-once-20261201';
+const repo='sakutakajp/pagebench', branch='diag/sitemap-pilot-branch-only-once-20261201';
 const workflow='.github/workflows/sitemap-bound-pilot-once-20261201.yml';
 const check=(v,code)=>{if(!v)throw Error(code)};
 export async function jit(env,transport=globalThis.fetch){

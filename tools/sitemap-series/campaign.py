@@ -2,13 +2,14 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
 
 HERE=Path(__file__).resolve().parent
 ORIGIN='https://staging.hirameki.dev'
 PILOT=(3,1,51,42,205,0)
-PARENT='59421df77351e7a0de650259c07d3ce4b2ec3e4b'
-BRANCH='diag/sitemap-bound-pilot-once-20261201'
+PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
 SUBJECT='measurement: bind six cold staging pilot pages to the frozen sitemap'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
@@ -38,3 +39,38 @@ def binding(index,run,head):
     row=target(index)
     return dict(series=SERIES,manifest=MANIFEST,plan=PLAN,rawSitemap=XML,index=index,target=row['target'],
                 source_template=row['sourceCandidates'][0]['blob'],attempt=1,run=run,head=head)
+
+
+def install_launch_check(service):
+    """Retain push admission and pin every pilot input across this modifying child."""
+    def admission():
+        event = Path(os.environ["GITHUB_EVENT_PATH"])
+        git = service.git
+        if event.stat().st_size > 4_000_000 or not service.admitted(
+                os.environ, json.loads(event.read_bytes()), git("rev-parse", "HEAD")):
+            raise service.Stop("ADMISSION")
+        if (git("show", "-s", "--format=%P") != PARENT or
+                git("show", "-s", "--format=%s") != SUBJECT or
+                git("status", "--porcelain", "--untracked-files=all")):
+            raise service.Stop("ADMISSION")
+        directory = "tools/sitemap-series/"
+        changes = {WORKFLOW} | {directory + name for name in (
+            "campaign.py", "native_closed.py", "native/cold.py", "jit.mjs", "jit.test.mjs")}
+        pinfile = directory + "pins.json"
+        # Exact modified regular files only. No addition, deletion, rename or mode change.
+        raw = git("diff", "--raw", "--no-renames", PARENT, "HEAD").splitlines()
+        paths = set()
+        for row in raw:
+            meta, name = row.split("\t")
+            before, after, _, _, status = meta.split()
+            if (before, after, status) != (":100644", "100644", "M"):
+                raise service.Stop("ADMISSION")
+            paths.add(name)
+        current = json.loads(Path(pinfile).read_bytes())
+        previous = json.loads(git("show", PARENT + ":" + pinfile))
+        if (paths != changes | {pinfile} or current.keys() != previous.keys() or
+                {n for n in previous if current[n] != previous[n]} != changes or
+                any(digest(Path(n).read_bytes()) != h for n, h in current.items())):
+            raise service.Stop("ADMISSION")
+
+    service.admission = admission

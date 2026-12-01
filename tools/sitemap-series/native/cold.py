@@ -22,6 +22,8 @@ import protocol
 sys.path.pop(2)
 import local_headers
 import closed_producer as prior
+from campaign import install_launch_check
+install_launch_check(prior.service)
 sys.path.insert(0,str(HERE/"native"))
 sys.path.extend(str(TOOLS/p) for p in ('foreign-event','same-document','method-evidence','repeated-history','refused-destination','unit-outcome','referrer-evidence'))
 from notice import DisposeNotice,confirm_notice
