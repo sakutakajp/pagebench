@@ -32,6 +32,45 @@
       "states": [
         "FAILED"
       ]
+    },
+    "46762583313": {
+      "archive": "4de738ecf2b381051830eaa9981264f8da65428131dc1ce8e6d223157066036f",
+      "head": "0205ff467500820c317bd9566d839fec4fac85d6",
+      "kind": "JA_BATCH",
+      "selection": [
+        4,
+        51,
+        195,
+        205
+      ],
+      "states": [
+        "FAILED",
+        "UNATTEMPTED",
+        "UNATTEMPTED",
+        "UNATTEMPTED"
+      ]
+    },
+    "46764208785": {
+      "archive": "9a3006001495305a5eaadde3e625200e8e25d97f13e219446efff5b1b60e6b86",
+      "head": "eeec11402ae287de8e76f58f7d6038919169c52e",
+      "kind": "LEGACY",
+      "selection": [
+        1
+      ],
+      "states": [
+        "FAILED"
+      ]
+    },
+    "46768632060": {
+      "archive": "5e929a55f431bb0c73e93a34083f5fe455a715bb45bf6db4de4fa34a9205748e",
+      "head": "94e218b1eaf4b5cbd3657ce9cfa6f467ec3f4ab2",
+      "kind": "LEGACY",
+      "selection": [
+        1
+      ],
+      "states": [
+        "FAILED"
+      ]
     }
   }
 }

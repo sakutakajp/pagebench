@@ -66,9 +66,9 @@ def metadata(status):
 class Resume(unittest.TestCase):
     def test_frozen_bootstrap(self):
         s=resume.history()
-        self.assertEqual(resume.summary(s),(98,{1,3},5))
-        self.assertEqual(resume.select(s,c.SELECTION,RUN),(4,51,195,205))
-        for vals in [(3,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
+        self.assertEqual(resume.summary(s),(95,{1,3,4},5))
+        self.assertEqual(resume.select(s,c.SELECTION,RUN),(205,195))
+        for vals in [(3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
         for run in s['runs']:
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
@@ -79,24 +79,28 @@ class Resume(unittest.TestCase):
         start=resume.history()
         m=metadata('in_progress')
         busy=resume.official_attempt(start,m,m)
-        self.assertEqual(resume.summary(busy)[0],97)
+        self.assertEqual(resume.summary(busy)[0],94)
         self.assertEqual(resume.official_attempt(busy,m,m),busy)
         with self.assertRaises(ValueError):resume.propose(busy,1)
         bad=dict(m,sha='b'*40)
         with self.assertRaisesRegex(ValueError,'HISTORY_CONFLICT'):resume.official_attempt(busy,bad,bad)
         with self.assertRaises(ValueError):resume.official_attempt(start,dict(m,attempt=2),m)
-        blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*4)
+        blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*2)
         for supplied in [blob[:-1],blob+b'x']:
             with self.assertRaises(ValueError):resume.reconcile(busy,supplied,meta,meta)
         with self.assertRaises(ValueError):resume.reconcile(busy,blob,meta,dict(meta,digest='0'*64))
         complete=resume.reconcile(busy,blob,meta,meta)
         self.assertEqual(resume.reconcile(complete,blob,meta,meta),complete)
-        self.assertEqual(resume.summary(complete),(97,{1,3,*c.SELECTION},15))
-        self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*4)
-        next15=resume.propose(complete,15)
+        self.assertEqual(resume.summary(complete),(94,{1,3,4,*c.SELECTION},5))
+        self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*2)
+        with self.assertRaises(ValueError):resume.propose(complete,15)
+        demonstration=dict(selection=[70,71,72,73],states=['OFFICIALLY_VERIFIED']*4,
+                           head=HEAD,archive='e'*64,kind='JA_BATCH')
+        expanded=resume.observed_run(complete,'8877',demonstration)
+        next15=resume.propose(expanded,15)
         self.assertEqual(len(next15),15)
         self.assertFalse(set(next15)&{0,1,2,3,*c.SELECTION})
-        self.assertEqual(resume.select(complete,next15,'9999'),next15)
+        self.assertEqual(resume.select(expanded,next15,'9999'),next15)
         db=coordinator.open_ledger(':memory:');self.addCleanup(db.close)
         now=[1.]
         called=[]
@@ -112,28 +116,28 @@ class Resume(unittest.TestCase):
             writer=sqlite3.connect(path,isolation_level=None);self.addCleanup(writer.close)
             reader=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True);self.addCleanup(reader.close)
             writer.execute(store.DDL)
-            with self.assertRaisesRegex(ValueError,'READBACK'):resume.confirm_storage(complete,blob,meta,meta,reader,4)
+            with self.assertRaisesRegex(ValueError,'READBACK'):resume.confirm_storage(complete,blob,meta,meta,reader,205)
             row=store.official_rows(blob,meta,meta)[0]
             store.record(writer,row)
-            saved=resume.confirm_storage(complete,blob,meta,meta,reader,4)
-            self.assertEqual(saved['runs'][RUN]['states'],['STORED_READBACK']+['OFFICIALLY_VERIFIED']*3)
+            saved=resume.confirm_storage(complete,blob,meta,meta,reader,205)
+            self.assertEqual(saved['runs'][RUN]['states'],['STORED_READBACK','OFFICIALLY_VERIFIED'])
             self.assertEqual(resume.reconcile(saved,blob,meta,meta),saved)
         with self.assertRaises(ValueError):resume.propose(complete,16)
         with self.assertRaises(ValueError):resume.select(complete,c.SELECTION,'9999')
 
     def test_partial_redirect_or_failure_and_missing_archive(self):
         for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):
-            blob,m=archive(['SCORED_AWAITING_OFFICIAL',failure,'UNATTEMPTED','UNATTEMPTED'])
+            blob,m=archive([failure,'UNATTEMPTED'])
             s=resume.reconcile(resume.history(),blob,m,m)
-            self.assertEqual(s['runs'][RUN]['states'],['OFFICIALLY_VERIFIED',failure,'UNATTEMPTED','UNATTEMPTED'])
-            self.assertEqual(resume.select(s,c.SELECTION[2:],'9999'),(195,205))
-            with self.assertRaises(ValueError):resume.select(s,(51,),'9999')
+            self.assertEqual(s['runs'][RUN]['states'],[failure,'UNATTEMPTED'])
+            self.assertEqual(resume.select(s,(195,),'9999'),(195,))
+            with self.assertRaises(ValueError):resume.select(s,(205,),'9999')
             with self.assertRaises(ValueError):resume.propose(s,15)
         m=metadata('completed')
         held=resume.official_attempt(resume.history(),m,m)
-        self.assertEqual(resume.summary(held),(97,{1,3,*c.SELECTION},5))
+        self.assertEqual(resume.summary(held),(94,{1,3,4,*c.SELECTION},5))
         self.assertEqual(resume.official_attempt(held,m,m),held)
-        blob,m=archive(['REDIRECT_ONLY','SCORED_AWAITING_OFFICIAL','UNATTEMPTED','UNATTEMPTED'])
+        blob,m=archive(['REDIRECT_ONLY','SCORED_AWAITING_OFFICIAL'])
         with self.assertRaisesRegex(ValueError,'NON_SERIAL'):resume.reconcile(resume.history(),blob,m,m)
 
     def test_four_or_five_and_credits_boundary(self):
@@ -145,12 +149,12 @@ class Resume(unittest.TestCase):
             s=resume.observed_run(base,RUN,record)
             self.assertEqual(resume.summary(s)[2],15 if count>=4 else 5)
         s=base
-        for rid in range(98):
+        for rid in range(95):
             r=dict(selection=[207],states=['UNATTEMPTED'],head=HEAD,archive='e'*64,kind='JA_BATCH')
             s=resume.observed_run(s,str(100+rid),r)
         self.assertEqual(resume.summary(s)[0],0)
-        self.assertEqual(resume.observed_run(s,'197',r),s)
-        with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'198',r)
+        self.assertEqual(resume.observed_run(s,'194',r),s)
+        with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'195',r)
 
     def test_deadline_and_cooldown(self):
         now=[1000];seen=[]
@@ -159,9 +163,9 @@ class Resume(unittest.TestCase):
             return dict(index=i,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(FIELDS,True))
         def sleep(t):now[0]+=t
         db=coordinator.open_ledger(':memory:');self.addCleanup(db.close)
-        out=coordinator.batch(db,c.SELECTION,RUN,launch,1260,lambda:now[0],lambda:now[0],sleep,explain=True)
-        self.assertEqual(seen,[4,51])
-        self.assertEqual(out[-2:],[dict(index=i,state='UNATTEMPTED',reason='DEADLINE') for i in (195,205)])
+        out=coordinator.batch(db,c.SELECTION,RUN,launch,1240,lambda:now[0],lambda:now[0],sleep,explain=True)
+        self.assertEqual(seen,[205])
+        self.assertEqual(out[1:], [dict(index=195,state='UNATTEMPTED',reason='DEADLINE')])
 
     def test_pilot_entry_partial_and_quarantine(self):
         # The scheduler invokes the exact per-page argv. Only the child and hosted JIT are modeled.
@@ -184,11 +188,11 @@ class Resume(unittest.TestCase):
                 return SimpleNamespace(returncode=0,stdout=runner.data(receipt))
             with patch.object(runner.subprocess,'run',side_effect=child), patch.object(sys,'argv',['runner.py','--pilot']):
                 self.assertEqual(runner.main(),1)
-            self.assertEqual(seen,[4,51])
-            self.assertEqual({p.name for p in (d/'reports').iterdir()},{'004-1.json','coverage.json'})
+            self.assertEqual(seen,[205,195])
+            self.assertEqual({p.name for p in (d/'reports').iterdir()},{'205-1.json','coverage.json'})
             out=json.loads((d/'reports/coverage.json').read_bytes())['outcomes']
             self.assertEqual(out[1]['first'],'PAGE_TIMEOUT')
-            self.assertEqual([o.get('reason') for o in out[2:]],['RETIREMENT_HOLD']*2)
+            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','UNCERTAIN'])
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

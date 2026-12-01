@@ -10,11 +10,11 @@ ORIGIN='https://staging.hirameki.dev'
 PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
-SELECTION=(4,51,195,205)
-PARENT='219ab06a997e45a383d9dba83d748064385073d9'
-BRANCH='diag/sitemap-ja-small-once-20261202'
+SELECTION=(205,195)
+PARENT='0205ff467500820c317bd9566d839fec4fac85d6'
+BRANCH='diag/sitemap-ja-novel-text-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: run four frozen Japanese pages sequentially'
+SUBJECT='measurement: run frozen Japanese novel and text pages sequentially'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -91,21 +91,19 @@ def install_launch_check(service):
         directory = "tools/sitemap-series/"
         changes = {WORKFLOW} | {directory + name for name in (
             "campaign.py", "jit.mjs", "jit.test.mjs", "broker.mjs",
-            "controls.py", "coordinator.py", "runner.py", "store.py")}
+            "controls.py", "resume.py", "resume_controls.py", "plans/ja-history.json", "store.py")}
         pinfile = directory + "pins.json"
-        additions = {directory + "resume.py", directory + "resume_controls.py", directory + "plans/ja-history.json"}
         raw = git("diff", "--raw", "--no-renames", PARENT, "HEAD").splitlines()
         paths = set()
         for row in raw:
             meta, name = row.split("\t")
             before, after, _, _, status = meta.split()
-            expected = (":000000", "100644", "A") if name in additions else (":100644", "100644", "M")
-            if (before, after, status) != expected:
+            if (before, after, status) != (":100644", "100644", "M"):
                 raise service.Stop("ADMISSION")
             paths.add(name)
         current = json.loads(Path(pinfile).read_bytes())
         previous = json.loads(git("show", PARENT + ":" + pinfile))
-        if (paths != changes | additions | {pinfile} or current.keys() != previous.keys() | additions or
+        if (paths != changes | {pinfile} or current.keys() != previous.keys() or
                 {n for n in previous if current[n] != previous[n]} != changes or
                 any(digest(Path(n).read_bytes()) != h for n, h in current.items())):
             raise service.Stop("ADMISSION")

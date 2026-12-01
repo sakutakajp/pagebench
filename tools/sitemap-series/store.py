@@ -44,7 +44,8 @@ def official_rows(blob,meta,expected):
     contracts = {
         'pagebench-staging-sitemap-pilot-v1': (PILOT_BRANCH, PILOT_PARENT, PILOT),
         'pagebench-staging-sitemap-spin-diagnostic-v1': ('diag/sitemap-refused-style-once-20261201','e75f377e79da75e445dd000c3ca15fa805c12462',(1,)),
-        'pagebench-staging-sitemap-ja-small-v1': (BRANCH, PARENT, SELECTION),
+        'pagebench-staging-sitemap-ja-small-v1': ('diag/sitemap-ja-small-once-20261202','219ab06a997e45a383d9dba83d748064385073d9',(4,51,195,205)),
+        'pagebench-staging-sitemap-ja-novel-text-v1': (BRANCH, PARENT, SELECTION),
     }
     checked(meta.get('namespace') in contracts, 'OFFICIAL')
     branch, parent, selection = contracts[meta['namespace']]
@@ -66,7 +67,7 @@ def official_rows(blob,meta,expected):
         stopped=False
         for o in outcomes:
             checked(not stopped or o['state']=='UNATTEMPTED','NON_SERIAL')
-            if meta['namespace']=='pagebench-staging-sitemap-ja-small-v1':
+            if meta['namespace'] in ('pagebench-staging-sitemap-ja-small-v1','pagebench-staging-sitemap-ja-novel-text-v1'):
                 if o['state']=='UNATTEMPTED':
                     checked(set(o)=={'index','state','reason'} and o['reason'] in ('RETIREMENT_HOLD','DEADLINE'),'UNATTEMPTED')
                 if o['state']=='REDIRECT_ONLY':

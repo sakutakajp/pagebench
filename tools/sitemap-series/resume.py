@@ -6,11 +6,11 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'd53dca24f494b21925aa95adb9f0cd899057f6ff29c84f0fe97063be7ed906cf'
+HISTORY_PIN = 'cb29418813a5b7d18aa031d80e18475667d1665b65408a45c6a94654541399a2'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
-NAMESPACE = 'pagebench-staging-sitemap-ja-small-v1'
+NAMESPACE = 'pagebench-staging-sitemap-ja-novel-text-v1'
 
 
 def history():
