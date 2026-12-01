@@ -1,0 +1,125 @@
+name: Verify sealed retirement and measure staged Japanese page
+on:
+  push:
+    branches: [diag/sealed-retirement-staging-once-20261201]
+    paths: [.github/workflows/sealed-retirement-staging-once-20261201.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pagebench-sealed-retirement-staging-once-20261201
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/sealed-retirement-staging-once-20261201' &&
+      github.run_attempt == 1 && github.event.created == true &&
+      github.event.forced == false && github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'measurement: separate sealed score input from owned retirement observations (20261201)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Closed local controls
+        run: /usr/bin/python3 -I -B tools/private-root-canary/controls.py
+      - name: Private mount controls
+        run: /usr/bin/python3 -I -B tools/private-run-view/controls.py
+      - name: Root-relative mount controls
+        run: /usr/bin/python3 -I -B tools/checked-view-write/controls.py
+      - name: Set up exact controller Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.19.0'
+          architecture: x64
+          check-latest: false
+          token: ''
+          cache: ''
+      - name: Install pinned Lighthouse on the controller
+        working-directory: tools/lighthouse-once
+        shell: bash
+        run: |
+          node -e "if (process.versions.node !== '22.19.0' || process.platform !== 'linux' || process.arch !== 'x64') process.exit(1)" || { echo NODE_VERSION; exit 1; }
+          controller_home="$(mktemp -d)"
+          trap 'rm -rf -- "$controller_home"' EXIT
+          env -i HOME="$controller_home" PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" npm ci --globalconfig=/dev/null --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null 2>&1 || { echo DEPENDENCY_SETUP; exit 1; }
+      - name: Verify closed broker controls
+        run: /usr/bin/python3 -I -B tools/component-group/controls.py
+      - name: Single-page controls
+        run: /usr/bin/python3 -I -B tools/single-page-audit/controls.py
+      - name: Offline Lighthouse and trace controls
+        run: node --test tools/single-page-audit/audit.test.mjs >/dev/null 2>&1 || { echo AUDIT_CONTROLS; exit 1; }
+      - name: Terminal notification controls
+        run: /usr/bin/python3 -I -B tools/terminal-drain/controls.py
+      - name: Revoked target projection controls
+        run: /usr/bin/python3 -I -B tools/terminal-projection/controls.py
+      - name: Context retirement controls
+        run: /usr/bin/python3 -I -B tools/context-retirement/controls.py
+      - name: Exact pause correlation controls
+        run: /usr/bin/python3 -I -B tools/paired-pause/controls.py
+      - name: Blank-page font controls
+        run: /usr/bin/python3 -I -B tools/blank-css/controls.py
+      - name: Staging contract controls
+        run: |
+          node --test tools/quoted-source/html-source.test.cjs tools/quoted-source/pixel-read.test.mjs tools/quoted-source/local-audit.test.mjs tools/quoted-source/cache-audit.test.mjs tools/quoted-source/pair.test.mjs tools/quoted-source/scheduler.test.mjs tools/quoted-source/headers.test.mjs tools/quoted-source/transport.test.mjs tools/ledger-outcome/jit.test.mjs tools/ledger-outcome/owner.test.mjs tools/same-document/fixture.test.mjs tools/repeated-history/fixture.test.mjs >/dev/null 2>&1 || { echo CONTRACT_STOP; exit 1; }
+          /usr/bin/python3 -I -B tools/quoted-source/controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/projection_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/half_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/pair_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/observer_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/cache_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/inline_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/svg_controls.py
+          /usr/bin/python3 -I -B tools/quoted-source/fixture_controls.py
+          /usr/bin/python3 -I -B tools/foreign-event/controls.py
+          /usr/bin/python3 -I -B tools/same-document/controls.py
+          /usr/bin/python3 -I -B tools/method-evidence/controls.py
+          /usr/bin/python3 -I -B tools/repeated-history/controls.py
+          /usr/bin/python3 -I -B tools/refused-destination/controls.py
+          /usr/bin/python3 -I -B tools/unit-outcome/controls.py
+          /usr/bin/python3 -I -B tools/referrer-evidence/controls.py
+          /usr/bin/python3 -I -B tools/ledger-outcome/controls.py
+          /usr/bin/python3 -I -B tools/ledger-outcome/receipt_controls.py
+          node --test tools/referrer-evidence/referrer.test.mjs tools/ledger-outcome/module.test.mjs tools/ledger-outcome/ledger.test.mjs >/dev/null 2>&1 || { echo REFERRER_CONTROLS; exit 1; }
+          /usr/bin/python3 -IB tools/ja-font-roles/budget_controls.py
+          /usr/bin/python3 -IB tools/ja-font-roles/font_controls.py
+          /usr/bin/python3 -IB tools/sealed-retirement/close_controls.py
+          /usr/bin/python3 -IB tools/sealed-retirement/notice_controls.py
+          /usr/bin/python3 -IB tools/sealed-retirement/scope_controls.py
+          node --test tools/ja-font-roles/style.test.mjs tools/ja-font-roles/template.test.mjs
+          /usr/bin/python3 -I -B tools/ja-font-roles/style_controls.py
+          node --test tools/ja-font-roles/content.test.mjs
+          /usr/bin/python3 -I -B tools/ja-font-roles/content_controls.py
+          /usr/bin/python3 -I -B tools/sealed-retirement/owner_controls.py
+          /usr/bin/python3 -I -B tools/inspector-terminal/controls.py
+          /usr/bin/python3 -I -B tools/ja-font-roles/controls.py
+          /usr/bin/python3 -I -B tools/inspector-terminal/terminal_controls.py
+          node --test tools/template-edge/index.test.mjs tools/template-edge/module.test.mjs
+          node --test tools/sealed-retirement/jit.test.mjs tools/ja-font-roles/joined.test.mjs tools/rum-closed/inspector.test.mjs tools/inspector-terminal/terminal.test.mjs
+      - name: Native closed proof
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/sealed-retirement/launch.py --closed
+      - name: Verify unique current run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/sealed-retirement/jit.mjs
+      - name: Measure one guarded staging navigation
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/sealed-retirement/launch.py --staging
+      - name: Publish verified CLI report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pagebench-staging-cli-ja-font-roles-v2
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/pagebench-cli-ja-font-roles-v2.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false
