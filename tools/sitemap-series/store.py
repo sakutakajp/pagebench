@@ -1,0 +1,83 @@
+"""Offline prospective staging verifier. No API transport, credentials or remote release."""
+from hashlib import sha256
+import io
+import json
+import math
+import re
+import sqlite3
+from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
+from campaign import CLEAN_FAILURES, BRANCH, WORKFLOW, PARENT, PILOT, PLAN, SERIES, binding, checked, target
+RELEASE=None
+METRICS={'largest-contentful-paint','first-contentful-paint','total-blocking-time','speed-index','cumulative-layout-shift'}
+TABLE='pagebench_staging_sitemap_template_v1_scores'
+DDL=f"""CREATE TABLE {TABLE}(
+ plan_sha256 TEXT NOT NULL,idx INTEGER NOT NULL,run_id TEXT NOT NULL,attempt INTEGER NOT NULL,
+ report_sha256 TEXT NOT NULL,archive_sha256 TEXT NOT NULL,artifact_id TEXT NOT NULL,job_id TEXT NOT NULL,
+ report_json TEXT NOT NULL,
+ PRIMARY KEY(plan_sha256,idx),UNIQUE(run_id,attempt,idx)
+) STRICT"""
+def unique(pairs):
+    d={}
+    for k,v in pairs:checked(k not in d,'DUPLICATE_JSON');d[k]=v
+    return d
+def parse(raw):return json.loads(raw,object_pairs_hook=unique)
+def hash_blob(x):return sha256(x).hexdigest()
+def validate_report(r,b):
+    checked(set(r)==set('binding settings score performance metrics observations uaProfile lighthouse chrome presentation markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split()),'REPORT_SCHEMA')
+    checked(r['binding']==b and r['clean'] is True and r['settings']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and r['uaProfile']==[300,800,6] and
+            r['chrome']=='Chrome/158.0.8127.36' and r['lighthouse']=='13.6.0','METHOD')
+    checked(type(r['score']) is int and type(r['performance']) in (float,int) and 0<=r['performance']<=1 and r['score']==math.floor(r['performance']*100+.5),'SCORE')
+    checked(set(r['metrics'])==METRICS and all(type(x) in (int,float) and math.isfinite(x) and x>=0 for x in r['metrics'].values()),'METRICS')
+    checked(all(type(r[k]) is str and re.fullmatch('[a-f0-9]{64}',r[k]) for k in ('traceSha256','logSha256')),'TRACE')
+    checked(all(type(r[k]) is int for k in ('markedPrefetch','peak','traceBytes','externalBytes','brokerWaitUs')) and
+        1<=r['traceBytes']<=30*1024*1024 and 0<r['externalBytes']<=32*1024*1024 and r['brokerWaitUs']>=0,'BUDGET')
+    obs=r['observations'];keys=set('pauses expected_fonts complete_fonts broker_operations local_images local_terminals local_rendered broker_acks broker_terminals observed_starts rum_refused'.split())
+    checked(set(obs)==keys and all(type(x) is int and 0<=x<=400 for x in obs.values()) and
+        obs['broker_operations']==obs['broker_acks']==obs['broker_terminals']==obs['pauses'] and 1<=r['peak']<=min(6,obs['pauses']) and
+        obs['rum_refused'] in (0,1) and obs['local_images']==obs['local_rendered']==obs['local_terminals']<=16 and
+        obs['observed_starts']==obs['broker_operations']+obs['local_images']+obs['rum_refused'] and
+        0<=r['markedPrefetch']<=obs['pauses'] and obs['complete_fonts']==obs['expected_fonts']<=obs['pauses'],'NETWORK_COVERAGE')
+    from campaign import pinned
+    expected=json.loads(pinned('plans/headings.json','ad0d042df225bd24527f78c56379d04e37dd9055397314f403b8504d3d4fbf17'))['records'][b['index']]
+    checked(r['presentation']==dict(template=expected['kind'],locale=target(b['index'])['locale'] if b['index'] else 'en',heading=expected['heading_sha256']),'WITNESS')
+def official_rows(blob,meta,expected):
+    # expected must be a separately authenticated official run/job/artifact release pin.
+    checked(meta==expected and meta['repoId']==1461221435 and meta['attempt']==1 and
+        meta['repo']=='sakutakajp/pagebench' and meta['ref']=='refs/heads/'+BRANCH and meta['workflow']==WORKFLOW and
+        meta['parent']==PARENT and meta['event']=='push' and meta['jobName']=='staging' and
+        meta['namespace']=='pagebench-staging-sitemap-pilot-v1' and
+        meta['gates'] in (['closed4','jit','pilot','publish'],['closed4','jit','pilot-failed','publish']) and
+        meta['conclusion']==('success' if meta['gates'][2]=='pilot' else 'failure') and
+        meta['digest']==hash_blob(blob) and meta['size']==len(blob)<=200000 and re.fullmatch(r'[a-f0-9]{40}',meta['sha']) and
+        all(type(meta[k]) is str and re.fullmatch(r'[1-9][0-9]{0,18}',meta[k]) for k in ('run','job','id')),'OFFICIAL')
+    with ZipFile(io.BytesIO(blob)) as z:
+        files=z.infolist();names=[m.filename for m in files];req={'coverage.json',*(f'{i:03d}-1.json' for i in PILOT)}
+        checked(len(names)==len(set(names)) and 'coverage.json' in names and set(names)<=req and all(0<m.file_size<=(131072 if m.filename=='coverage.json' else 16384) and not m.flag_bits&1 and m.compress_type in (ZIP_STORED,ZIP_DEFLATED) for m in files),'MEMBERS')
+        cover=parse(z.read('coverage.json'));checked(set(cover)=={'plan','series','run','head','outcomes'} and cover['plan']==PLAN and cover['series']==SERIES and cover['head']==meta['sha'] and cover['run']==meta['run'] and len(cover['outcomes'])==len(PILOT),'COVERAGE')
+        outcomes=cover['outcomes']
+        checked(all(isinstance(o,dict) and o.get('index')==i and o.get('state') in
+            ('SCORED_AWAITING_OFFICIAL','REDIRECT_ONLY','FAILED','UNCERTAIN','UNATTEMPTED') for i,o in zip(PILOT,outcomes)),'OUTCOME')
+        stopped=False
+        for o in outcomes:
+            checked(not stopped or o['state']=='UNATTEMPTED','NON_SERIAL')
+            clean_refusal=o['state']=='FAILED' and o.get('first') in CLEAN_FAILURES and o.get('clean') is True and o.get('unitCollected') is True and o.get('rootRemoved') is True
+            if o['state']!='SCORED_AWAITING_OFFICIAL' and not clean_refusal:stopped=True
+        scored=[o['index'] for o in outcomes if o['state']=='SCORED_AWAITING_OFFICIAL']
+        checked(set(names)=={'coverage.json',*(f'{i:03d}-1.json' for i in scored)} and
+                (len(scored)==len(PILOT))==(meta['conclusion']=='success'),'COVERAGE')
+        rows=[]
+        for ix,out in zip(PILOT,cover['outcomes']):
+            if ix not in scored:continue
+            raw=z.read(f'{ix:03d}-1.json');sha=hash_blob(raw);r=parse(raw)
+            checked(out==dict(index=ix,state='SCORED_AWAITING_OFFICIAL',report=sha,clean=True),'OUTCOME')
+            validate_report(r,binding(ix,meta['run'],meta['sha']))
+            rows.append((PLAN,ix,meta['run'],1,sha,meta['digest'],meta['id'],meta['job'],raw.decode()))
+    return rows
+def record(db,v):
+    old=db.execute(f'SELECT * FROM {TABLE} WHERE plan_sha256=? AND idx=?',v[:2]).fetchall()
+    if old:checked(old==[v],'CONFLICT')
+    else:db.execute(f'INSERT INTO {TABLE} VALUES(?,?,?,?,?,?,?,?,?)',v)
+def readback(db,v):
+    row=db.execute(f'SELECT * FROM {TABLE} WHERE plan_sha256=? AND idx=?',v[:2]).fetchall()
+    checked(row==[v] and hash_blob(row[0][-1].encode())==v[4],'READBACK')
+    return parse(row[0][-1])['score']

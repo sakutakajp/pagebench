@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {EventEmitter} from 'node:events';
+import {Readable} from 'node:stream';
+import {createHash} from 'node:crypto';
+import {selectPage,documentFor,redirectInfo} from '../target.mjs';
+import {verifyPair} from './operations.mjs';
+import {readResponse} from './https.mjs';
+import {Scheduler} from './scheduler.mjs';
+import {joined} from './joined.mjs';
+import {audit,profile,settingsDigest} from './audit.mjs';
+import {verifyPresentation} from '../presentation.mjs';
+const page=selectPage(1), url=page.url, root=selectPage(0),home=selectPage(3);
+const heading='Spin Wheel - Random Picker Roulette',bytes=Buffer.from('<!doctype html><html lang="en"><head></head><body><h1>'+heading+'</h1></body></html>');
+const owner={campaignPage:page,session:'session',loader:'load',frame:'frame',witness:'OTHER_FETCH'};
+const delay=()=>new Promise(r=>setTimeout(r,5));
+function pair(target=url,kind='Document',id='doc',doc=url,method='GET') {
+ const request={url:target,method,headers:{}};
+ const start={sessionId:owner.session,params:{requestId:id,frameId:owner.frame,loaderId:owner.loader,documentURL:doc,type:kind,request:structuredClone(request)}};
+ const pause={sessionId:owner.session,params:{networkId:id,requestId:'h'+id,frameId:owner.frame,resourceType:kind,request:structuredClone(request)}};
+ return [start,pause];
+}
+function response(status=200,location,body=bytes) {
+ return (o,cb)=>{
+   assert.equal(o.hostname,'staging.hirameki.dev');assert.equal(o.method,'GET');
+   const req=new EventEmitter();req.end=()=>{
+     const res=Readable.from([body]);Object.assign(res,{statusCode:status,
+       headersDistinct:{'content-type':['text/html'],...(location?{location:[location]}:{})},complete:true,trailers:{},rawHeaders:['content-type','text/html']});
+     cb(res);
+   };req.destroy=()=>{};return req;
+ };
+}
+const okOp=()=>verifyPair(...pair(),owner);
+test('fixed document binding on both halves and independent pre-read',async()=>{
+ for(const i of [3,1,51,42,205,0]) {
+   const p=selectPage(i);const input=pair(p.url,'Document','id',p.url);assert.equal(verifyPair(...input,{...owner,campaignPage:p}).kind,'MAIN_HTML');
+ }
+ assert.throws(()=>documentFor({...page}),/CAMPAIGN_BINDING/);
+ for(const change of [
+  p=>p[0].params.documentURL=home.url,p=>p[0].params.request.url=home.url,
+  p=>p[1].params.frameId='child',p=>p[1].sessionId='other',p=>p[1].params.networkId='foreign',
+  p=>p[0].params.loaderId='other',p=>{for(const x of p)x.params.request.url=home.url},
+  p=>{for(const x of p)x.params.request.url=url+'?x=1'},p=>{for(const x of p)x.params.request.method='POST'},
+  p=>{for(const x of p)x.params.request.url=url.replace('staging.','')},
+  p=>{for(const x of p)x.params.request.headers={Cookie:'inert'}},
+  p=>{for(const x of p)x.params.request.url=url.replace('.dev/','.dev:443/')},
+ ]){
+   let reads=0;const q=new Scheduler(owner,()=>{reads++},()=>{},()=>{},profile.ua);
+   const p=pair();change(p);assert.throws(()=>q.add(...p));assert.equal(reads,0);q.stop();
+ }
+ let sends=0,result;
+ const q=new Scheduler(owner,(op,s,charge)=>{sends++;return readResponse(op,s,charge,{ua:profile.ua,page,request:response()})},
+  r=>{result=r},()=>assert.fail('unexpected refusal'),profile.ua);
+ q.add(...pair());await Promise.all([...q.tasks]);assert.equal(result.responseCode,200);q.release('hdoc','doc');
+ assert.equal(sends,1);assert.equal(q.receipt().ops,1);q.stop();
+});
+test('root redirects never follow, keep relation and destination only',async()=>{
+ for(const [loc,index,relation] of [['/ja/',3,'SAME_ORIGIN_MEMBER'],[root.url,0,'SELF'],
+  ['https://hirameki.dev/ja/',null,'OFF_ORIGIN'],['/ja/?x=private',null,'OUTSIDE_EXACT_PLAN'],['//elsewhere.invalid',null,'UNPROVEN']]){
+  let sends=0;const op=verifyPair(...pair(root.url,'Document','doc',root.url),{...owner,campaignPage:root});
+  await assert.rejects(readResponse(op,new AbortController().signal,()=>{}, {ua:profile.ua,page:root,request:(...args)=>{sends++;return response(302,loc)(...args)}}),
+   e=>e.message==='REDIRECT'&&e.redirect.destination===index&&e.redirect.relation===relation&&e.redirect.measured===false);
+  assert.equal(sends,1);
+ }
+ await assert.rejects(readResponse(okOp(),new AbortController().signal,()=>{},{ua:profile.ua,page,request:response(500)}),/HTTP_STATUS/);
+});
+function sample(){
+ const op=okOp();
+ const seen={context:'context',page:'page',session:owner.session,loader:owner.loader,frame:owner.frame};
+ return {frame:owner.frame,loader:owner.loader,selectedSession:owner.session,campaignOwner:seen,rumWire:null,
+  log:[{method:'Network.requestWillBeSent',params:pair()[0].params},
+       {method:'Network.responseReceived',params:{frameId:owner.frame,loaderId:owner.loader,requestId:'doc',type:'Document',response:{url,status:200,mimeType:'text/html'}}},
+       {method:'Network.loadingFinished',params:{requestId:'doc',encodedDataLength:bytes.length}}],
+  witness:'OTHER_FETCH',pairedPrefetchViews:0,stylePauses:[],styleDocument:null,contentPauses:[],localEvidence:[],documentForLocal:null,
+  brokerDeliveries:[{id:'doc',handle:'hdoc',reply:true,ack:true,response:true,terminal:true,disposed:true,documentBodyDigest:createHash('sha256').update(bytes).digest('hex')}],
+  operations:[{...op,pauseType:'Document',pauseMarked:false,mime:'text/html',bytes:bytes.length}],originalHTML:bytes.toString('base64'),
+  existingDocument:{state:'READ',fontsSettled:true,text:heading,lang:'en',documentURL:url},headingGlyphs:[{glyphCount:32,isCustomFont:false,postScriptName:'Fixture'}]};
+}
+test('independent original log, SSR, locale and visible heading; no synthetic score',async()=>{
+ const p=sample();const marks=joined(p,page);assert.equal(marks.rum_refused,0);assert.equal(marks.observed_starts,1);assert.equal(verifyPresentation(p,page).locale,'en');
+ for(const change of [p=>p.existingDocument.lang='ja',p=>p.existingDocument.fontsSettled=false,p=>p.existingDocument.text='error',p=>p.existingDocument.documentURL=home.url,
+    p=>p.brokerDeliveries[0].ack=false,p=>p.headingGlyphs=[],p=>p.originalHTML=Buffer.from('wrong').toString('base64')]){
+   const q=sample();change(q);assert.throws(()=>verifyPresentation(q,page));
+ }
+ for(const change of [p=>p.log.pop(),p=>p.log[0].params.documentURL=home.url,p=>p.log[1].params.response.status=500,
+   p=>p.log[0].params.request.method='POST',p=>p.rumWire={events:[]},p=>p.log.push({method:'Network.loadingFailed',params:{requestId:'unknown'}})]){
+  const q=sample();change(q);assert.throws(()=>joined(q,page));
+ }
+ await assert.rejects(audit({...p,hostUA:'Chrome/158.0',hostDPR:1,fetchTime:'2026-12-01T00:00:00Z',trace:{traceEvents:[]}},page),/TRACE_BIND/);
+ assert.equal(settingsDigest,'e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84');
+});
+test('selected non-Japanese page retains natural JS prefetch and refuses unlisted subresource before transport',async()=>{
+ let sends=0;
+ const q=new Scheduler(owner,async(op,s,charge)=>{
+    sends++;const body=op.kind==='MAIN_HTML'?bytes:Buffer.from('void 0;');
+    charge(body.length);return {mime:op.kind==='MAIN_HTML'?'text/html':'text/javascript',bytes:body.length,body:body.toString('base64'),responseCode:200,responseHeaders:[]};
+ },()=>{},e=>assert.fail(e),profile.ua);
+ q.add(...pair());await Promise.all([...q.tasks]);q.release('hdoc','doc');
+ const [start,pause]=pair('https://staging.hirameki.dev/_nuxt/test.js','Other','pf');
+ pause.params.resourceType='Fetch';pause.params.request.headers={'sec-purpose':'prefetch'};
+ q.add(start,pause);await Promise.all([...q.tasks]);q.release('hpf','pf');
+ assert.equal(q.receipt().ops,2);assert.equal(sends,2);
+ for(const target of ['https://hirameki.dev/_nuxt/test.js','https://unknown.invalid/static.js','https://staging.hirameki.dev/api/admin']){
+   assert.throws(()=>q.add(...pair(target,'Script','blocked')));assert.equal(sends,2);
+ }
+ q.stop();
+});
