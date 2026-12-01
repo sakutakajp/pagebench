@@ -1,0 +1,15 @@
+{
+  ".github/workflows/close-evidence-staging-once-20261201.yml": "6e3789183c5b7432cdec3b4d1c62da4546f41335ba0b0b9148ccfbbcbd59ff66",
+  "tools/close-evidence/broker.mjs": "b1c483c46694336fceab82be04eabf08eeb72f4da6420169f1025d5451f993ee",
+  "tools/close-evidence/close_controls.py": "9618b4b27d680cc411160c2ef699456bbf344efdec9606a8d2454101880cfe28",
+  "tools/close-evidence/close_facts.py": "8655fc46567ee25e0ba5b3ce7ff83d2bb0e9ac0c4fedaa83a264bae55445c51c",
+  "tools/close-evidence/closed_producer.py": "9ab4bd8c4f5d17e2b16e28a27408952a731ed6857dd27aaba12260f1c54187e0",
+  "tools/close-evidence/jit.mjs": "d4483a14416517600a923adc07bc8ee78f9c6f474eec39d975ead060023434ff",
+  "tools/close-evidence/jit.test.mjs": "66af2ef1cacdf5beb5b659e2426033cd488e8cbcf180da2402ec272e42504996",
+  "tools/close-evidence/launch.py": "d47d4fb14241d864d8693ba696bf984b151074f07ef706b7d6b7773b255f1652",
+  "tools/close-evidence/measure.py": "4da7775b90d48c73495c34d1002d54cf22649e18539f7efe39b4576722841aa7",
+  "tools/close-evidence/owner.mjs": "55ec538e3c931bc5e027f2b1a070fa4eed2b07a55ad6dcad6f7349c45d2ca1c3",
+  "tools/close-evidence/owner_controls.py": "798ca2bd311dfb2efa780934c88bcce53c9a261c0a266118d7fe1613f12431a7",
+  "tools/close-evidence/protocol.py": "8f18b48aed18f36bdab14a06b5156d1e3ce51e59a52c40aa7c88503febba6f4c",
+  "tools/close-evidence/transport.py": "c2559451234902fc3ef1f907e14a0c68d653e95dc2394baea720ec3886cc7c68"
+}
