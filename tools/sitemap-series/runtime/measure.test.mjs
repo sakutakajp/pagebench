@@ -31,6 +31,24 @@ function response(status=200,location,body=bytes) {
  };
 }
 const okOp=()=>verifyPair(...pair(),owner);
+test('three frozen article documents retain the existing content query and origin limits',()=>{
+  for(const index of [195,52,164]){
+    const page=selectPage(index), bound={...owner,campaignPage:page};
+    assert.equal(verifyPair(...pair(page.url,'Document','doc',page.url),bound).kind,'MAIN_HTML');
+    const path=new URL(page.url).pathname.replace(/\/$/,'');
+    function query(params){
+      const url=new URL('/api/_content/query/fixture.json',page.url);
+      url.searchParams.set('_params',JSON.stringify(params));
+      const [start,pause]=pair(url.href,'Fetch','q',page.url);
+      pause.params.resourceType='XHR';
+      return verifyPair(start,pause,bound);
+    }
+    assert.equal(query({first:true,where:[{_path:path}],sort:[{_stem:1,$numeric:true}]}).kind,'PUBLIC_ROUTE_METADATA');
+    assert.throws(()=>query({where:[{category:'article',_partial:false}],sort:[{updated:-1}]}));
+    assert.throws(()=>verifyPair(...pair('https://asset.hirameki.dev/badge.png','Image','i',page.url),bound));
+    assert.throws(()=>verifyPair(...pair(home.url,'Document','d',page.url),bound));
+  }
+});
 test('fixed document binding on both halves and independent pre-read',async()=>{
  for(const i of [3,1,51,42,205,0]) {
    const p=selectPage(i);const input=pair(p.url,'Document','id',p.url);assert.equal(verifyPair(...input,{...owner,campaignPage:p}).kind,'MAIN_HTML');

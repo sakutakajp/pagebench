@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = '7f1b925abc42ffa819e8182dd5526754cb2e0b5f6389c72c10175145d6161ff7'
+HISTORY_PIN = 'b1c00946020836a89507ed1eb7fbaa7b904fc038eea3f369357bb887575efae6'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
@@ -53,11 +53,9 @@ def select(snapshot, indices, run=None):
         checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'], 'RUN_REPLAY')
     checked(isinstance(indices, tuple) and 1 <= len(indices) <= maximum
             and len(set(indices)) == len(indices), 'BATCH_SIZE')
-    # One new launch from the immutable pre-run ledger. Any subsequent observation closes it.
-    diagnostic_replay = indices == (205,) and snapshot == history()
     for ix in indices:
         row = target(ix)
-        checked(ix != 3 and (ix not in seen or diagnostic_replay) and row['locale']=='ja' and
+        checked(ix != 3 and ix not in seen and row['locale']=='ja' and
                 row['target'].startswith('https://staging.hirameki.dev/ja/'), 'BATCH_SCOPE')
     return indices
 

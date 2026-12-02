@@ -13,12 +13,9 @@ from pair_scope import DICTIONARIES, FONTS, NOVEL, DeniedLabels, public
 
 def check_page(index):
     sys.argv = ['runner.py', '--inspect-page', str(index)]
-    if index == 205:
-        assert runner.command_page(index, '--inspect-page')['index'] == index
-    else:
-        # Instantiate the real per-document class for a model, without a page lease or broker.
-        assert subprocess.run(['/usr/bin/python3','-IB',str(HERE/'runner.py'),'--inspect-page',str(index)],
-                              capture_output=True).returncode != 0
+    # Historical refused targets use modeled CDP only. The hosted entry rejects each.
+    assert subprocess.run(['/usr/bin/python3','-IB',str(HERE/'runner.py'),'--inspect-page',str(index)],
+                          capture_output=True).returncode != 0
     cold = runner.native_module()
     doc = cold.DOC
     exact = next(u for u,label in FONTS.items() if label=='SERIF_SAMPLE') if index==205 else DICTIONARIES[doc]
