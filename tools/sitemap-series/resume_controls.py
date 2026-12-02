@@ -25,7 +25,7 @@ HEAD='a'*40
 N=len(c.SELECTION)
 
 
-def archive(states):
+def archive(states, *, edit_outcomes=None):
     headings=json.loads((HERE/'plans/headings.json').read_bytes())['records']
     out=[]
     buf=io.BytesIO()
@@ -39,7 +39,7 @@ def archive(states):
                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
-                                      directory={176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS'}[ix]),
+                                      directory={163:'MATH_RADIX_DIRECTORY_CARDS'}[ix]),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
                     observed_starts=1,rum_refused=0))
@@ -50,6 +50,8 @@ def archive(states):
             if state=='FAILED':o.update(first='ORIGIN',clean=False)
             if state=='REDIRECT_ONLY':o.update(redirect=dict(source=ix,status=302,destination=3,relation='SAME_ORIGIN_MEMBER',measured=False),clean=False)
             out.append(o)
+        if edit_outcomes is not None:
+            edit_outcomes(out)
         z.writestr('coverage.json',runner.data(dict(plan=c.PLAN,series=c.PROFILE['series'],run=RUN,head=HEAD,outcomes=out)))
     blob=buf.getvalue()
     complete=all(o['state']=='SCORED_AWAITING_OFFICIAL' for o in out)
@@ -76,7 +78,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,73)
+        self.assertEqual(remaining,72)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -101,7 +103,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),120)
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),122)
         shard007=s['runs']['46827235164']
         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
@@ -120,14 +122,18 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
         self.assertEqual((receipt['job'],receipt['artifact'],receipt['selection'],receipt['states']),
                          ('143468070782','15603287805',[193,207],['STORED_READBACK']*2))
-        self.assertEqual(c.SELECTION,(176,201))
+        receipt=json.loads((HERE/'evidence/shard-016-readback.json').read_bytes())
+        self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
+        self.assertEqual((receipt['job'],receipt['artifact'],receipt['scores'],receipt['selection'],receipt['states']),
+                         ('143493160072','15609217694',[69,70],[176,201],['STORED_READBACK']*2))
+        self.assertEqual(c.SELECTION,(163,))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),120)
+        self.assertEqual(len(scored),122)
         self.assertEqual(seen-scored,{1,4,147,151,205})
-        self.assertEqual(213-len(seen),88)
+        self.assertEqual(213-len(seen),86)
         self.assertFalse(set(c.SELECTION)&seen)
         for prior in ((170,), (166,), (166,170)):
             with self.assertRaises(ValueError):resume.select(s,prior,RUN)
@@ -138,7 +144,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
         self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
         self.assertEqual([c.target(i)['sourceCandidates'][0]['blob'] for i in c.SELECTION],
-                         ['82646c322341af2242b287f2dacf54dcbca47f7a','a7fd8959915b18bc84ffbb4b8acdea5d359835b8'])
+                         ['fccc473d4875aaac0ff608818bea6a397c9a27f4'])
         self.assertIsNone(store.RELEASE)
 
     def test_unique_charge_and_independent_full_archive(self):
@@ -198,14 +204,28 @@ class Resume(unittest.TestCase):
             report = store.validated(row)
             witness = report['presentation']
             bound = report['binding']
-            for fake in (None,'', 'NETWORK_IP_CARDS' if row[1]==201 else 'TEXT_CONVERSION_CARDS'):
+            for fake in (None,'','FAKE','NETWORK_IP_CARDS','TEXT_CONVERSION_CARDS','DISCOUNT_1000_AT_0'):
                 altered = {k:v for k,v in witness.items() if k!='directory'}
                 if fake is not None:
                     altered['directory'] = fake
                 with self.assertRaisesRegex(ValueError,'WITNESS'):
                     store.validate_report(dict(report,presentation=altered),bound)
 
+    def test_single_directory_archive_requires_exact_coverage(self):
+        for reason, change in [
+            ('COVERAGE', lambda outcomes: outcomes.clear()),
+            ('COVERAGE', lambda outcomes: outcomes.extend(outcomes[:1])),
+            ('OUTCOME', lambda outcomes: outcomes[0].update(index=176)),
+            ('OUTCOME', lambda outcomes: outcomes[0].update(report='0'*64)),
+            ('RETIREMENT', lambda outcomes: outcomes[0]['retirement'].update(unit=False)),
+        ]:
+            blob,meta=archive(['SCORED_AWAITING_OFFICIAL'],edit_outcomes=change)
+            with self.assertRaisesRegex(ValueError,reason):
+                store.official_rows(blob,meta,meta.copy())
+
     def test_failed_retry_redirect_and_missing_archive(self):
+        blob,m=archive(['UNATTEMPTED']*N)
+        self.assertEqual(store.official_rows(blob,m,m),[])
         for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):
             blob,m=archive([failure]+['UNATTEMPTED']*(N-1))
             s=resume.reconcile(resume.history(),blob,m,m)

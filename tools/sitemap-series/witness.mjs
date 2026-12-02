@@ -18,6 +18,7 @@ export function readExistingHeading() {
   const proof = {state:'READ',fontsSettled:true,text,lang:document.documentElement.lang,documentURL:document.URL}
   const directoryCount = {
     'https://staging.hirameki.dev/ja/security/':1,
+    'https://staging.hirameki.dev/ja/math/':8,
     'https://staging.hirameki.dev/ja/network/':2,
     'https://staging.hirameki.dev/ja/text/':2,
     'https://staging.hirameki.dev/ja/unicode/':2,

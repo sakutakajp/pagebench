@@ -1,7 +1,7 @@
 name: Measure the frozen Japanese article shard
 on:
   push:
-    branches: [diag/sitemap-ja-directory-network-text-once-20261202]
+    branches: [diag/sitemap-ja-math-directory-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-ja-directory-network-text-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-ja-math-directory-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind sitemap-ja-directory-network-text-once-20261202'
+      github.event.head_commit.message == 'measurement: bind sitemap-ja-math-directory-once-20261202'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:

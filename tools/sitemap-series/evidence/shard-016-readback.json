@@ -1,0 +1,23 @@
+{
+  "run": "46890552440",
+  "job": "143493160072",
+  "artifact": "15609217694",
+  "attempt": 1,
+  "archive": "0925d7f02d61936617e7d3ede9dc277742e71b39c489aa61edecad015737984c",
+  "head": "18f9d36024a565797af2a17a23abafe06228d01f",
+  "kind": "JA_BATCH",
+  "selection": [
+    176,
+    201
+  ],
+  "states": [
+    "STORED_READBACK",
+    "STORED_READBACK"
+  ],
+  "scores": [
+    69,
+    70
+  ],
+  "rowsSha256": "0a597a1b9974af811c3cadacd735dcbb962a130019b17293e5e0a09f8f04ccf6",
+  "full121Sha256": "149d34c886289587cc024ea05e65143364ab68a31e89291161fca102eda1d9e1"
+}

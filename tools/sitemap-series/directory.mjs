@@ -1,6 +1,18 @@
 // Frozen 195 renderer, with the ordered contents of each directory at f58beef.
 import parse5 from '../quoted-source/vendor/parse5/lib/index.js';
 const directories = {
+  // The source sorts by updated (last column) but displays createDate (third column).
+  163: {label:'MATH_RADIX_DIRECTORY_CARDS', image:'/illustrations/tools/radix.svg', byUpdated:true,
+    cards:[
+      ["10進数変換ツール","/ja/math/decimal/","2025/09/06","/illustrations/tools/radix.svg","2026/10/13"],
+      ["パーセント計算ツール","/ja/math/percentage-calculator/","2025/09/08","/illustrations/tools/percent.svg","2025/09/08"],
+      ["2進数変換ツール","/ja/math/binary/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"],
+      ["割引計算ツール","/ja/math/discount-calculator/","2025/09/08","/illustrations/tools/percent.svg","2025/09/06"],
+      ["12進数変換ツール","/ja/math/duodecimal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"],
+      ["16進数変換ツール","/ja/math/hexadecimal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"],
+      ["8進数変換ツール","/ja/math/octal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"],
+      ["60進数変換ツール","/ja/math/sexagesimal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"]
+    ]},
   176: {label:'NETWORK_IP_CARDS', image:'/illustrations/tools/network.svg', tiedPair:true,
     cards:[['IPアドレス確認 IPv4','/ja/network/my-ipv4/','2025/08/27'],
            ['IPアドレス確認 IPv6','/ja/network/my-ipv6/','2025/08/27']]},
@@ -40,15 +52,26 @@ export function directoryProof(page, bytes, live, input) {
     const firstHref=attr(one(one(rows[0],'h3'),'a'),'href');
     if (firstHref===cards[1][1]) cards=[cards[1],cards[0]];
   }
+  if (spec.byUpdated) {
+    const remaining = new Map(cards.map(card => [card[1],card]));
+    cards = rows.map((row,i) => {
+      const href = attr(one(one(row,'h3'),'a'),'href');
+      const card = remaining.get(href);
+      requireCard(card && card[4]===spec.cards[i][4]);
+      remaining.delete(href);
+      return card;
+    });
+    requireCard(remaining.size===0);
+  }
   rows.forEach((row,i)=>{
-    const [title,href,date]=cards[i];
+    const [title,href,date,image=spec.image]=cards[i];
     const heading=one(row,'h3'), a=one(heading,'a'), time=one(row,'time');
     const img=one(row,'img'), link=img.parentNode;
     requireCard(nodes(row,'a').length===2 && link.tagName==='a' && link!==a && a.parentNode===heading &&
       attr(a,'href')===href && text(a).trim()===title && attr(time,'datetime')===date &&
-      text(time).trim()===date && attr(img,'src')===spec.image && attr(img,'loading')==='lazy' &&
+      text(time).trim()===date && attr(img,'src')===image && attr(img,'loading')==='lazy' &&
       attr(link,'href')===href && attr(link,'aria-label')===title);
-    requireCard(JSON.stringify(live[i])===JSON.stringify([title,href,date,spec.image]));
+    requireCard(JSON.stringify(live[i])===JSON.stringify([title,href,date,image]));
   });
   const url=new URL(spec.image,page.url).href;
   const ops=input.operations.filter(o=>o.url===url && o.type==='Image');
