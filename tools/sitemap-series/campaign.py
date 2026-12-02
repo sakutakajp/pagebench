@@ -10,11 +10,11 @@ ORIGIN='https://staging.hirameki.dev'
 PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
-SELECTION=(54,167,56,169,58,171,59,64,65,66,74,78,84,86,88)
-PARENT='7c9c6fcdbf9e4e73c8087a771421e9132771c3d3'
-BRANCH='diag/sitemap-ja-articles-001-once-20261202'
+SELECTION=(136,121,105,72,89,141,158,109,95,132,67,53,55,57,60)
+PARENT='5339875aafc7c43b95c370b43d9c25b30c07ba62'
+BRANCH='diag/sitemap-ja-articles-002-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: bind sitemap-ja-articles-001-once-20261202'
+SUBJECT='measurement: bind sitemap-ja-articles-002-once-20261202'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -101,12 +101,10 @@ def install_launch_check(service):
             '.github/workflows/sitemap-bound-pilot-once-20261201.yml',
             'tools/sitemap-series/broker.mjs',
             'tools/sitemap-series/campaign.py',
-            'tools/sitemap-series/draft_shard.py',
             'tools/sitemap-series/jit.mjs',
             'tools/sitemap-series/jit.test.mjs',
             'tools/sitemap-series/plans/ja-history.json',
             'tools/sitemap-series/resume.py',
-            'tools/sitemap-series/resume_controls.py',
             'tools/sitemap-series/runtime/measure.test.mjs',
         )
         changes = set(expected)
