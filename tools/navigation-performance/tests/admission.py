@@ -54,7 +54,7 @@ class Admission(unittest.TestCase):
         with patch.dict(os.environ,GITHUB_RUN_ID='12345'):
             snapshot=release.history()
             self.assertEqual(resume.select(snapshot,(196,),'12345'),(196,))
-        for run in ('46923657375','46927990695','46930846690'):
+        for run in ('46923657375','46927990695','46930846690','46932630329'):
             with patch.dict(os.environ,GITHUB_RUN_ID=run), self.assertRaisesRegex(ValueError,'RUN_REPLAY'):
                 release.history()
 
