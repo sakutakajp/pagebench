@@ -32,7 +32,7 @@ function response(status=200,location,body=bytes) {
 }
 const okOp=()=>verifyPair(...pair(),owner);
 test('frozen article documents retain the existing content query and origin limits',()=>{
-  for(const index of [130,131,133,134,135,138,139,140,142,143,144,145,147,148,149]){
+  for(const index of [148,149,150,151,152,153,154,155,156,157,159,160,161,162]){
     const page=selectPage(index), bound={...owner,campaignPage:page};
     assert.equal(verifyPair(...pair(page.url,'Document','doc',page.url),bound).kind,'MAIN_HTML');
     const path=new URL(page.url).pathname.replace(/\/$/,'');
