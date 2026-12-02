@@ -76,7 +76,14 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,79)
+        self.assertEqual(remaining,78)
+        closed = s['runs']['46848516675']
+        self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
+        for field, wrong in [('head', HEAD), ('selection', [170,166]), ('archive', '0'*64),
+                             ('kind', 'NO_ARCHIVE'), ('states', ['FAILED','UNATTEMPTED'])]:
+            drift = dict(s, runs={**s['runs'], '46848516675': dict(closed, **{field:wrong})})
+            with self.assertRaisesRegex(ValueError, 'UNKNOWN_COVERAGE'):
+                resume.summary(drift)
         self.assertEqual(s['runs']['46805938871']['states'],['STORED_READBACK'])
         latest=s['runs']['46808331715']
         self.assertEqual(latest['archive'],'9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815')

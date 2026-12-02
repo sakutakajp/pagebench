@@ -68,4 +68,5 @@ def main():
         return public
     producer.fixture_receipt = receipt
     if sys.argv[1:]!=["--closed"]:return 1
-    return producer.main()
+    from native_barrier import diagnose
+    return producer.main(native_failure=diagnose)

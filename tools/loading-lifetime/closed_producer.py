@@ -133,7 +133,7 @@ def fixture_receipt(row,status):
                 finishVerified=row.get('finishVerified'),managerWaitStatus=row.get('managerWaitStatus'),
                 unitExit=exit_class if exit_class in unit_exits else 'UNKNOWN')
 
-def main():
+def main(native_failure=None):
     row=None;closed_proof=None;status='UNKNOWN';phase='ADMISSION'
     first_closed_fault=None;fixtures={}
     try:
@@ -141,7 +141,10 @@ def main():
         service.admission();scope=identity();directory=Path(os.environ['RUNNER_TEMP'])/('pagebench-staging-'+scope['run'])
         if sys.argv[1]=='--closed':
             directory.mkdir(mode=0o700);phase='CLOSED_NATIVE';result={}
-            closed.collector.collect(result);valid_closed(result)
+            checkpoint = "COLLECT"
+            closed.collector.collect(result)
+            checkpoint = "VALIDATE"
+            valid_closed(result)
             m=result['measurement'];closed_proof={'rendererSandbox':True,'sameBinary':True,'reads':m['reads'],'acks':m['acks'],
                 'terminals':m['terminals'],'prefetch':m['marked'],'customGlyphs':m['custom_font'],'traceBytes':m['trace_bytes'],'bothClean':True,'headerProjection':m['headerProjection']}
             phase='CLOSED_QUEUE'
@@ -227,6 +230,11 @@ def main():
             fixtures[phase]['faultChainOuterFirst']=chain
     # Only controller-generated enums/aggregates are projected; never browser strings.
     safe={'phase':phase,'status':status}
+    if native_failure and phase == 'CLOSED_NATIVE' and status == 'PROCESS_BARRIER':
+        try:
+            safe['nativeBarrier'] = native_failure(checkpoint, result, BINARY, PRODUCT)
+        except Exception:
+            safe['nativeBarrier'] = {'observation': 'UNAVAILABLE'}
     if closed_proof:safe['closedProof']=closed_proof
     if fixtures:safe['closedFixtures']=fixtures
     if first_closed_fault:safe['firstClosedFault']=first_closed_fault

@@ -503,6 +503,19 @@
         "STORED_READBACK",
         "STORED_READBACK"
       ]
+    },
+    "46848516675": {
+      "archive": null,
+      "head": "c2ab58352cf8fead6ecfa3904b6a5321412cf142",
+      "kind": "PRE_STAGE_NATIVE_BARRIER",
+      "selection": [
+        166,
+        170
+      ],
+      "states": [
+        "UNATTEMPTED",
+        "UNATTEMPTED"
+      ]
     }
   }
 }
