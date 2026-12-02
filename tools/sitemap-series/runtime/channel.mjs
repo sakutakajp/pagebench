@@ -1,3 +1,4 @@
+import {refusedImage} from './image-scope.mjs';
 import {Scheduler,faults} from './scheduler.mjs';
 import {check,pairFaults,nodePairFacts} from './operations.mjs';
 import {profile} from '../../single-page-audit/audit.mjs';
@@ -6,11 +7,11 @@ const reasons=new Set('STYLE_HINT STYLE_DOCUMENT STYLE_MIME HEADER_DUPLICATE HEA
 for(const reason of [...faults,...pairFaults])reasons.add(reason);
 export async function serve(input,write,agent,read,expectedWitness='STRICT',campaignPage){
   let scheduler,receipt,stopped=false;
-  function fail(code,handle=null,pairEvidence=null,moduleCheck=null,ledgerFacts=null,redirect=null){
+  function fail(code,handle=null,pairEvidence=null,moduleCheck=null,ledgerFacts=null,redirect=null,imageScope=null){
     if(stopped)return;
     const capacity=scheduler?{permitPeak:scheduler.peak,httpPeak:scheduler.ops.peak,queued:scheduler.queued,resumed:scheduler.resumed}:null;
     stopped=true;scheduler?.stop();
-    write({handle,error:reasons.has(code)?code:'UNKNOWN',capacity,pairEvidence,...(campaignPage && code==='REDIRECT' && redirect?{redirect}:{}),...(moduleCheck?{moduleCheck}:{}),...(['TRANSPORT_PARENT','DYNAMIC_LITERAL'].includes(moduleCheck)&&ledgerFacts?{ledgerFacts}:{})});
+    write({handle,error:reasons.has(code)?code:'UNKNOWN',capacity,pairEvidence,...(imageScope?{imageScope}:{}),...(campaignPage && code==='REDIRECT' && redirect?{redirect}:{}),...(moduleCheck?{moduleCheck}:{}),...(['TRANSPORT_PARENT','DYNAMIC_LITERAL'].includes(moduleCheck)&&ledgerFacts?{ledgerFacts}:{})});
   }
   const timer=setInterval(()=>scheduler?.expire(),100);timer.unref();
   try{
@@ -30,7 +31,8 @@ export async function serve(input,write,agent,read,expectedWitness='STRICT',camp
         else throw Error('OWNER');
       }catch(e){
         const pairEvidence=v.op==='pair'&&scheduler&&pairFaults.includes(e.message)?nodePairFacts(v.start,v.pause,scheduler.owner):null;
-        fail(e.message,v.pause?.params?.requestId??null,pairEvidence,e.moduleCheck,e.ledgerFacts);break;
+        const imageScope=v.op==='pair' && scheduler ? refusedImage(scheduler.owner,v.start,v.pause,e) : null;
+        fail(e.message,v.pause?.params?.requestId??null,pairEvidence,e.moduleCheck,e.ledgerFacts,null,imageScope);break;
       }
     }
   }catch(e){fail(e.message)}

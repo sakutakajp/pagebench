@@ -168,3 +168,41 @@ test('math leases stop unknown assets and queries before the reader, with indepe
   assert.equal(reads,2);assert.equal(q.receipt().ops,2);
  }
 });
+
+test('owned image refusals expose only fixed gate and source classes before transport',async()=>{
+  const {serve}=await import('./channel.mjs');
+  const origin=new URL(home.url).origin;
+  const logo=new URL('/ひらめき開発.webp',origin).pathname;
+  const cases=[
+    [170,logo,'SCOPE','MATH_STATIC_PATH','HEADER_LOGO'],
+    [166,logo,'SCOPE'],
+    [170,'/unknown.webp','SCOPE','MATH_STATIC_PATH','UNLISTED'],
+    [170,logo+'?v=1','SCOPE','MATH_STATIC_PATH','UNLISTED'],
+    [170,'/profile.webp?private=value','SCOPE','BASE_IMAGE','UNLISTED'],
+    [170,'/auth/private.png','SCOPE','BASE_IMAGE','UNLISTED'],
+    [170,'/profile.webp','SCOPE','BASE_SHEET','PROFILE',events=>{
+      for(const event of events)event.params.request.headers.referer=origin+'/auth/demo.css';
+    }],
+    [170,logo,'JS_LOADER',null,null,events=>{events[0].params.loaderId='foreign'}],
+    [170,logo,'JS_URL',null,null,events=>{events[1].params.request.url=origin+'/other.webp'}],
+    [170,logo,'CREDENTIAL',null,null,events=>{events[0].params.request.headers.cookie='fixture'}],
+    [170,'https://example.invalid/private.png','ORIGIN'],
+    [170,logo,'BODY',null,null,events=>{events[0].params.request.hasPostData=true}],
+  ];
+  for(const [index,path,reason,gate,source,mutate] of cases){
+    const selected=selectPage(index);
+    const events=pair(new URL(path,origin).href,'Image','r',selected.url);
+    mutate?.(events);
+    const bind={op:'bind',session:owner.session,frame:owner.frame,loader:owner.loader,witness:owner.witness};
+    const input=[bind,{op:'pair',start:events[0],pause:events[1]}].map(v=>JSON.stringify(v));
+    let reads=0,closed=0;
+    const records=[], prior=process.exitCode;
+    try{
+      await serve(input,v=>records.push(v),{close(){closed++}},()=>{reads++},owner.witness,selected);
+      assert.equal(process.exitCode,1);
+    }finally{process.exitCode=prior}
+    assert.equal(reads,0); assert.equal(closed,1); assert.equal(records.length,1);
+    assert.equal(records[0].error,reason);
+    assert.deepEqual(records[0].imageScope,gate?{gate,source}:undefined);
+  }
+});

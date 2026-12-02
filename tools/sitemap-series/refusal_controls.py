@@ -45,6 +45,28 @@ class RefusalTests(unittest.TestCase):
                     base.replace('fonts.','name@fonts.'),base+'?x\ny',base+'?'+'a'*8192):
             self.assertEqual(c.refused_style(raw),'OTHER')
 
+    def test_image_failure_receipt_is_bound_and_redacted(self):
+        from types import SimpleNamespace
+        with patch.object(sys,'argv',['runner.py','--inspect-page','170']):
+            cold=runner.native_module()
+        raw=dict(gate='MATH_STATIC_PATH',source='HEADER_LOGO')
+        denial=dict(reason='SCOPE',route='STAGING_IMAGE_ASSET',pathRef='P001',type='Image',phase='REFUSAL')
+        for index,handle,value,expected in (
+                (170,'h',raw,raw),(166,'h',raw,None),(170,'other',raw,None),
+                (170,'h',dict(raw,url='private'),None),(170,'h',dict(raw,source='private'),None),
+                (170,'h',dict(raw,gate=['private']),None)):
+            broker=object.__new__(cold.ScopedBroker)
+            page=SimpleNamespace(resources={'n':dict(handle='h',type='Image',pauseType='Image')},
+                                 handle_ids={'h':'n'},tally={'denials':[denial,denial]})
+            broker.page=page
+            packet=dict(error='SCOPE',handle=handle,imageScope=value)
+            with patch.object(cold,'INDEX',index),patch.object(cold.ModuleLive,'pop',return_value=packet):
+                self.assertIs(broker.pop(),packet)
+            output=runner.public_denials(page.tally,index,{'SCOPE'})
+            self.assertEqual(output[0].get('imageScope'),expected)
+            self.assertNotIn('imageScope',output[1])
+            self.assertNotIn('private',json.dumps(output))
+
     def test_resume_and_hold(self):
         db=coordinator.open_ledger(':memory:')
         self.addCleanup(db.close)

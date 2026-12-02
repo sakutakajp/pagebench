@@ -51,7 +51,8 @@ export function checkMathResource(page,op,documentImages) {
   if (isBeaconURL(op.url)) {need(op.type === 'Script');return}
   need(url.origin === new URL(documentFor(page)).origin);
   if (['STATIC','FONT','PUBLIC_STATIC','NUXT_STATIC'].includes(op.kind)) {
-    need(files.has(url.pathname) || builtFile.test(url.pathname) || buildMetadata.test(url.pathname));
+    if (!(files.has(url.pathname) || builtFile.test(url.pathname) || buildMetadata.test(url.pathname)))
+      throw Object.assign(Error('SCOPE'), {scopeGate:'MATH_STATIC_PATH'});
     return;
   }
   need(['MAIN_HTML','HOME_METADATA','PUBLIC_ROUTE_METADATA','HOME_DIRECTORY','PUBLIC_HTML',

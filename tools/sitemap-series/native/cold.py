@@ -61,6 +61,12 @@ class ScopedBroker(ModuleLive):
         self.buf=bytearray();self.bound=False
     def pop(self):
         p=super().pop()
+        if INDEX == 170 and p.get('error') == 'SCOPE' and 'imageScope' in p and hasattr(self,'page'):
+            h=p.get('handle')
+            rec=self.page.resources.get(self.page.handle_ids.get(h),{}) if ident(h) else {}
+            if rec.get('handle') == h and rec.get('type') == rec.get('pauseType') == 'Image':
+                from pair_scope import public_image
+                self.page.tally['imageScope'] = public_image(p['imageScope'])
         if p.get('error')=='REDIRECT' and 'redirect' in p and hasattr(self,'page'):
             red=p['redirect']
             require(red.get('source')==INDEX and red.get('measured') is False and red.get('status') in (301,302,303,307,308) and

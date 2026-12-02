@@ -45,6 +45,12 @@ def public_denials(t, index, labels):
             bucket = d.get('destinationClass')
             if bucket in ('HTTPS_GOOGLE_FONTS_API_CSS2', 'OTHER'):
                 denials[0]['destinationClass'] = bucket
+        if (index == 170 and len(denials)==1 and reason=='SCOPE' and d.get('phase')=='REFUSAL'
+                and d.get('route')=='STAGING_IMAGE_ASSET' and d.get('type')=='Image'):
+            from pair_scope import public_image
+            image = public_image(t.get('imageScope'))
+            if image is not None:
+                denials[0]['imageScope'] = image
         if len(denials)==1 and reason=='PY_PAIR_SCOPE' and d.get('phase')=='REFUSAL':
             evidence = public(d.get('pairScope'))
             if evidence:

@@ -76,7 +76,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,77)
+        self.assertEqual(remaining,76)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -113,13 +113,14 @@ class Resume(unittest.TestCase):
         shard009=s['runs']['46835494251']
         self.assertEqual(shard009['archive'],'441ef467c7182958ecf97a3f2e5b611425ec07781995ee37d3936428c58f954b')
         self.assertEqual(shard009['states'],['STORED_READBACK']*10)
-        self.assertEqual(c.SELECTION,(166,170))
+        self.assertEqual(s['runs']['46860928251'],{'archive': '832596ded0a47e980d7cae34235a5c22439c49d9bdddac0e6de28aaa8f5d518f', 'head': '36f0f16b72436e3a195eeaefc5b0ed0ee5109ee6', 'kind': 'JA_BATCH', 'selection': [166, 170], 'states': ['FAILED', 'UNATTEMPTED']})
+        self.assertEqual(c.SELECTION,(170,))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
         self.assertEqual(len(scored),116)
-        self.assertEqual(seen-scored,{1,4,147,151,205})
+        self.assertEqual(seen-scored,{1,4,147,151,166,205})
         self.assertFalse(set(c.SELECTION)&seen)
         for indices in ((147,),(151,),(158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
             with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,indices,RUN)
@@ -243,8 +244,8 @@ class Resume(unittest.TestCase):
         # The scheduler invokes the exact per-page argv. Only the child and hosted JIT are modeled.
         g=dict(run=RUN,head=HEAD)
         producer=SimpleNamespace(service=SimpleNamespace(admission=lambda:None),identity=lambda:g,use_once=lambda *_:None)
-        # The real selection exercises the coordinator lock, including the last retry slot.
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
+        # Model a three-page batch to retain coverage for a successful prefix and an unstarted tail.
+        with patch.object(c,'SELECTION',(170,127,189)), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
                 patch.dict(sys.modules,{'native_closed':SimpleNamespace(producer=producer)}):
             d=runner.trusted_dir(RUN);d.mkdir()
             seen=[]
@@ -266,7 +267,7 @@ class Resume(unittest.TestCase):
             self.assertEqual(seen,list(c.SELECTION[:2]))
             self.assertEqual({p.name for p in (d/'reports').iterdir()},{f'{c.SELECTION[0]:03}-1.json','coverage.json'})
             out=json.loads((d/'reports/coverage.json').read_bytes())['outcomes']
-            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED']*(N-2))
+            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED']*(len(c.SELECTION)-2))
             for ix, outcome in zip(c.SELECTION[2:],out[2:]):
                 self.assertEqual(outcome,dict(index=ix,state='UNATTEMPTED',reason='RETIREMENT_HOLD'))
                 self.assertFalse((d/f'lease-{ix}').exists())

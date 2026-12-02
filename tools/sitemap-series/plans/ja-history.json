@@ -529,6 +529,19 @@
         "UNATTEMPTED",
         "UNATTEMPTED"
       ]
+    },
+    "46860928251": {
+      "archive": "832596ded0a47e980d7cae34235a5c22439c49d9bdddac0e6de28aaa8f5d518f",
+      "head": "36f0f16b72436e3a195eeaefc5b0ed0ee5109ee6",
+      "kind": "JA_BATCH",
+      "selection": [
+        166,
+        170
+      ],
+      "states": [
+        "FAILED",
+        "UNATTEMPTED"
+      ]
     }
   }
 }

@@ -91,6 +91,16 @@ def classify(page, document, session, event):
                 candidate=candidate(document,left['url']))
 
 
+def public_image(value):
+    if type(value) is not dict or set(value) != {'gate','source'}:
+        return None
+    if value['gate'] not in ('BASE_IMAGE','BASE_SHEET','MATH_STATIC_PATH') or value['source'] not in (
+            'HEADER_LOGO','PROFILE','FOOTER_MARK','CARD_PERCENT','CARD_RADIX','FAVICON_ICO',
+            'FAVICON_16','FAVICON_32','FAVICON_48','TOUCH_ICON','UNLISTED'):
+        return None
+    return {'gate':value['gate'],'source':value['source']}
+
+
 def public(value):
     keys = {'side', 'contentUrl', 'hasQuery', 'networkType', 'fetchType', 'ownedPair', 'bodylessGet', 'candidate', 'branch', *HEADER_FIELDS}
     if (isinstance(value, dict) and set(value)==keys

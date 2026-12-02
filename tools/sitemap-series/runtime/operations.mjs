@@ -20,6 +20,8 @@ export function classify(e,kind,page){
   check(u.href===raw&&ORIGINS.includes(u.origin)&&!u.username&&!u.password&&!u.hash,'ORIGIN');
   if(page && kind==='Document')check(r.url===documentFor(page),'NAVIGATION');
   const decision=classifyRequest({request:r,resourceType:kind},page);
+  if (decision.code==='SCOPE' && page?.index===170 && (kind==='Image' || kind==='Stylesheet'))
+    throw Object.assign(Error('SCOPE'),{scopeGate:kind==='Image'?'BASE_IMAGE':'BASE_SHEET'});
   check(decision.code==='ALLOW',decision.code);
   if(u.href===documentFor(page))check(kind==='Document'&&r.method==='GET','NAVIGATION');
   if(u.origin===ORIGINS[2])check(kind==='Script'&&r.method==='GET'&&isBeaconURL(r.url),'BEACON');
