@@ -46,6 +46,9 @@ def _validate_report(r,b,product):
     calculators = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}
     if product == 'Chrome/158.0.8127.107' and b['index'] in calculators:
         witness['calculator'] = calculators[b['index']]
+    directories = {193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+    if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
+        witness['directory'] = directories[b['index']]
     checked(r['presentation']==witness,'WITNESS')
 def official_rows(blob,meta,expected):
     contracts = {

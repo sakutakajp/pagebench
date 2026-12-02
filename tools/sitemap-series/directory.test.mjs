@@ -1,0 +1,66 @@
+// Optional DOM adapter runs the exact native expression with modeled geometry and no resource loader.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+import {directoryProof} from './directory.mjs'
+import {selectPage} from './target.mjs'
+const cases=[
+ [193,'セキュリティ','SECURITY_PASSWORD_CARD','password',[['ランダムパスワード生成ツール','security/password-generator','2024/08/24']]],
+ [207,'Unicode','UNICODE_CONVERTER_CARDS','text-convert',[['文字化け変換ツール','unicode/garbled-text','2025/08/26'],['Unicode変換ツール','unicode/unicode-converter','2025/08/30']]]
+]
+for(const [index,heading,label,art,cards] of cases){
+ const page=selectPage(index), src='/illustrations/tools/'+art+'.svg', url=new URL(src,page.url).href
+ const rows=cards.map(([title,path,date])=>[title,'/ja/'+path+'/',date,src])
+ const markup='<main id="main-content"><h1>'+heading+'</h1>'+rows.map(([title,href,date])=>
+   '<article><a aria-label="'+title+'" href="'+href+'"><img loading="lazy" src="'+src+'"></a><h3><a href="'+href+'">'+title+'</a></h3><time datetime="'+date+'">'+date+'</time></article>').join('')+'</main>'
+ const input={operations:[{type:'Image',method:'GET',bytes:32,url,mime:'image/svg+xml',network:'i'}],
+   log:[{method:'Network.responseReceived',params:{requestId:'i',type:'Image',response:{status:200,url,mimeType:'image/svg+xml'}}}],
+   brokerDeliveries:[{id:'i',reply:true,ack:true,response:true,terminal:true,disposed:true}]}
+ const verify=(html,live=rows,data=input)=>directoryProof(page,Buffer.from(html),live,data)
+ test('delivered directory and image '+index,()=>{
+   assert.equal(verify(markup),label)
+   for(const invalid of [markup.replace('article>','article hidden>'),markup.replace('<h3>','<h2>'),
+     markup.replace('datetime=','wrong='),markup.replace('loading="lazy"',''),markup.replace(rows[0][1],'/'),
+     markup.replace('id="main-content"',''),markup.replace('</main>','<article></article></main>')])
+     assert.throws(()=>verify(invalid),/RENDER_WITNESS/)
+   for(const live of [null,[],[[]],rows.concat(rows)])assert.throws(()=>verify(markup,live),/RENDER_WITNESS/)
+   for(const edit of [p=>p.log[0].params.response.status=404,p=>p.log[0].params.response.url=page.url,
+     p=>p.operations[0].mime='image/png',p=>p.operations[0].method='POST',p=>p.brokerDeliveries[0].ack=false,
+     p=>p.brokerDeliveries[0].terminal=false,p=>p.operations.push(p.operations[0])]){
+     const p=structuredClone(input);edit(p);assert.throws(()=>verify(markup,rows,p),/RENDER_WITNESS/)
+   }
+ })
+ if(process.argv[2])test('isolated-world expression '+index,()=>{
+   const {JSDOM}=createRequire(import.meta.url)(process.argv[2])
+   const script=readFileSync(new URL('witness.mjs',import.meta.url),'utf8').split('export function readExistingHeading()')[1]
+   for(const fault of ['none','missing','hidden','inert','covered','offscreen','zero-size','broken','wrong-image','wrong-title','wrong-link','wrong-order']){
+     const original=process.argv[3]?readFileSync(process.argv[3]+'/'+index+'.html','utf8'):markup
+     const dom=new JSDOM(original,
+       {url:page.url,runScripts:'outside-only',pretendToBeVisual:true})
+     try{
+       const w=dom.window,d=w.document,card=d.querySelector('article'),a=card.querySelector('h3 a'),img=card.querySelector('img')
+       const imageBox={left:10,top:10,right:50,bottom:50,width:40,height:40}
+       const titleBox={...imageBox,top:60,bottom:80,height:20}
+       Object.defineProperty(w.HTMLElement.prototype,'innerText',{get(){return this.textContent}})
+       Object.defineProperty(d,'fonts',{value:Object.assign(new Set(),{status:'loaded'})})
+       w.HTMLElement.prototype.checkVisibility=function(){return !this.closest('[hidden]')}
+       w.HTMLElement.prototype.getBoundingClientRect=()=>imageBox
+       w.HTMLElement.prototype.getClientRects=()=>[imageBox]
+       w.Range.prototype.getClientRects=()=>[fault==='offscreen'?{...titleBox,bottom:10000}:titleBox]
+       d.elementFromPoint=(x,y)=>fault==='covered'?d.body:y>50?a:img
+       Object.defineProperties(img,{complete:{value:fault!=='broken'},naturalWidth:{value:fault==='zero-size'?0:1200},
+         naturalHeight:{value:500},currentSrc:{value:fault==='wrong-image'?page.url:url}})
+       if(fault==='hidden')a.hidden=true
+       if(fault==='inert')card.setAttribute('inert','')
+       if(fault==='missing')card.remove()
+       if(fault==='wrong-title')a.textContent='incorrect'
+       if(fault==='wrong-link')a.setAttribute('href','/')
+       if(fault==='wrong-order')card.parentElement.prepend(card.cloneNode(true))
+       const result=w.eval('(function()'+script+')()')
+       const accept=()=>{assert.equal(result.state,'READ');return verify(original,result.directory)}
+       if(fault==='none')assert.equal(accept(),label);else assert.throws(accept)
+     }finally{dom.window.close()}
+   }
+ })
+}

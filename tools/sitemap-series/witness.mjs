@@ -16,6 +16,53 @@ export function readExistingHeading() {
   if (text.length === 0 || text.length > 256) return {state: 'TEXT_BOUND'}
   // Only the controller sees this bounded text. Hash/compare in memory and persist the digest alone.
   const proof = {state:'READ',fontsSettled:true,text,lang:document.documentElement.lang,documentURL:document.URL}
+  const directoryCount = {
+    'https://staging.hirameki.dev/ja/security/':1,
+    'https://staging.hirameki.dev/ja/unicode/':2,
+  }[document.URL]
+  if (directoryCount) {
+    const fail = {state:'DIRECTORY'}
+    const main = h.closest('main#main-content')
+    if (!main || document.querySelectorAll('main').length !== 1) return fail
+    const cards = main.querySelectorAll('article')
+    if (cards.length !== directoryCount) return fail
+    const visible = el => el?.isConnected && !el.closest('[hidden],[inert]') &&
+      el.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+      el.getClientRects().length > 0
+    const one = (root, selector) => {
+      const nodes = root.querySelectorAll(selector)
+      return nodes.length === 1 ? nodes[0] : null
+    }
+    const hit = (rect, owner) => {
+      const l = Math.max(0, rect.left), r = Math.min(innerWidth, rect.right)
+      const t = Math.max(0, rect.top), b = Math.min(innerHeight, rect.bottom)
+      return r-l >= 2 && b-t >= 2 && owner.contains(document.elementFromPoint((l+r)/2,(t+b)/2))
+    }
+    const rows = []
+    for (const [i,card] of [...cards].entries()) {
+      const a = one(card,'h3 > a'), time = one(card,'time'), img = one(card,'a[aria-label] > img')
+      if (![card,a,time,img].every(visible) || card.querySelectorAll('a').length !== 2) return fail
+      const link = img.parentElement, title = a.innerText.trim(), date = time.innerText.trim()
+      const href = a.getAttribute('href'), src = img.getAttribute('src')
+      if (!title || title.length>128 || !href || href.length>128 || !src || src.length>128 ||
+          date.length!==10 || time.getAttribute('datetime')!==date || link.getAttribute('href')!==href ||
+          link.getAttribute('aria-label')!==title || img.getAttribute('loading')!=='lazy') return fail
+      if (i===0) {
+        const words = [...a.childNodes].filter(n=>n.nodeType===3 && n.textContent.trim())
+        if (words.length!==1 || words[0].textContent.trim()!==title || !img.complete ||
+            img.naturalWidth!==1200 || img.naturalHeight!==500 || img.currentSrc!==location.origin+src ||
+            !hit(img.getBoundingClientRect(),link)) return fail
+        const range = document.createRange()
+        range.selectNodeContents(words[0])
+        const rects = [...range.getClientRects()]
+        if (!rects.length || !rects.every(r=>r.top>=0 && r.left>=0 && r.bottom<=innerHeight &&
+            r.right<=innerWidth && hit(r,a))) return fail
+      }
+      rows.push([title,href,date,src])
+    }
+    proof.directory=rows
+    return proof
+  }
   const discount = document.URL === 'https://staging.hirameki.dev/ja/math/discount-calculator/'
   if (!discount && document.URL !== 'https://staging.hirameki.dev/ja/math/percentage-calculator/') return proof
 

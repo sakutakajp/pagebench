@@ -1,0 +1,50 @@
+// Frozen 195 renderer, with the ordered contents of each directory at f58beef.
+import parse5 from '../quoted-source/vendor/parse5/lib/index.js';
+const directories = {
+  193: {label:'SECURITY_PASSWORD_CARD', image:'/illustrations/tools/password.svg',
+    cards:[['ランダムパスワード生成ツール','/ja/security/password-generator/','2024/08/24']]},
+  207: {label:'UNICODE_CONVERTER_CARDS', image:'/illustrations/tools/text-convert.svg',
+    cards:[['文字化け変換ツール','/ja/unicode/garbled-text/','2025/08/26'],
+           ['Unicode変換ツール','/ja/unicode/unicode-converter/','2025/08/30']]},
+};
+const requireCard = value => { if (!value) throw Error('RENDER_WITNESS'); };
+const attr = (n,k) => n?.attrs?.find(a=>a.name===k)?.value;
+const text = n => n.nodeName==='#text' ? n.value : (n.childNodes || []).map(text).join('');
+function nodes(n,tag) {
+  if (['script','style','template','noscript'].includes(n.tagName) ||
+      attr(n,'hidden')!==undefined || attr(n,'inert')!==undefined) return [];
+  return [...(n.tagName===tag?[n]:[]), ...(n.childNodes || []).flatMap(c=>nodes(c,tag))];
+}
+function one(n,tag) {
+  const matches=nodes(n,tag);
+  requireCard(matches.length===1);
+  return matches[0];
+}
+// htmlProof has already bounded the document, its node count and depth.
+export function directoryProof(page, bytes, live, input) {
+  const spec=directories[page.index];
+  if (!spec) { requireCard(live===undefined); return; }
+  const main=one(parse5.parse(bytes.toString('utf8')),'main');
+  requireCard(attr(main,'id')==='main-content');
+  const rows=nodes(main,'article');
+  requireCard(rows.length===spec.cards.length && Array.isArray(live) && live.length===rows.length);
+  rows.forEach((row,i)=>{
+    const [title,href,date]=spec.cards[i];
+    const heading=one(row,'h3'), a=one(heading,'a'), time=one(row,'time');
+    const img=one(row,'img'), link=img.parentNode;
+    requireCard(nodes(row,'a').length===2 && link.tagName==='a' && link!==a && a.parentNode===heading &&
+      attr(a,'href')===href && text(a).trim()===title && attr(time,'datetime')===date &&
+      text(time).trim()===date && attr(img,'src')===spec.image && attr(img,'loading')==='lazy' &&
+      attr(link,'href')===href && attr(link,'aria-label')===title);
+    requireCard(JSON.stringify(live[i])===JSON.stringify([title,href,date,spec.image]));
+  });
+  const url=new URL(spec.image,page.url).href;
+  const ops=input.operations.filter(o=>o.url===url && o.type==='Image');
+  requireCard(ops.length===1 && ops[0].method==='GET' && ops[0].mime==='image/svg+xml' && ops[0].bytes>0);
+  const id=ops[0].network, receipts=input.brokerDeliveries.filter(d=>d.id===id);
+  const responses=input.log.filter(e=>e.method==='Network.responseReceived' && e.params.requestId===id);
+  requireCard(receipts.length===1 && ['reply','ack','response','terminal','disposed'].every(k=>receipts[0][k]===true) &&
+    responses.length===1 && responses[0].params.type==='Image' && responses[0].params.response.url===url &&
+    responses[0].params.response.status===200 && responses[0].params.response.mimeType==='image/svg+xml');
+  return spec.label;
+}

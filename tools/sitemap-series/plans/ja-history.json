@@ -553,6 +553,19 @@
       "states": [
         "FAILED"
       ]
+    },
+    "46873054198": {
+      "archive": "0365b5f367772d4516676fee8e8241bcaaf22380b7e48c6951c347f00a1ef7b7",
+      "head": "56f31e9eeaca369368c835ee3505d3566d99a43b",
+      "kind": "JA_BATCH",
+      "selection": [
+        170,
+        166
+      ],
+      "states": [
+        "STORED_READBACK",
+        "STORED_READBACK"
+      ]
     }
   }
 }

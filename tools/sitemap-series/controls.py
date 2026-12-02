@@ -24,7 +24,7 @@ class Entry(unittest.TestCase):
         for ix in c.SELECTION:
             result=subprocess.check_output(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',str(ix)])
             self.assertEqual(json.loads(result),dict(integration='EXACT_DOCUMENT_BOUND',index=ix))
-        for v in ('196','195','52','164','205','9','0','1','3','4','51','42','01','213','2','-1','https://hirameki.dev'):
+        for v in ('166','170','196','195','52','164','205','9','0','1','3','4','51','42','01','213','2','-1','https://hirameki.dev'):
             self.assertNotEqual(subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',v],capture_output=True).returncode,0)
 
     def test_sealed_owner(self):

@@ -1,3 +1,4 @@
+import {directoryProof} from './directory.mjs';
 import {createHash} from 'node:crypto';
 import {documentFor} from './target.mjs';
 import {classify} from './runtime/operations.mjs';
@@ -32,5 +33,8 @@ export function verifyPresentation(input, page) {
     }
   }
   const h=htmlProof(page,bytes);
-  return renderProof(page,h,input.existingDocument,input.headingGlyphs);
+  const proof=renderProof(page,h,input.existingDocument,input.headingGlyphs);
+  const directory=directoryProof(page,bytes,input.existingDocument.directory,input);
+  if (directory) proof.directory=directory;
+  return proof;
 }

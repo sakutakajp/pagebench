@@ -1,7 +1,7 @@
 name: Measure the frozen Japanese article shard
 on:
   push:
-    branches: [diag/sitemap-ja-math-header-logo-once-20261202]
+    branches: [diag/sitemap-ja-directory-pair-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-ja-math-header-logo-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-ja-directory-pair-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind sitemap-ja-math-header-logo-once-20261202'
+      github.event.head_commit.message == 'measurement: bind sitemap-ja-directory-pair-once-20261202'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
@@ -111,7 +111,7 @@ jobs:
           /usr/bin/python3 -I -B tools/sitemap-series/native_barrier_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/lifecycle_controls.py
           python3 -B tools/sitemap-series/review.py test
-          node --test tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/jit.test.mjs
+          node --test tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/directory.test.mjs tools/sitemap-series/jit.test.mjs
           /usr/bin/python3 -I -B tools/inspector-terminal/controls.py
           /usr/bin/python3 -I -B tools/ja-font-roles/controls.py
           /usr/bin/python3 -I -B tools/inspector-terminal/terminal_controls.py
