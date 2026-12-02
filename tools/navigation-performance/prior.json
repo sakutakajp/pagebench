@@ -19,5 +19,51 @@
   "states": [
     "STORED_READBACK",
     "STORED_READBACK"
+  ],
+  "preNavigation": [
+    {
+      "run": "46923657375",
+      "job": "143612097797",
+      "head": "ec5c065d5f8223d152da4ba9a00bb16f24150feb",
+      "attempt": 1,
+      "phase": "PHYSICAL_FIXTURES",
+      "first": "CLOSED_196_VISIBLE_PHYSICAL",
+      "visits": 0,
+      "scores": 0,
+      "artifacts": 0
+    },
+    {
+      "run": "46927990695",
+      "job": "143628270499",
+      "head": "5e7769f7cdf50cd190a552e5cfc82aee912645f7",
+      "attempt": 1,
+      "phase": "CLOSED_VISIBLE_DIAGNOSTIC",
+      "first": "VIEWPORT_OVERLAP",
+      "visits": 0,
+      "scores": 0,
+      "artifacts": 0
+    },
+    {
+      "run": "46930846690",
+      "job": "143638701568",
+      "head": "09928acaa6d7a57dd8f770be3187f2301aabff03",
+      "attempt": 1,
+      "phase": "CLOSED_PAIR_DIAGNOSTIC",
+      "first": "VIEWPORT_OVERLAP",
+      "visits": 0,
+      "scores": 0,
+      "artifacts": 0,
+      "overlap": [
+        "RESULT",
+        "SPAN",
+        "INPUT_WRAP",
+        "DIV",
+        "BRANCH",
+        "FULL",
+        "START",
+        164,
+        4
+      ]
+    }
   ]
 }

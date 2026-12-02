@@ -4,7 +4,7 @@ import {takeApiReader} from '../passive-html-beacon-auth/credential.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const repo='sakutakajp/pagebench', branch='diag/sitemap-nav-charcount-once-20261202';
+const repo='sakutakajp/pagebench', branch='diag/sitemap-nav-charcount-spacing-once-20261202';
 const workflow='.github/workflows/sitemap-bound-pilot-once-20261201.yml';
 const check=(v,code)=>{if(!v)throw Error(code)};
 export async function jit(env,transport=globalThis.fetch){

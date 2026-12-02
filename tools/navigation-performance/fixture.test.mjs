@@ -36,3 +36,12 @@ test('only the original final owned compositor image can corroborate a crop',()=
   }
   assert.throws(()=>run(events,'other'),/NAV_PAINT/);
 });
+
+test('all seven closed documents use the three source result-layout declarations',()=>{
+  const rules='.flex{display:flex}.justify-end{justify-content:flex-end}.mt-4{margin-top:1rem}';
+  for(const name of cases){
+    const {html}=content(name);
+    assert.equal(html.split(rules).length,2);
+    if(name!=='blank')assert.match(html,/<div class="flex justify-end"><span class="mt-4 text-xl">/);
+  }
+});

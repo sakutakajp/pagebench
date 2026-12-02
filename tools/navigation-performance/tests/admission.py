@@ -48,4 +48,14 @@ class Admission(unittest.TestCase):
             self.assertNotEqual(invoke('--page','196').returncode,0)
             self.assertFalse((Path(z)/('pagebench-staging-'+run)).exists())
 
+    def test_pre_navigation_credit_and_replay(self):
+        from unittest.mock import patch
+        import resume
+        with patch.dict(os.environ,GITHUB_RUN_ID='12345'):
+            snapshot=release.history()
+            self.assertEqual(resume.select(snapshot,(196,),'12345'),(196,))
+        for run in ('46923657375','46927990695','46930846690'):
+            with patch.dict(os.environ,GITHUB_RUN_ID=run), self.assertRaisesRegex(ValueError,'RUN_REPLAY'):
+                release.history()
+
 if __name__=='__main__':unittest.main()
