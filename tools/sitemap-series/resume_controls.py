@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
-                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'}}[ix]),
+                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'}}.get(ix,{})),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
                     observed_starts=1,rum_refused=0))
@@ -78,7 +78,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,71)
+        self.assertEqual(remaining,63)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -103,7 +103,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),123)
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),125)
         shard007=s['runs']['46827235164']
         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
@@ -130,25 +130,29 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
         self.assertEqual((receipt['job'],receipt['artifact'],receipt['scores'],receipt['selection'],receipt['states']),
                          ('143513888254','15615275223',[69],[163],['STORED_READBACK']))
-        self.assertEqual(c.SELECTION,(48,194))
+        receipt=json.loads((HERE/'evidence/shard-018-readback.json').read_bytes())
+        self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
+        self.assertEqual((receipt['run'],receipt['job'],receipt['artifact'],receipt['selection'],receipt['scores'],receipt['states']),
+                         ('46903800008','143540290601','15616092705',[48,194],[68,88],['STORED_READBACK']*2))
+        self.assertEqual(c.SELECTION,(151,147))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),123)
+        self.assertEqual(len(scored),125)
         self.assertEqual(seen-scored,{1,4,147,151,205})
-        self.assertEqual(213-len(seen),85)
-        self.assertFalse(set(c.SELECTION)&seen)
+        self.assertEqual(213-len(seen),83)
+        self.assertEqual(set(c.SELECTION)&(seen-scored),{151,147})
         for prior in ((170,), (166,), (166,170)):
             with self.assertRaises(ValueError):resume.select(s,prior,RUN)
-        for indices in ((147,),(151,),(158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
+        for indices in ((147,151),(147,),(151,),(158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
             with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,indices,RUN)
-        for run in s['runs']:
+        for run in set(s['runs']) | resume.NAVIGATION_RUNS:
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
         self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
         self.assertEqual([c.target(i)['sourceCandidates'][0]['blob'] for i in c.SELECTION],
-                         ['b774d76d48a865a55b38672cc47019e583cda318','213beddfe8263e1aedb3f523bef94aa3ee8d1965'])
+                         ['df07be0ac79d713f0fda0405a9451deaced083ad']*2)
         self.assertIsNone(store.RELEASE)
 
     def test_unique_charge_and_independent_full_archive(self):
@@ -201,6 +205,25 @@ class Resume(unittest.TestCase):
         with self.assertRaises(ValueError):resume.propose(complete,16)
         with self.assertRaises(ValueError):resume.select(complete,c.SELECTION,'9999')
 
+    def test_held_pair_binding(self):
+        snapshot = resume.history()
+        for run, ix in [('46831259472',151), ('46827235164',147)]:
+            for state in ('STORED_READBACK','OFFICIALLY_VERIFIED','UNCERTAIN','UNATTEMPTED'):
+                changed = json.loads(json.dumps(snapshot))
+                record = changed['runs'][run]
+                record['states'][record['selection'].index(ix)] = state
+                with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):
+                    resume.select(changed,c.SELECTION,RUN)
+        blob, meta = archive(['SCORED_AWAITING_OFFICIAL','FAILED'])
+        self.assertEqual([row[1] for row in store.official_rows(blob,meta,meta)], [151])
+        blob,meta = archive(['SCORED_AWAITING_OFFICIAL']*N)
+        rows = store.official_rows(blob,meta,meta)
+        a,b = [store.validated(row) for row in rows]
+        with self.assertRaisesRegex(ValueError,'WITNESS'):
+            store.validate_report(dict(a,presentation=b['presentation']),a['binding'])
+
+    @patch.object(c,'SELECTION',(48,194))
+    @patch.object(store,'SELECTION',(48,194))
     def test_each_signed_directory_report_requires_its_own_witness(self):
         blob,meta = archive(['SCORED_AWAITING_OFFICIAL']*N)
         rows = store.official_rows(blob,meta,meta)

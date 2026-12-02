@@ -6,8 +6,14 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'e1819cf4829c5720aaf7d47c85d7246c2fa56c74f1a7f306b84a94e4b0d4dd8a'
-AUTHORIZED_RUNS = MAX_RUNS
+HISTORY_PIN = 'f21784994079b5a375550e5f21c2dabfdf1da0466b10c6d9469ed2f4d77b9f76'
+# These seven distinct navigation-profile jobs consumed campaign credits.
+# Their outcomes are outside the standard-series score and retry history.
+NAVIGATION_RUNS = frozenset((
+    '46923657375', '46927990695', '46930846690', '46932630329',
+    '46951077478', '46958577439', '46964532557',
+))
+AUTHORIZED_RUNS = MAX_RUNS - len(NAVIGATION_RUNS)
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
 NAMESPACE = 'pagebench-staging-sitemap-ja-stable107-v2'
@@ -21,6 +27,7 @@ def summary(snapshot):
     checked(set(snapshot) == {'plan','runs'} and snapshot['plan'] == PLAN, 'HISTORY_PLAN')
     runs = snapshot['runs']
     checked(isinstance(runs, dict) and len(runs) <= AUTHORIZED_RUNS, 'RUN_BUDGET')
+    checked(NAVIGATION_RUNS.isdisjoint(runs), 'RUN_REPLAY')
     seen = set()
     demonstrated = False
     for run, record in runs.items():
@@ -60,12 +67,17 @@ def select(snapshot, indices, run=None):
     checked(remaining > 0, 'RUN_BUDGET')
     checked(all(r['kind'] != 'IN_PROGRESS' for r in snapshot['runs'].values()), 'ACTIVE_RUN')
     if run is not None:
-        checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'], 'RUN_REPLAY')
+        checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'] and run not in NAVIGATION_RUNS, 'RUN_REPLAY')
     checked(isinstance(indices, tuple) and 1 <= len(indices) <= maximum
             and len(set(indices)) == len(indices), 'BATCH_SIZE')
+    # The exact frozen snapshot contains one failed observation per reviewed route.
+    # Any admission or score changes it, including an unattempted second page.
+    held_pair = indices == SELECTION == (151,147)
+    if held_pair:
+        checked(snapshot == history(), 'BATCH_SCOPE')
     for ix in indices:
         row = target(ix)
-        checked(ix != 3 and ix not in seen and row['locale']=='ja' and
+        checked(ix != 3 and (ix not in seen or held_pair) and row['locale']=='ja' and
                 row['target'].startswith('https://staging.hirameki.dev/ja/'), 'BATCH_SCOPE')
     return indices
 
