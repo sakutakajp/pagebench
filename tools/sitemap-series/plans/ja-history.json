@@ -231,6 +231,17 @@
         "UNATTEMPTED",
         "UNATTEMPTED"
       ]
+    },
+    "46805938871": {
+      "archive": "3e7136e9fe118a1e7f18555dce3f846bdcc3c4cd125f4e24ec70dec48019f53d",
+      "head": "2875268e382ef74571b7a209a30cac68156124ab",
+      "kind": "JA_BATCH",
+      "selection": [
+        63
+      ],
+      "states": [
+        "OFFICIALLY_VERIFIED"
+      ]
     }
   }
 }

@@ -4,9 +4,9 @@ import json
 import re
 from zipfile import ZipFile
 
-from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
+from campaign import BRANCH, MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = '9fa92abddedbbe054484a0f68a2492c876d950d197cef5838b0331d627ef4e9f'
+HISTORY_PIN = '7c4a67a72b0d2de463c698196583316e6dc29be18d496405bac0c4e0313db203'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
@@ -53,9 +53,13 @@ def select(snapshot, indices, run=None):
         checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'], 'RUN_REPLAY')
     checked(isinstance(indices, tuple) and 1 <= len(indices) <= maximum
             and len(set(indices)) == len(indices), 'BATCH_SIZE')
+    # One new hosted job may revisit the unscored unit-exit failure, last on this reviewed shard.
+    # An added attempt, held run, changed outcome, or another branch closes this exception.
+    retry_last = (BRANCH == 'diag/sitemap-ja-articles-003-once-20261202'
+                  and indices == SELECTION and indices[-1] == 158 and snapshot == history())
     for ix in indices:
         row = target(ix)
-        checked(ix != 3 and ix not in seen and row['locale']=='ja' and
+        checked(ix != 3 and (ix not in seen or (ix == 158 and retry_last)) and row['locale']=='ja' and
                 row['target'].startswith('https://staging.hirameki.dev/ja/'), 'BATCH_SCOPE')
     return indices
 

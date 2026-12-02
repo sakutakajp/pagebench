@@ -26,7 +26,7 @@ def sample(state='dead',result='success',code=1,status=0):
 
 class ExitControls(unittest.TestCase):
     def test_real_manager_wait_and_retirement(self):
-        with patch.object(sys,'argv',['runner.py','--page','63']):
+        with patch.object(sys,'argv',['runner.py','--page',str(c.SELECTION[0])]):
             cold=runner.native_module()
         svc=cold.prior.service
         for status,unit in ((0,'CLEAN'),(1,'FAILURE'),(203,'EXEC'),(-15,'OTHER')):
@@ -97,7 +97,7 @@ class ExitControls(unittest.TestCase):
         self.assertIsNone(public(dict(clientStatus=False))['clientStatus'])
 
     def test_only_sample_sealed_owned_retirement(self):
-        with patch.object(sys,'argv',['runner.py','--page','63']):
+        with patch.object(sys,'argv',['runner.py','--page',str(c.SELECTION[0])]):
             cold=runner.native_module()
         w=object.__new__(cold.ColdPage)
         w.terminal={};w.role='PROBE';w.unit_watch=UnitWatch()
@@ -139,7 +139,7 @@ class ExitControls(unittest.TestCase):
                     self.assertEqual(runner.main(),1)
                 self.assertEqual([p.name for p in (folder/'reports').iterdir()],['coverage.json'])
                 coverage=json.loads((folder/'reports/coverage.json').read_bytes())
-                self.assertEqual([o['state'] for o in coverage['outcomes']],['UNCERTAIN'])
+                self.assertEqual([o['state'] for o in coverage['outcomes']],['UNCERTAIN']+['UNATTEMPTED']*(len(c.SELECTION)-1))
 
     def test_all_six_independent_barriers(self):
         facts=dict.fromkeys(('protocol','dispose','eof','broker','unit','root'),True)
