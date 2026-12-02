@@ -1,0 +1,21 @@
+{
+  "196": {
+    "index": 196,
+    "url": "https://staging.hirameki.dev/ja/text-length/character-counter/",
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "heading": "文字数カウント",
+    "headingSha": "1d4e902e105f6c5fce0116fac1e7de0416388b7ede22692f6c10d6b4f82bb790",
+    "placeholder": "入力してください。",
+    "rows": 12,
+    "resultSelector": "span.text-xl",
+    "initial": [
+      "0文字"
+    ],
+    "marker": "TextCounter_INITIAL_VIEW",
+    "sources": {
+      "frontend/hirameki-dev/pages/ja/text-length/[...slug].vue": "c9301abb9ac06f41a4dccd08eb754d057e3e6a276b67fce365a06863a393776c",
+      "frontend/hirameki-dev/content/ja/text-length/character-counter.md": "2d153fffbc99ea1122a050a44a0d7b3381bd597b873dbfd372d2aa684d22aa05",
+      "frontend/hirameki-dev-ja-tools/components/content/text-counter/TextCounter.vue": "60ff7059b75fd78cfd2b5c4c3f8c4ae6a878a658ee9653e755a36f6088eda5f5"
+    }
+  }
+}

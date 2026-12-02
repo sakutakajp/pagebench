@@ -1,7 +1,7 @@
-name: Measure the frozen Japanese article shard
+name: Measure the initial character-counter viewport
 on:
   push:
-    branches: [diag/sitemap-ja-local-tools-once-20261202]
+    branches: [diag/sitemap-nav-charcount-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,19 +13,19 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-ja-local-tools-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-nav-charcount-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind sitemap-ja-local-tools-once-20261202'
+      github.event.head_commit.message == 'measurement: bind sitemap-nav-charcount-once-20261202'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Prepare signed fixed browser outside the measurement root
         shell: bash
@@ -103,7 +103,12 @@ jobs:
           /usr/bin/python3 -I -B tools/ja-font-roles/style_controls.py
           node --test tools/ja-font-roles/content.test.mjs
           /usr/bin/python3 -I -B tools/ja-font-roles/content_controls.py
-          /usr/bin/python3 -I -B tools/sitemap-series/controls.py
+          # Its real-owner control requires the original signed launch identity.
+          prior="$(mktemp -d)"
+          git worktree add --detach "$prior" 94364a91659ed7bf1ef10a83fe11381cb1732b5f
+          trap 'git worktree remove --force "$prior"' EXIT
+          cp -a --reflink=auto tools/lighthouse-once/node_modules "$prior/tools/lighthouse-once/"
+          (cd "$prior" && /usr/bin/python3 -I -B tools/sitemap-series/controls.py)
           /usr/bin/python3 -I -B tools/sitemap-series/refusal_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/pair_scope_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/resume_controls.py
@@ -117,27 +122,37 @@ jobs:
           /usr/bin/python3 -I -B tools/inspector-terminal/terminal_controls.py
           node --test tools/template-edge/index.test.mjs tools/template-edge/module.test.mjs
           node --test tools/loading-lifetime/jit.test.mjs tools/ja-font-roles/joined.test.mjs tools/rum-closed/inspector.test.mjs tools/inspector-terminal/terminal.test.mjs
+      - name: Navigation profile controls
+        run: |
+          node --test tools/navigation-performance/jit.test.mjs tools/navigation-performance/fixture.test.mjs
+          /usr/bin/python3 -IB tools/navigation-performance/tests/test_report.py
+          /usr/bin/python3 -IB tools/navigation-performance/tests/admission.py
       - id: native
         name: Native closed proof
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --closed
+        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --closed
+      - id: physical
+        name: Closed initial viewport in isolated Chrome
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --physical
       - id: jit
         name: Verify unique current run
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/sitemap-series/jit.mjs
+        run: node tools/navigation-performance/jit.mjs
       - id: pilot
         name: Measure the exact staging shard sequentially
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot
+        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --pilot
       - name: Publish bounded pilot coverage and individual sealed reports
-        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.physical.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-sitemap-ja-stable107-v2
-          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
+          name: pagebench-staging-sitemap-navigation-render-only-v1
+          path: ${{ runner.temp }}/pagebench-navigation-render-v1-${{ github.run_id }}/reports/
           if-no-files-found: error
           retention-days: 7
           overwrite: false
