@@ -119,6 +119,21 @@
       "states": [
         "FAILED"
       ]
+    },
+    "46793332333": {
+      "archive": "5cb7f5039b5cd3ebaaacf61cf78db80e7dad6ace1263e6b92561f1ac4cc8271e",
+      "head": "f965368290e1c30f503089c90b983e24d7eacad5",
+      "kind": "JA_BATCH",
+      "selection": [
+        195,
+        52,
+        164
+      ],
+      "states": [
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED"
+      ]
     }
   }
 }

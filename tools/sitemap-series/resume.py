@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'b1c00946020836a89507ed1eb7fbaa7b904fc038eea3f369357bb887575efae6'
+HISTORY_PIN = 'b20849d02c631ce4d9fff69f257bec7e3b126c112d834be2370bc6574704e685'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
@@ -125,9 +125,12 @@ def propose(snapshot, count):
     remaining, seen, maximum = summary(snapshot)
     checked(type(count) is int and 1<=count<=maximum, 'BATCH_SIZE')
     checked(remaining>0 and all(r['kind']!='IN_PROGRESS' for r in snapshot['runs'].values()), 'BATCH_HELD')
+    # Only propose articles using the same frozen route templates as the two verified pages.
+    templates = [target(i)['sourceCandidates'] for i in (52,164)]
     candidates = []
     for ix in range(213):
-        if ix!=3 and ix not in seen and target(ix)['locale']=='ja':
+        page = target(ix)
+        if ix not in seen and page['locale']=='ja' and page['sourceCandidates'] in templates:
             candidates.append(ix)
             if len(candidates)==count:
                 break

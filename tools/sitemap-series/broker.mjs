@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
 const entryHash='215539ab40929f0c45e218a24e150b27e4af1c715d01af9b2d5a572e4a5f844a';
 export function owner(pid,grant,env,mode='--page') {
   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
-    ![195,52,164].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
+    ![62,165,137,168,146].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||

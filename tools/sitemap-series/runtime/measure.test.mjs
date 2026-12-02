@@ -31,8 +31,8 @@ function response(status=200,location,body=bytes) {
  };
 }
 const okOp=()=>verifyPair(...pair(),owner);
-test('three frozen article documents retain the existing content query and origin limits',()=>{
-  for(const index of [195,52,164]){
+test('five frozen article documents retain the existing content query and origin limits',()=>{
+  for(const index of [62,165,137,168,146]){
     const page=selectPage(index), bound={...owner,campaignPage:page};
     assert.equal(verifyPair(...pair(page.url,'Document','doc',page.url),bound).kind,'MAIN_HTML');
     const path=new URL(page.url).pathname.replace(/\/$/,'');
