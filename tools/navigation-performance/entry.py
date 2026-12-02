@@ -42,7 +42,7 @@ def command_page(index,mode):
         for name in ('measure','stage_config','history_page','module_page','rum','local_headers','notice','accounting','seal'):
             c.checked(sys.modules[name].DOC==cold.DOC,'DOC_IMPORT')
         return {'integration':'EXACT_DOCUMENT_BOUND','index':index}
-    from navigation_page import NavigationPage, audit_artifacts, Broker
+    from navigation_page import NavigationPage, audit_artifacts, Broker, failure_evidence
     from signed_runtime import configure
     configure(cold.prior)
     svc=cold.prior.service;scope(svc)
@@ -129,7 +129,10 @@ def command_page(index,mode):
                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
         denials=public_denials(t, index, labels|cold.prior.STOPS)
-        return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
+        diagnostic={}
+        if label=='RENDER_WITNESS':
+            diagnostic['renderEvidence']=failure_evidence(row,holders[0] if holders else None,barrier)
+        return dict(**diagnostic,index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
               retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
               projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
 
@@ -137,8 +140,7 @@ def pilot():
     from native_closed import producer
     scope(producer.service);producer.service.admission()
     g=producer.identity()
-    from resume import history, select
-    selection=select(release.history(),release.SELECTION,g['run'])
+    selection=release.selection(g['run'])
     d=trusted_dir(g['run']);use_once(d,g)
     reports=d/'reports';reports.mkdir(mode=0o700)
     pending=d/'pending';pending.mkdir(mode=0o700)
@@ -156,6 +158,8 @@ def pilot():
                      env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=150,close_fds=True)
             c.checked(x.returncode==0 and 0<len(x.stdout)<=65536,'CHILD')
             receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
+            from render_evidence import filter_receipt
+            filter_receipt(receipt)
             from unit_evidence import public, verified_wait
             unit=public(receipt.pop('unitEvidence',None))
             print(json.dumps(dict(index=index,unitEvidence=unit),separators=(',',':')),flush=True)

@@ -1,7 +1,7 @@
 name: Measure the initial character-counter viewport
 on:
   push:
-    branches: [diag/sitemap-nav-charcount-jit-predicate-once-20261202]
+    branches: [diag/sitemap-nav-charcount-render-evidence-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,19 +13,19 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-nav-charcount-jit-predicate-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-nav-charcount-render-evidence-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind sitemap-nav-charcount-jit-predicate-once-20261202'
+      github.event.head_commit.message == 'measurement: bind sitemap-nav-charcount-render-evidence-once-20261202'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 5
+          fetch-depth: 6
           persist-credentials: false
       - name: Prepare signed fixed browser outside the measurement root
         shell: bash
@@ -127,6 +127,8 @@ jobs:
           node --test tools/navigation-performance/jit.test.mjs tools/navigation-performance/fixture.test.mjs
           /usr/bin/python3 -IB tools/navigation-performance/tests/test_report.py
           /usr/bin/python3 -IB tools/navigation-performance/tests/admission.py
+          /usr/bin/python3 -IB tools/navigation-performance/tests/test_render_evidence.py
+          node tools/navigation-performance/tests/render_replay.mjs
       - id: native
         name: Native closed proof
         env:

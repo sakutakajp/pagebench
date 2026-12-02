@@ -18,13 +18,15 @@ export function route(page) {
   return structuredClone(spec);
 }
 // Run as the expression in the original read_presentation call. No extra browser command.
-export function expression(page) {
+export function expression(page,explain=false) {
   const spec=route(page);
   const {index,url,heading,placeholder,rows,resultSelector,initial,marker}=spec;
   const publicExpected={index,url,heading,placeholder,rows,resultSelector,initial,marker};
   return '(()=>{'+[matchDocument,physicalViewport,inspect,readExistingHeading].map(f=>f.toString()).join('\n')+
-    ';const spec='+JSON.stringify(publicExpected)+';const nav=inspect(window,spec);if(nav.state!=="READ")return {state:"REJECT"};'+
-    'const h=readExistingHeading();if(h.state!=="READ"||h.text!==spec.heading||h.documentURL!==spec.url)return {state:"REJECT"};'+
+    ';const spec='+JSON.stringify(publicExpected)+';const explain='+JSON.stringify(explain===true)+';const nav=inspect(window,spec,explain);if(nav.state!=="READ")return nav;'+
+    'const reject=reason=>explain?{state:"REJECT",reason}:{state:"REJECT"};const h=readExistingHeading();'+
+    'if(h.state!=="READ")return reject(({COUNT:"HEADING_COUNT",INVISIBLE:"HEADING_INVISIBLE",FONT_STATE:"HEADING_FONTS",TEXT_BOUND:"HEADING_BOUND"})[h.state]??"HEADING_OTHER");'+
+    'if(h.text!==spec.heading)return reject("HEADING_TEXT");if(h.documentURL!==spec.url)return reject("HEADING_URL");'+
     'return {...h,navigationView:nav};})()';
 }
 const parentRoot=fileURLToPath(new URL('../sitemap-series/campaign.py',import.meta.url));

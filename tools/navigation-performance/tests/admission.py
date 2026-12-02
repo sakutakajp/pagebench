@@ -48,14 +48,20 @@ class Admission(unittest.TestCase):
             self.assertNotEqual(invoke('--page','196').returncode,0)
             self.assertFalse((Path(z)/('pagebench-staging-'+run)).exists())
 
-    def test_pre_navigation_credit_and_replay(self):
+    def test_prior_failure_and_exact_diagnostic_selection(self):
         from unittest.mock import patch
-        import resume
-        with patch.dict(os.environ,GITHUB_RUN_ID='12345'):
-            snapshot=release.history()
-            self.assertEqual(resume.select(snapshot,(196,),'12345'),(196,))
-        for run in ('46923657375','46927990695','46930846690','46932630329'):
-            with patch.dict(os.environ,GITHUB_RUN_ID=run), self.assertRaisesRegex(ValueError,'RUN_REPLAY'):
-                release.history()
+        self.assertEqual(release.selection('12345'),(196,))
+        for run in ('46923657375','46927990695','46930846690','46932630329','46951077478','46903800008'):
+            with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):
+                release.selection(run)
+        with patch.object(release,'SELECTION',(197,)), self.assertRaisesRegex(ValueError,'HISTORY'):
+            release.selection('12345')
+        receipt=json.loads((N/'prior.json').read_bytes())
+        for edit in (dict(state='STORED_READBACK'),dict(scores=1),dict(index=197),dict(head='f'*40)):
+            altered=receipt|{'navigationFailure':receipt['navigationFailure']|edit}
+            with patch.object(release,'HERE',wraps=N) as folder:
+                (folder/'prior.json').read_bytes.return_value=json.dumps(altered).encode()
+                with self.assertRaisesRegex(ValueError,'HISTORY'):
+                    release.selection('12345')
 
 if __name__=='__main__':unittest.main()

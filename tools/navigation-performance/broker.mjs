@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from '../sitemap-series/target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/navigation-performance/entry.py';
-const entryHash='522f12928bee69d756f1bd3f456504550cf28f4524c9bef9e3548827f5605824';
+const entryHash='c631081c9012fb759f21c5a652ac59feade11af4149afbf5fc76155bd687b124';
 export function owner(pid,grant,env,mode='--page') {
   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,navigationSeries,pairWitness,physical,plan,product,profile,run' ||
     grant.index!==196 || grant.navigationSeries!=='STAGING_BROKERED_MOBILE_NAVIGATION_RENDER_ONLY_V1' || grant.physical!=='CLOSED_196_V1' || grant.plan!==planDigest || mode!=='--page' ||

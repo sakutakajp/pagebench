@@ -76,5 +76,31 @@
       "scores": 0,
       "artifacts": 0
     }
-  ]
+  ],
+  "navigationFailure": {
+    "run": "46951077478",
+    "job": "143712176542",
+    "head": "16b6c1771ac255b1dee84da0b0860b52eb269369",
+    "attempt": 1,
+    "index": 196,
+    "state": "FAILED",
+    "first": "RENDER_WITNESS",
+    "coverage": "OBSERVED_ONLY",
+    "scores": 0,
+    "primary": "CLEAN",
+    "clientStatus": 0,
+    "waitTimedOut": false,
+    "serviceFailure": false,
+    "retirement": {
+      "protocol": false,
+      "dispose": false,
+      "eof": false,
+      "broker": false,
+      "unit": true,
+      "root": true
+    },
+    "artifact": "15644976628",
+    "advertisedBytes": 654,
+    "archive": "f1aadd294a8c8bff9ca2358d45fead097d5bde1d5c725a5046a6880caeae3487"
+  }
 }
