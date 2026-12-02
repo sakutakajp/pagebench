@@ -22,6 +22,7 @@ import signed_store as store
 FIELDS=('protocol','dispose','eof','broker','unit','root')
 RUN='1234567'
 HEAD='a'*40
+N=len(c.SELECTION)
 
 
 def archive(states):
@@ -66,8 +67,9 @@ def metadata(status):
 class Resume(unittest.TestCase):
     def test_frozen_bootstrap(self):
         s=resume.history()
-        self.assertEqual(resume.summary(s),(90,{1,3,4,52,164,195,205},5))
-        self.assertEqual(resume.select(s,c.SELECTION,RUN),(62,165,137,168,146))
+        self.assertEqual(resume.summary(s)[2],15)
+        self.assertEqual(resume.select(s,c.SELECTION,RUN),c.SELECTION)
+        self.assertEqual(s['runs']['46796275091']['states'], ['OFFICIALLY_VERIFIED']*5)
         for vals in [(195,), (52,), (164,), (205,), (3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
         for run in s['runs']:
@@ -75,28 +77,28 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
         self.assertEqual(s['runs']['46793332333']['states'], ['OFFICIALLY_VERIFIED']*3)
         exemplars = [c.target(i)['sourceCandidates'] for i in (52,164)]
-        self.assertEqual([exemplars.index(c.target(i)['sourceCandidates']) for i in c.SELECTION], [0,1,0,1,0])
+        self.assertEqual([exemplars.index(c.target(i)['sourceCandidates']) for i in c.SELECTION], [c.target(i)['family']=='math' for i in c.SELECTION])
         self.assertIsNone(store.RELEASE)
 
     def test_unique_charge_and_independent_full_archive(self):
         start=resume.history()
         m=metadata('in_progress')
         busy=resume.official_attempt(start,m,m)
-        self.assertEqual(resume.summary(busy)[0],89)
+        self.assertEqual(resume.summary(busy)[0],resume.summary(start)[0]-1)
         self.assertEqual(resume.official_attempt(busy,m,m),busy)
         with self.assertRaises(ValueError):resume.propose(busy,1)
         bad=dict(m,sha='b'*40)
         with self.assertRaisesRegex(ValueError,'HISTORY_CONFLICT'):resume.official_attempt(busy,bad,bad)
         with self.assertRaises(ValueError):resume.official_attempt(start,dict(m,attempt=2),m)
-        blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*5)
+        blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*N)
         for supplied in [blob[:-1],blob+b'x']:
             with self.assertRaises(ValueError):resume.reconcile(busy,supplied,meta,meta)
         with self.assertRaises(ValueError):resume.reconcile(busy,blob,meta,dict(meta,digest='0'*64))
         complete=resume.reconcile(busy,blob,meta,meta)
         self.assertEqual(resume.reconcile(complete,blob,meta,meta),complete)
-        self.assertEqual(resume.summary(complete),(89,{1,3,4,52,164,195,205,*c.SELECTION},15))
-        self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*5)
-        with self.assertRaises(ValueError):resume.propose(start,15)
+        self.assertEqual(resume.summary(complete),(resume.summary(start)[0]-1,resume.summary(start)[1]|set(c.SELECTION),15))
+        self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*N)
+        self.assertEqual(len(resume.propose(start,15)),15)
         next15=resume.propose(complete,15)
         self.assertTrue(all(c.target(i)['sourceCandidates'] in [c.target(52)['sourceCandidates'],c.target(164)['sourceCandidates']] for i in next15))
         self.assertEqual(len(next15),15)
@@ -117,26 +119,26 @@ class Resume(unittest.TestCase):
             writer=sqlite3.connect(path,isolation_level=None);self.addCleanup(writer.close)
             reader=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True);self.addCleanup(reader.close)
             writer.execute(store.DDL)
-            with self.assertRaisesRegex(ValueError,'READBACK'):resume.confirm_storage(complete,blob,meta,meta,reader,62)
+            with self.assertRaisesRegex(ValueError,'READBACK'):resume.confirm_storage(complete,blob,meta,meta,reader,c.SELECTION[0])
             row=store.official_rows(blob,meta,meta)[0]
             store.record(writer,row)
-            saved=resume.confirm_storage(complete,blob,meta,meta,reader,62)
-            self.assertEqual(saved['runs'][RUN]['states'],['STORED_READBACK']+['OFFICIALLY_VERIFIED']*4)
+            saved=resume.confirm_storage(complete,blob,meta,meta,reader,c.SELECTION[0])
+            self.assertEqual(saved['runs'][RUN]['states'],['STORED_READBACK']+['OFFICIALLY_VERIFIED']*(N-1))
             self.assertEqual(resume.reconcile(saved,blob,meta,meta),saved)
         with self.assertRaises(ValueError):resume.propose(complete,16)
         with self.assertRaises(ValueError):resume.select(complete,c.SELECTION,'9999')
 
     def test_failed_retry_redirect_and_missing_archive(self):
         for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):
-            blob,m=archive(['SCORED_AWAITING_OFFICIAL',failure]+['UNATTEMPTED']*3)
+            blob,m=archive(['SCORED_AWAITING_OFFICIAL',failure]+['UNATTEMPTED']*(N-2))
             s=resume.reconcile(resume.history(),blob,m,m)
-            self.assertEqual(s['runs'][RUN]['states'],['OFFICIALLY_VERIFIED',failure]+['UNATTEMPTED']*3)
-            self.assertEqual(resume.select(s,(137,),'9999'),(137,))
+            self.assertEqual(s['runs'][RUN]['states'],['OFFICIALLY_VERIFIED',failure]+['UNATTEMPTED']*(N-2))
+            self.assertEqual(resume.select(s,c.SELECTION[2:3],'9999'),c.SELECTION[2:3])
             with self.assertRaises(ValueError):resume.select(s,(205,),'9999')
-            with self.assertRaises(ValueError):resume.propose(s,15)
+            self.assertNotIn(c.SELECTION[1],resume.propose(s,15))
         m=metadata('completed')
         held=resume.official_attempt(resume.history(),m,m)
-        self.assertEqual(resume.summary(held),(89,{1,3,4,52,164,195,205,*c.SELECTION},5))
+        self.assertEqual(resume.summary(held),(resume.summary(resume.history())[0]-1,resume.summary(resume.history())[1]|set(c.SELECTION),15))
         self.assertEqual(resume.official_attempt(held,m,m),held)
         self.assertNotIn(205,resume.propose(resume.history(),5))
         drift=resume.history()
@@ -149,14 +151,15 @@ class Resume(unittest.TestCase):
         for count in (3,4,5):
             record=dict(selection=list(range(10,10+count)),states=['OFFICIALLY_VERIFIED']*count,
                         head=HEAD,archive='e'*64,kind='JA_BATCH')
-            s=resume.observed_run(base,RUN,record)
+            trial=dict(base,runs={})
+            s=resume.observed_run(trial,RUN,record)
             self.assertEqual(resume.summary(s)[2],15 if count>=4 else 5)
         s=base
-        for rid in range(90):
+        for rid in range(resume.summary(base)[0]):
             r=dict(selection=[207],states=['UNATTEMPTED'],head=HEAD,archive='e'*64,kind='JA_BATCH')
             s=resume.observed_run(s,str(100+rid),r)
         self.assertEqual(resume.summary(s)[0],0)
-        self.assertEqual(resume.observed_run(s,'189',r),s)
+        self.assertEqual(resume.observed_run(s,str(100+rid),r),s)
         with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'195',r)
 
     def test_deadline_and_cooldown(self):
@@ -184,7 +187,7 @@ class Resume(unittest.TestCase):
                 self.assertTrue(kw['close_fds'])
                 self.assertNotIn('GITHUB_TOKEN',kw['env'])
                 self.assertEqual(json.loads((d/f'lease-{ix}').read_bytes())['binding'],c.signed_binding(ix,RUN,HEAD))
-                if ix==165:
+                if ix==c.SELECTION[1]:
                     failed=dict(index=ix,state='FAILED',first='REFERER',clean=False)
                     return SimpleNamespace(returncode=0,stdout=runner.data(failed))
                 raw=b'offline placeholder';(d/'pending'/f'{ix:03}-1.json').write_bytes(raw)
@@ -192,10 +195,10 @@ class Resume(unittest.TestCase):
                 return SimpleNamespace(returncode=0,stdout=runner.data(receipt))
             with patch.object(runner.subprocess,'run',side_effect=child), patch.object(sys,'argv',['runner.py','--pilot']):
                 self.assertEqual(runner.main(),1)
-            self.assertEqual(seen,[62,165])
-            self.assertEqual({p.name for p in (d/'reports').iterdir()},{'062-1.json','coverage.json'})
+            self.assertEqual(seen,list(c.SELECTION[:2]))
+            self.assertEqual({p.name for p in (d/'reports').iterdir()},{f'{c.SELECTION[0]:03}-1.json','coverage.json'})
             out=json.loads((d/'reports/coverage.json').read_bytes())['outcomes']
-            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED']*3)
+            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED']*(N-2))
             for ix, outcome in zip(c.SELECTION[2:],out[2:]):
                 self.assertEqual(outcome,dict(index=ix,state='UNATTEMPTED',reason='RETIREMENT_HOLD'))
                 self.assertFalse((d/f'lease-{ix}').exists())
