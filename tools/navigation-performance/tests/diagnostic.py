@@ -56,6 +56,31 @@ class Controls(unittest.TestCase):
             self.assertEqual(o.first(),'DOCUMENT_IDENTITY')
             self.assertNotIn('private-sentinel',json.dumps(o.facts))
             o.site='PIXEL';self.assertEqual(o.first(),'PIXEL')
+    def test_overlap_projection(self):
+        pair=['RESULT','SPAN','INPUT_WRAP','DIV','BRANCH','FULL','START',160,1]
+        self.assertEqual(d.validated_pair(pair),pair)
+        for i in range(9):
+            for invalid in (None,'private-sentinel',True,0,-1,3293,0.5,[]):
+                trial=pair.copy()
+                trial[i]=invalid
+                self.assertIsNone(d.validated_pair(trial))
+        for trial in (pair[:-1],pair+[1]):
+            self.assertIsNone(d.validated_pair(trial))
+        row={'reads':2,'cdp_denied':0}
+        reading={'state':'REJECT','phase':'VIEWPORT','detail':'OVERLAP','pair':pair}
+        w=SimpleNamespace(nav_evaluations=1,presentation={'closedModule':True,'closedNav':reading})
+        obs=d.Observation()
+        obs.site='READ'
+        obs.capture(row,[w],'doc')
+        self.assertEqual((obs.first(),obs.facts['overlap']),('VIEWPORT',pair))
+        reading['pair']=pair+['private-sentinel']
+        obs.capture(row,[w],'doc')
+        self.assertEqual((obs.first(),obs.facts['overlap']),('VIEWPORT',None))
+        for phase,detail in [('VIEWPORT','HIT'),('HEADING','OVERLAP')]:
+            reading.update(phase=phase,detail=detail,pair=pair)
+            obs.capture(row,[w],'doc')
+            self.assertNotIn('overlap',obs.facts)
+
     def test_cli_scope(self):
         for cmd in ('--page','--pilot','--inspect-page','--jit','--publish','--staging','--fixture'):
             self.assertEqual(d.main([cmd],d.Observation()),1)

@@ -8,9 +8,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'sitemap-series')]
 import campaign as c
 
-BRANCH = 'diag/nav196-visible-closed-once-20261202'
-SUBJECT = 'measurement: bind nav196-visible-closed-once-20261202'
-PARENT = 'ec5c065d5f8223d152da4ba9a00bb16f24150feb'
+BRANCH = 'diag/nav196-overlap-pair-once-20261202'
+SUBJECT = 'measurement: bind nav196-overlap-pair-once-20261202'
+PARENT = '5e7769f7cdf50cd190a552e5cfc82aee912645f7'
 WORKFLOW = '.github/workflows/nav196-visible-closed-once.yml'
 FLAGS = ('protocol','dispose','eof','broker','unit','root')
 
@@ -35,17 +35,30 @@ def scope(service):
         changed = {line.split('\t')[1]:line.split('\t')[0].split()[0:2]
                    for line in git('diff','--raw','--no-renames',PARENT,'HEAD').splitlines()}
         prefix = 'tools/navigation-performance/'
-        c.checked(set(changed) == set(pins)|{prefix+pins_path.name}
-                  and all(mode == ([':100644','100644'] if name == prefix+'physical.py' else [':000000','100644'])
-                          for name,mode in changed.items()), 'ADMISSION')
+        expected = {WORKFLOW, prefix+'diagnose.py', prefix+'diagnostic-expression.mjs', prefix+'tests/diagnostic.py'}
+        c.checked(set(pins) == expected and set(changed) == expected|{prefix+pins_path.name}
+                  and all(mode == [':100644','100644'] for mode in changed.values()), 'ADMISSION')
         prior = {}
-        for path in ('tools/sitemap-series/pins.json',prefix+'pins.json'):
+        for path in ('tools/sitemap-series/pins.json',prefix+'pins.json',prefix+pins_path.name):
             prior.update(json.loads(git('show',PARENT+':'+path)))
         c.checked(all(c.digest(Path(name).read_bytes()) == digest for name,digest in (prior|pins).items()), 'ADMISSION')
     service.admission = admission
 
 def bounded(value, maximum):
     return min(value,maximum+1) if type(value) is int and value>=0 else None
+
+def validated_pair(pair):
+    if type(pair) is not list or len(pair)!=9:
+        return None
+    roles=('HEADING','INPUT','RESULT','INPUT_WRAP','RESULT_WRAP','OTHER')
+    tags=('H1','TEXTAREA','SPAN','DIV','ARTICLE','MAIN','ASIDE','LABEL','OTHER')
+    edges=('START','END','FULL','INNER')
+    for item,allowed in zip(pair[:7],(roles,tags,roles,tags,('DESC','SIB','BRANCH'),edges,edges)):
+        if type(item) is not str or item not in allowed:
+            return None
+    if not all(type(v) is int and 1<=v<=limit for v,limit in zip(pair[7:],(1648,3292))):
+        return None
+    return pair.copy()
 
 class Observation:
     scope = staticmethod(scope)
@@ -68,6 +81,8 @@ class Observation:
             readOK=state=='READ', documentMatch=reading.get('documentURL')==doc if state=='READ' else None,
             viewportClause=reading.get('detail') if state=='REJECT' and phase=='VIEWPORT' and reading.get('detail') in DETAILS else None,
             rejection=phase if state=='REJECT' and phase in ('DOCUMENT','VIEWPORT','HEADING') else None)
+        if self.facts['viewportClause']=='OVERLAP':
+            self.facts['overlap']=validated_pair(reading.get('pair'))
     def first(self):
         f = self.facts
         if self.site=='CONTROL' and f:

@@ -1,7 +1,7 @@
-name: Diagnose the closed visible fixture
+name: Identify the first closed visible overlap
 on:
   push:
-    branches: [diag/nav196-visible-closed-once-20261202]
+    branches: [diag/nav196-overlap-pair-once-20261202]
 permissions:
   contents: read
 concurrency:
@@ -13,12 +13,12 @@ jobs:
       github.repository == 'sakutakajp/pagebench' &&
       github.repository_id == '1461221435' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/nav196-visible-closed-once-20261202' &&
+      github.ref == 'refs/heads/diag/nav196-overlap-pair-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind nav196-visible-closed-once-20261202'
+      github.event.head_commit.message == 'measurement: bind nav196-overlap-pair-once-20261202'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
