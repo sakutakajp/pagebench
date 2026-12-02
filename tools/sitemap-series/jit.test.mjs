@@ -7,7 +7,7 @@ import {jit} from './jit.mjs';
 test('one exact metadata GET, dummy credential only, closed/JIT/scope binding',async t=>{
  for(const mode of ['ok','wrong-product','wrong-binary','wrong-profile','old-series','rect-only','slot93','missing-inline','old-witness','no-witness','no-token','no-closed','missing-row','wrong-sha','duplicate','wrong-branch','403','429','oversize','attempt-two','other-job']){
   await t.test(mode,async()=>{
-   const tmp=await mkdtemp(join(tmpdir(),'pb74-jit-')),repo='sakutakajp/pagebench',sha='a'.repeat(40),run='123',branch='diag/sitemap-ja-percentage-image-once-20261202';
+   const tmp=await mkdtemp(join(tmpdir(),'pb74-jit-')),repo='sakutakajp/pagebench',sha='a'.repeat(40),run='123',branch='diag/sitemap-ja-math-header-logo-once-20261202';
    const env={RUNNER_TEMP:tmp,GITHUB_REPOSITORY:repo,GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/'+branch,
     GITHUB_JOB:mode==='other-job'?'wrong':'staging',GITHUB_RUN_ATTEMPT:mode==='attempt-two'?'2':'1',GITHUB_SHA:sha,GITHUB_RUN_ID:run};
    if(mode!=='no-token')env.GITHUB_TOKEN='dummy';

@@ -6,6 +6,13 @@ import {documentFor} from '../target.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../../natural-reads/public-routes.json',import.meta.url)));
 const files = new Set(catalog.public_static_paths);
+const headerLogoURL = 'https://staging.hirameki.dev/%E3%81%B2%E3%82%89%E3%82%81%E3%81%8D%E9%96%8B%E7%99%BA.webp';
+function headerLogo(op) {
+  return op.kind === 'STATIC' && op.method === 'GET' && op.type === 'Image' && op.url === headerLogoURL;
+}
+export function checkMathLogoMime(page, op, mime) {
+  if (isMath(page) && headerLogo(op) && mime !== 'image/webp') throw Error('MIME');
+}
 const imageHost = 'https://image.hirameki.dev';
 const image = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
 const builtFile = /^\/_nuxt\/(?:[\w.-]+\/)*[\w.-]+\.(?:m?js|css|woff2?|ttf|otf|avif|gif|ico|jpe?g|png|svg|webp)$/i;
@@ -51,7 +58,7 @@ export function checkMathResource(page,op,documentImages) {
   if (isBeaconURL(op.url)) {need(op.type === 'Script');return}
   need(url.origin === new URL(documentFor(page)).origin);
   if (['STATIC','FONT','PUBLIC_STATIC','NUXT_STATIC'].includes(op.kind)) {
-    if (!(files.has(url.pathname) || builtFile.test(url.pathname) || buildMetadata.test(url.pathname)))
+    if (!(headerLogo(op) || files.has(url.pathname) || builtFile.test(url.pathname) || buildMetadata.test(url.pathname)))
       throw Object.assign(Error('SCOPE'), {scopeGate:'MATH_STATIC_PATH'});
     return;
   }

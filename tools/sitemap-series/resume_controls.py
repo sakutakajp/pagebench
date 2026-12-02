@@ -76,7 +76,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,76)
+        self.assertEqual(remaining,75)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -114,14 +114,21 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard009['archive'],'441ef467c7182958ecf97a3f2e5b611425ec07781995ee37d3936428c58f954b')
         self.assertEqual(shard009['states'],['STORED_READBACK']*10)
         self.assertEqual(s['runs']['46860928251'],{'archive': '832596ded0a47e980d7cae34235a5c22439c49d9bdddac0e6de28aaa8f5d518f', 'head': '36f0f16b72436e3a195eeaefc5b0ed0ee5109ee6', 'kind': 'JA_BATCH', 'selection': [166, 170], 'states': ['FAILED', 'UNATTEMPTED']})
-        self.assertEqual(c.SELECTION,(170,))
+        self.assertEqual(s['runs']['46867214979'],{'archive': '0dc8ba1e1eca8c27976aa015cce6b4060278e40a0496090a0d4c2aec0bdbb5a8', 'head': 'aecb5830eac948c7ae77afaca1c2170e5bedbf0c', 'kind': 'JA_BATCH', 'selection': [170], 'states': ['FAILED']})
+        self.assertEqual(c.SELECTION,(170,166))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
         self.assertEqual(len(scored),116)
-        self.assertEqual(seen-scored,{1,4,147,151,166,205})
-        self.assertFalse(set(c.SELECTION)&seen)
+        self.assertEqual(seen-scored,{1,4,147,151,166,170,205})
+        self.assertTrue(set(c.SELECTION) <= seen - scored)
+        for indices in ((170,), (166,), (166,170), (170,170), (170,166,127)):
+            with self.assertRaises(ValueError): resume.select(s,indices,RUN)
+        for state in ('STORED_READBACK','OFFICIALLY_VERIFIED','UNCERTAIN','UNATTEMPTED'):
+            drift=resume.history()
+            drift['runs']['46867214979']['states'][0]=state
+            with self.assertRaises(ValueError): resume.select(drift,c.SELECTION,RUN)
         for indices in ((147,),(151,),(158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
             with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,indices,RUN)
         for run in s['runs']:
@@ -151,7 +158,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(resume.summary(complete),(resume.summary(start)[0]-1,resume.summary(start)[1]|set(c.SELECTION),15))
         self.assertEqual(complete['runs']['46802329681']['states'][6],'FAILED')
         self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*N)
-        self.assertEqual(resume.propose(start,15),(127,*c.SELECTION))
+        self.assertEqual(resume.propose(start,15),(127,))
         proposed=resume.propose(complete,15)
         self.assertTrue(all(c.target(i)['sourceCandidates'] in [c.target(52)['sourceCandidates'],c.target(164)['sourceCandidates']] for i in proposed))
         self.assertEqual(proposed,(127,))
@@ -245,7 +252,7 @@ class Resume(unittest.TestCase):
         g=dict(run=RUN,head=HEAD)
         producer=SimpleNamespace(service=SimpleNamespace(admission=lambda:None),identity=lambda:g,use_once=lambda *_:None)
         # Model a three-page batch to retain coverage for a successful prefix and an unstarted tail.
-        with patch.object(c,'SELECTION',(170,127,189)), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
+        with patch.object(c,'SELECTION',(196,127,189)), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
                 patch.dict(sys.modules,{'native_closed':SimpleNamespace(producer=producer)}):
             d=runner.trusted_dir(RUN);d.mkdir()
             seen=[]

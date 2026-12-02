@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'a1e0cd4af7156f03453e5fcb1559b9b37963038a8bf61c3fd246003ea9f9d949'
+HISTORY_PIN = '874fe793db53b08e4b7ae7c766a5e2825998aeb5d3c02fe550bbb2b8227ad748'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
@@ -63,9 +63,11 @@ def select(snapshot, indices, run=None):
         checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'], 'RUN_REPLAY')
     checked(isinstance(indices, tuple) and 1 <= len(indices) <= maximum
             and len(set(indices)) == len(indices), 'BATCH_SIZE')
+    # Only this ordered pair against the exact pre-retry history can revisit a failure.
+    logo_retry = indices == SELECTION == (170,166) and snapshot == history()
     for ix in indices:
         row = target(ix)
-        checked(ix != 3 and ix not in seen and row['locale']=='ja' and
+        checked(ix != 3 and (ix not in seen or logo_retry) and row['locale']=='ja' and
                 row['target'].startswith('https://staging.hirameki.dev/ja/'), 'BATCH_SCOPE')
     return indices
 

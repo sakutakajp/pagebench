@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {documentFor} from './target.mjs';
 import {classify} from './runtime/operations.mjs';
-import {isMath,mathResourceCheck} from './runtime/math-assets.mjs';
+import {isMath,mathResourceCheck,checkMathLogoMime} from './runtime/math-assets.mjs';
 import {htmlProof, renderProof} from './html.mjs';
 export function verifyPresentation(input, page) {
   const docs=input.operations.filter(o=>o.type==='Document');
@@ -26,7 +26,9 @@ export function verifyPresentation(input, page) {
       if (!event || event.type !== op.type || event.request.url !== op.url ||
           event.request.method !== op.method) throw Error('DOCUMENT_DELIVERY');
       const kind = classify(event,op.type,page);
-      check({...op,kind});
+      const classified = {...op,kind};
+      check(classified);
+      checkMathLogoMime(page,classified,op.mime);
     }
   }
   const h=htmlProof(page,bytes);

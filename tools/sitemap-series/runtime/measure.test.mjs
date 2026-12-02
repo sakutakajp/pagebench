@@ -20,12 +20,12 @@ function pair(target=url,kind='Document',id='doc',doc=url,method='GET') {
  const pause={sessionId:owner.session,params:{networkId:id,requestId:'h'+id,frameId:owner.frame,resourceType:kind,request:structuredClone(request)}};
  return [start,pause];
 }
-function response(status=200,location,body=bytes) {
+function response(status=200,location,body=bytes,mime='text/html') {
  return (o,cb)=>{
    assert.equal(o.hostname,'staging.hirameki.dev');assert.equal(o.method,'GET');
    const req=new EventEmitter();req.end=()=>{
      const res=Readable.from([body]);Object.assign(res,{statusCode:status,
-       headersDistinct:{'content-type':['text/html'],...(location?{location:[location]}:{})},complete:true,trailers:{},rawHeaders:['content-type','text/html']});
+       headersDistinct:{'content-type':[mime],...(location?{location:[location]}:{})},complete:true,trailers:{},rawHeaders:['content-type',mime]});
      cb(res);
    };req.destroy=()=>{};return req;
  };
@@ -174,8 +174,11 @@ test('owned image refusals expose only fixed gate and source classes before tran
   const origin=new URL(home.url).origin;
   const logo=new URL('/ひらめき開発.webp',origin).pathname;
   const cases=[
-    [170,logo,'SCOPE','MATH_STATIC_PATH','HEADER_LOGO'],
-    [166,logo,'SCOPE'],
+    [170,logo,'NAVIGATION'],
+    [166,logo,'NAVIGATION'],
+    [170,logo,'SCOPE','BASE_SHEET','HEADER_LOGO',events=>{
+      for(const event of events)event.params.request.headers.referer=origin+'/auth/demo.css';
+    }],
     [170,'/unknown.webp','SCOPE','MATH_STATIC_PATH','UNLISTED'],
     [170,logo+'?v=1','SCOPE','MATH_STATIC_PATH','UNLISTED'],
     [170,'/profile.webp?private=value','SCOPE','BASE_IMAGE','UNLISTED'],
@@ -204,5 +207,87 @@ test('owned image refusals expose only fixed gate and source classes before tran
     assert.equal(reads,0); assert.equal(closed,1); assert.equal(records.length,1);
     assert.equal(records[0].error,reason);
     assert.deepEqual(records[0].imageScope,gate?{gate,source}:undefined);
+  }
+});
+
+const logoURL='https://staging.hirameki.dev/%E3%81%B2%E3%82%89%E3%82%81%E3%81%8D%E9%96%8B%E7%99%BA.webp';
+// Generated 1x1 lossless WebP. No site bytes are needed for the offline reader.
+const fixtureWebP=Buffer.from('UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw==','base64');
+const rejectedLogoCases=[
+  [logoURL+'?v=1'],[logoURL+'?'],[logoURL+'#fragment'],
+  [logoURL,'Image','HEAD'],[logoURL,'Image','POST'],[logoURL,'Stylesheet'],[logoURL,'Fetch'],
+  [logoURL.replace('staging.','')],[logoURL.replace('https:','http:')],[logoURL.replace('.dev/','.dev:443/')],
+  [logoURL.replace('%8D','%8d')],[logoURL.replace('.webp','%2Ewebp')],[logoURL.replace('%E3','%25E3')],
+  [logoURL.replace('/%E3','/./%E3')],[decodeURI(logoURL)],
+];
+
+test('paired calculator logo uses one exact GET after document admission',async()=>{
+  for(const index of [166,170]){
+    const page=selectPage(index), bound={...owner,campaignPage:page}, reads=[];
+    const queue=new Scheduler(bound,(op,signal,charge)=>{
+      reads.push(op.url);
+      const mime=op.type==='Document'?'text/html':'image/webp';
+      return readResponse(op,signal,charge,{ua:profile.ua,page,request:response(200,undefined,op.type==='Document'?bytes:fixtureWebP,mime)});
+    },()=>{},reason=>assert.fail(reason),profile.ua);
+    queue.add(...pair(page.url,'Document','doc',page.url));
+    await Promise.all([...queue.tasks]);queue.release('hdoc','doc');
+    for(const [target,type='Image',method='GET'] of rejectedLogoCases){
+      assert.throws(()=>queue.add(...pair(target,type,'img',page.url,method)));
+    }
+    for(const mutate of [
+      ([s])=>s.params.loaderId='alien',([,p])=>p.sessionId='alien',([,p])=>p.params.frameId='alien',
+      ([s])=>s.params.documentURL=home.url,([,p])=>p.params.resourceType='Fetch',
+      ([s])=>s.params.request.hasPostData=true,([,p])=>p.params.request.headers.cookie='fixture',
+    ]){
+      const events=pair(logoURL,'Image','img',page.url);mutate(events);
+      assert.throws(()=>queue.add(...events));
+    }
+    assert.deepEqual(reads,[page.url]);
+    const events=pair(logoURL,'Image','img',page.url);
+    assert.equal(verifyPair(...events,bound).kind,'STATIC');
+    queue.add(...events);await Promise.all([...queue.tasks]);queue.release('himg','img');
+    assert.deepEqual(reads,[page.url,logoURL]);assert.equal(queue.receipt().ops,2);
+    queue.stop();
+    const op=verifyPair(...events,bound);
+    await assert.rejects(readResponse(op,new AbortController().signal,()=>assert.fail('unexpected body'),{
+      ua:profile.ua,page,request:response(200,undefined,bytes,'text/html')
+    }),/MIME/);
+  }
+});
+
+test('calculator audit rechecks the original start, response and terminal for the logo',()=>{
+  for(const [index,title,calculator] of [
+    [166,'割引計算ツール','DISCOUNT_1000_AT_0'],[170,'パーセント計算ツール','PERCENTAGE_1000_AT_0'],
+  ]){
+    const page=selectPage(index), p=sample(), html=Buffer.from('<html lang="ja"><h1>'+title+'</h1>');
+    Object.assign(p.operations[0],{url:page.url,bytes:html.length});
+    p.log[0].params.request.url=p.log[0].params.documentURL=p.log[1].params.response.url=page.url;
+    p.log[2].params.encodedDataLength=html.length;
+    p.originalHTML=html.toString('base64');
+    p.brokerDeliveries[0].documentBodyDigest=createHash('sha256').update(html).digest('hex');
+    Object.assign(p.existingDocument,{text:title,lang:'ja',documentURL:page.url,calculator});
+    const events=pair(logoURL,'Image','img',page.url);
+    p.operations.push({...verifyPair(...events,{...owner,campaignPage:page}),pauseType:'Image',pauseMarked:false,mime:'image/webp',bytes:fixtureWebP.length});
+    p.brokerDeliveries.push({id:'img',handle:'himg',reply:true,ack:true,response:true,terminal:true,disposed:true});
+    p.log.push({method:'Network.requestWillBeSent',params:events[0].params},
+      {method:'Network.responseReceived',params:{frameId:owner.frame,loaderId:owner.loader,requestId:'img',type:'Image',
+        response:{url:logoURL,status:200,mimeType:'image/webp'}}},
+      {method:'Network.loadingFinished',params:{requestId:'img',encodedDataLength:fixtureWebP.length}});
+    function replay(value){joined(value,page);return verifyPresentation(value,page)}
+    assert.equal(replay(p).calculator,calculator);
+    for(const [url,type='Image',method='GET'] of rejectedLogoCases){
+      const input=structuredClone(p);
+      Object.assign(input.operations[1],{url,type,pauseType:type,method});
+      Object.assign(input.log[3].params.request,{url,method});
+      input.log[3].params.type=input.log[4].params.type=type;
+      input.log[4].params.response.url=url;
+      assert.throws(()=>replay(input));
+    }
+    for(const change of [x=>x.log[3].params.loaderId='alien',x=>x.log[3].params.request.url+='?',
+      x=>x.log[3].params.frameId='alien',
+      x=>x.brokerDeliveries[1].ack=false,x=>x.log.pop(),
+      x=>x.log[4].params.response.mimeType=x.operations[1].mime='text/html']){
+      const input=structuredClone(p);change(input);assert.throws(()=>replay(input));
+    }
   }
 });

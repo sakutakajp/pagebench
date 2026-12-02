@@ -1,5 +1,6 @@
 // Agent, DNS, peer pinning and TLS are the exact Slot 93 implementation.
 import {documentFor,redirectInfo} from '../target.mjs';
+import {checkMathLogoMime} from './math-assets.mjs';
 import https from 'node:https';
 import {ORIGINS} from '../../staging-beacon-policy-v2/registry.mjs';
 import {check,classify,limits,verifyMime} from './operations.mjs';
@@ -29,6 +30,7 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
         check(!h['content-encoding']||h['content-encoding'].length===1&&h['content-encoding'][0].toLowerCase()==='identity','ENCODING');
         check(h['content-type']?.length===1,'MIME');
         const mime=h['content-type'][0].split(';')[0].trim().toLowerCase();verifyMime(op,mime);
+        checkMathLogoMime(page,op,mime);
         const contentLength=h['content-length'];if(contentLength)check(contentLength.length===1&&/^\d{1,10}$/.test(contentLength[0])&&+contentLength[0]<=limits.response,'BYTES');
         check(!h.connection||h.connection.length===1&&/^(close|keep-alive)$/i.test(h.connection[0]),'HOP_HEADERS');
         const chunks=[];let bytes=0;
