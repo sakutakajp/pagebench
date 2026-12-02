@@ -75,7 +75,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['OFFICIALLY_VERIFIED']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,84)
+        self.assertEqual(remaining,83)
         self.assertEqual(s['runs']['46805938871']['states'],['OFFICIALLY_VERIFIED'])
         latest=s['runs']['46808331715']
         self.assertEqual(latest['archive'],'9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815')
@@ -84,9 +84,13 @@ class Resume(unittest.TestCase):
         previous=s['runs']['46810952118']
         self.assertEqual(previous['states'],['OFFICIALLY_VERIFIED']*15)
         self.assertEqual(previous['archive'],'919eb8fdfbb5f175ef7a2d8444fb2576c781b023fd8e4de0eb56aa64c30cc6c1')
+        shard005=s['runs']['46813629308']
+        self.assertEqual(shard005['archive'],'346b2919ca9555bf6ed34d8a924ee56a2251946fb5014b0475da17afb457661c')
+        self.assertEqual(shard005['states'],['OFFICIALLY_VERIFIED']*15)
+        self.assertEqual(shard005['selection'],[96,97,98,99,100,101,102,103,104,106,107,108,110,111,112])
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),61)
+        self.assertEqual(len(scored),76)
         self.assertEqual(seen-scored,{1,4,205})
         self.assertFalse(set(c.SELECTION)&seen)
         for indices in ((158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
