@@ -84,6 +84,19 @@
         "UNATTEMPTED",
         "UNATTEMPTED"
       ]
+    },
+    "46780078704": {
+      "archive": "749ba130272ffbec98a22e82d9faa6c89de8f3756f1fdc05b1a84bca49a6e19c",
+      "head": "0d6b6e69d12681953044951ab161b5cf1fba3c2c",
+      "kind": "JA_BATCH",
+      "selection": [
+        205,
+        195
+      ],
+      "states": [
+        "FAILED",
+        "UNATTEMPTED"
+      ]
     }
   }
 }

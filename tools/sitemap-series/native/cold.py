@@ -71,6 +71,11 @@ class ScopedBroker(ModuleLive):
 
 class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
     broker_class=ScopedBroker
+    def __init__(self, *args):
+        super().__init__(*args)
+        from pair_scope import DeniedLabels
+        self.path_labels = DeniedLabels(DOC)
+
     def deny(self, reason, session, event, kind=None):
         # Classify only the actual first refusal emitted by the inherited gate.
         first = not self.tally['denials']
@@ -85,6 +90,11 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
                 request = event.get('request') if isinstance(event, dict) else None
                 url = request.get('url') if isinstance(request, dict) else None
                 rows[0]['destinationClass'] = refused_style(url)
+
+            if (first and len(rows)==1 and reason=='PY_PAIR_SCOPE'
+                    and rows[0].get('phase')=='REFUSAL'):
+                from pair_scope import classify
+                rows[0]['pairScope'] = classify(self, DOC, session, event)
 
     def refused(self):
         return int(self.rum is not None)

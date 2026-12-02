@@ -11,10 +11,10 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from './target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/sitemap-series/runner.py';
-const entryHash='6a97d9938fa08350f2543ab273e366ed271fcc8096be2c18987cae55d7289d41';
+const entryHash='215539ab40929f0c45e218a24e150b27e4af1c715d01af9b2d5a572e4a5f844a';
 export function owner(pid,grant,env,mode='--page') {
   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
-    ![205,195].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
+    grant.index!==205 || grant.plan!==planDigest || mode!=='--page' ||
     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||

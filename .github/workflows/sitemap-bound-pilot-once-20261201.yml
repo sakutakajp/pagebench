@@ -1,7 +1,7 @@
-name: Measure two frozen Japanese pages in sequence
+name: Diagnose the frozen Japanese novel page
 on:
   push:
-    branches: [diag/sitemap-signed107-ja-once-20261202]
+    branches: [diag/sitemap-signed107-scope-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-signed107-ja-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-signed107-scope-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: use signed stable 107 for two frozen Japanese pages'
+      github.event.head_commit.message == 'measurement: classify the novel page paired scope refusal'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
@@ -105,6 +105,7 @@ jobs:
           /usr/bin/python3 -I -B tools/ja-font-roles/content_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/refusal_controls.py
+          /usr/bin/python3 -I -B tools/sitemap-series/pair_scope_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/resume_controls.py
           python3 -B tools/sitemap-series/review.py test
           node --test tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/jit.test.mjs
@@ -124,7 +125,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/sitemap-series/jit.mjs
       - id: pilot
-        name: Measure the two exact staging pages sequentially
+        name: Measure the exact novel page once
         env:
           PB_HOSTED: ${{ runner.environment }}
         run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot

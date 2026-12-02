@@ -31,19 +31,35 @@ def public_denials(t, index, labels):
     denials=[]
     routes={'DOCUMENT','UNKNOWN','OTHER_ORIGIN'}|{a+'_'+b for a in ('STAGING','IMAGE','CLOUDFLARE')
         for b in ('BEACON','BEACON_SUBPATH','CONTENT_QUERY','OTHER_API','NUXT_ASSET','FONT','SCRIPT_OR_STYLE','IMAGE_ASSET','OTHER_PATH')}
+    from pair_scope import CANDIDATES, public
     for d in t.get('denials',[])[:801]:
         reason=d.get('reason')
         denials.append({'reason':reason if reason in labels else 'OTHER',
            'route':d.get('route') if d.get('route') in routes else 'UNKNOWN',
            'pathRef':d.get('pathRef') if re.fullmatch('P[0-9]{3}',str(d.get('pathRef'))) else 'UNKNOWN',
            'resource':d.get('type') if d.get('type') in ('Document','Script','Stylesheet','Font','XHR','Fetch','Image','Other') else 'OTHER',
-           'phase':'CLEANUP' if d.get('phase')=='CLEANUP_DISPOSITION' else 'REFUSAL'})
+           'candidate':d.get('candidate') if type(d.get('candidate')) is str and d['candidate'] in CANDIDATES else 'OTHER',
+           'phase':{'CLEANUP_DISPOSITION':'CLEANUP','REVOKED_OBSERVATION':'REVOKED','REFUSAL':'REFUSAL'}.get(d.get('phase'),'UNKNOWN')})
         if (len(denials) == 1 and index == 1 and reason == 'ORIGIN' and d.get('phase') == 'REFUSAL'
                 and denials[0]['resource'] == 'Stylesheet' and denials[0]['route'] == 'OTHER_ORIGIN'):
             bucket = d.get('destinationClass')
             if bucket in ('HTTPS_GOOGLE_FONTS_API_CSS2', 'OTHER'):
                 denials[0]['destinationClass'] = bucket
+        if len(denials)==1 and reason=='PY_PAIR_SCOPE' and d.get('phase')=='REFUSAL':
+            evidence = public(d.get('pairScope'))
+            if evidence:
+                denials[0]['pairScope'] = evidence
     return denials
+
+
+def denial_ledger(rows):
+    # Preserve every observed row in order while listing each known identity only once.
+    paths, classes, order = {}, {}, []
+    for row in rows:
+        path = (row['pathRef'],row['candidate'])
+        kind = (row['phase'],row['reason'],row['route'],row['resource'])
+        order.append((paths.setdefault(path,len(paths)),classes.setdefault(kind,len(classes))))
+    return dict(paths=list(paths),classes=list(classes),events=order)
 
 
 def proof(row,w):
@@ -140,7 +156,8 @@ def command_page(index,mode):
         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
         denials=public_denials(t, index, labels|cold.prior.STOPS)
         return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
-              retirement=c.retirement_facts(row),denials=denials,denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
+              retirement=c.retirement_facts(row),denials=denials[:1],denialLedger=denial_ledger(denials),
+              projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
 
 def pilot():
     from native_closed import producer
