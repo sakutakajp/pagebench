@@ -72,6 +72,10 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46796275091']['states'], ['OFFICIALLY_VERIFIED']*5)
         for vals in [(195,), (52,), (164,), (205,), (3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
+        prev=s['runs']['46802329681']
+        self.assertEqual(prev['states'],['OFFICIALLY_VERIFIED']*6+['FAILED']+['UNATTEMPTED']*8)
+        self.assertEqual(resume.summary(s)[0],87)
+        self.assertEqual(resume.select(s,tuple(prev['selection'][7:])),tuple(prev['selection'][7:]))
         for run in s['runs']:
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
@@ -130,12 +134,11 @@ class Resume(unittest.TestCase):
 
     def test_failed_retry_redirect_and_missing_archive(self):
         for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):
-            blob,m=archive(['SCORED_AWAITING_OFFICIAL',failure]+['UNATTEMPTED']*(N-2))
+            blob,m=archive([failure])
             s=resume.reconcile(resume.history(),blob,m,m)
-            self.assertEqual(s['runs'][RUN]['states'],['OFFICIALLY_VERIFIED',failure]+['UNATTEMPTED']*(N-2))
-            self.assertEqual(resume.select(s,c.SELECTION[2:3],'9999'),c.SELECTION[2:3])
-            with self.assertRaises(ValueError):resume.select(s,(205,),'9999')
-            self.assertNotIn(c.SELECTION[1],resume.propose(s,15))
+            self.assertEqual(s['runs'][RUN]['states'],[failure])
+            with self.assertRaises(ValueError):resume.select(s,c.SELECTION,'9999')
+            self.assertNotIn(c.SELECTION[0],resume.propose(s,15))
         m=metadata('completed')
         held=resume.official_attempt(resume.history(),m,m)
         self.assertEqual(resume.summary(held),(resume.summary(resume.history())[0]-1,resume.summary(resume.history())[1]|set(c.SELECTION),15))
@@ -177,7 +180,8 @@ class Resume(unittest.TestCase):
         # The scheduler invokes the exact per-page argv. Only the child and hosted JIT are modeled.
         g=dict(run=RUN,head=HEAD)
         producer=SimpleNamespace(service=SimpleNamespace(admission=lambda:None),identity=lambda:g,use_once=lambda *_:None)
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
+        # Synthetic three-page plan exercises the production coordinator's stop branch.
+        with patch.object(c,'SELECTION',(63,68,69)), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'RUNNER_TEMP':tmp}), \
                 patch.dict(sys.modules,{'native_closed':SimpleNamespace(producer=producer)}):
             d=runner.trusted_dir(RUN);d.mkdir()
             seen=[]
@@ -191,14 +195,15 @@ class Resume(unittest.TestCase):
                     failed=dict(index=ix,state='FAILED',first='REFERER',clean=False)
                     return SimpleNamespace(returncode=0,stdout=runner.data(failed))
                 raw=b'offline placeholder';(d/'pending'/f'{ix:03}-1.json').write_bytes(raw)
-                receipt=dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True,retirement=dict.fromkeys(FIELDS,True),report=c.digest(raw))
+                receipt=dict(index=ix,state='SCORED_AWAITING_OFFICIAL',clean=True,
+                    unitEvidence=dict(primary='CLEAN',clientStatus=0,waitTimedOut=False,serviceFailure=False,timeoutResult=False),retirement=dict.fromkeys(FIELDS,True),report=c.digest(raw))
                 return SimpleNamespace(returncode=0,stdout=runner.data(receipt))
             with patch.object(runner.subprocess,'run',side_effect=child), patch.object(sys,'argv',['runner.py','--pilot']):
                 self.assertEqual(runner.main(),1)
             self.assertEqual(seen,list(c.SELECTION[:2]))
             self.assertEqual({p.name for p in (d/'reports').iterdir()},{f'{c.SELECTION[0]:03}-1.json','coverage.json'})
             out=json.loads((d/'reports/coverage.json').read_bytes())['outcomes']
-            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED']*(N-2))
+            self.assertEqual([o['state'] for o in out],['SCORED_AWAITING_OFFICIAL','FAILED']+['UNATTEMPTED'])
             for ix, outcome in zip(c.SELECTION[2:],out[2:]):
                 self.assertEqual(outcome,dict(index=ix,state='UNATTEMPTED',reason='RETIREMENT_HOLD'))
                 self.assertFalse((d/f'lease-{ix}').exists())

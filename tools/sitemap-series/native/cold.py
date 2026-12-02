@@ -71,6 +71,14 @@ class ScopedBroker(ModuleLive):
 
 class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
     broker_class=ScopedBroker
+
+    def phase(self, name):
+        super().phase(name)
+        if name=='DISPOSE' and self.role=='MEASURE':
+            require(self.unit_watch.thread is None and self.source is None and not self.owner.granted and self.trace_phase=='SEALED'
+                    and self.r['source_closed'] and self.r['source_removed'],'PROCESS_BARRIER')
+            self.unit_watch.start()
+
     def __init__(self, *args):
         super().__init__(*args)
         from pair_scope import DeniedLabels

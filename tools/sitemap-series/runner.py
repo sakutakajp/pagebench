@@ -121,14 +121,27 @@ def command_page(index,mode):
         c.checked(child.returncode==0 and len(child.stdout)<512 and child.stdout.endswith(b'\0') and
                   [json.loads(packet) for packet in child.stdout[:-1].split(b'\0')]==expected,'BROKER_OWNER')
         return dict(index=index,sealed=True,operations=0)
+    from unit_evidence import UNIT, UnitWatch, verified_wait
+    c.checked(svc.UNIT==UNIT,'PROCESS_BARRIER')
+    watch=UnitWatch()
+    unit=None
     row=svc.receipt();holders=[]
     def create(*args):
         page=cold.ColdPage(*args);page.witness='OTHER_FETCH';page.expected_binary=cold.prior.BINARY
+        watch.manager=page.child;page.unit_watch=watch
         holders.append(page);return page
     svc.Wire=create
     barrier=False
     try:
-        svc.exercise(row)
+        timeout=None
+        try:
+            svc.exercise(row)
+        except subprocess.TimeoutExpired as exc:
+            timeout=exc
+            raise
+        finally:
+            unit=watch.snapshot(row,timeout)
+        c.checked(verified_wait(unit),'CLEANUP')
         w=holders[0];refused=proof(row,w);cold.confirm_notice(row);barrier=True
         art=w.artifacts;result=cold.audit_artifacts(art, dict(profile=c.PROFILE["series"],product=row["chrome"],binary=row["binary"]))
         t=row['producer'];obs=result['observations']
@@ -146,7 +159,7 @@ def command_page(index,mode):
                      retirement=c.retirement_facts(row))
         c.checked(c.completed_retirement(outcome),'CLEANUP')
         private(directory/'pending'/f'{index:03d}-1.json',raw)
-        return outcome
+        return dict(outcome,unitEvidence=unit)
     except Exception as exc:
         # A partial navigation cannot qualify as a score. Even an observed redirect is
         # not followed. Unknown process/protocol cleanliness stops all further starts.
@@ -156,7 +169,7 @@ def command_page(index,mode):
         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
         denials=public_denials(t, index, labels|cold.prior.STOPS)
         return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
-              retirement=c.retirement_facts(row),denials=denials[:1],denialLedger=denial_ledger(denials),
+              retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
               projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
 
 def pilot():
@@ -182,7 +195,14 @@ def pilot():
                      env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=150,close_fds=True)
             c.checked(x.returncode==0 and 0<len(x.stdout)<=65536,'CHILD')
             receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
-            if receipt.get('state')=='SCORED_AWAITING_OFFICIAL':
+            from unit_evidence import public, verified_wait
+            unit=public(receipt.pop('unitEvidence',None))
+            print(json.dumps(dict(index=index,unitEvidence=unit),separators=(',',':')),flush=True)
+            if receipt.get('clean') is True:
+                c.checked(verified_wait(unit),'CHILD_REPORT')
+            if receipt.get('state')!='SCORED_AWAITING_OFFICIAL':
+                receipt['unitEvidence']=unit
+            else:
                 name=f'{index:03d}-1.json'
                 body=(pending/name).read_bytes()
                 c.checked(c.completed_retirement(receipt) and len(body)<=16384 and c.digest(body)==receipt.get('report'),'CHILD_REPORT')
