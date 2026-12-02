@@ -18,6 +18,7 @@ const math=[
  ["60進数変換ツール","math/sexagesimal","2025/09/06","radix"]
 ]
 const cases=[
+ [48,'画像編集','IMAGE_EDITOR_TEXT_CARD','image-text',[['画像文字入れツール','image-editor/text','2025/03/20']]],
  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',math],
  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',[...math.slice(0,2),...math.slice(2).reverse()],'reversed'],
  [176,'ネットワーク','NETWORK_IP_CARDS','network',network],

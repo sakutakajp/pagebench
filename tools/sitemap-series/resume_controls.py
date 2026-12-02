@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
-                                      directory={163:'MATH_RADIX_DIRECTORY_CARDS'}[ix]),
+                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'}}[ix]),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
                     observed_starts=1,rum_refused=0))
@@ -78,7 +78,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,72)
+        self.assertEqual(remaining,71)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -103,7 +103,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),122)
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),123)
         shard007=s['runs']['46827235164']
         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
@@ -126,14 +126,18 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
         self.assertEqual((receipt['job'],receipt['artifact'],receipt['scores'],receipt['selection'],receipt['states']),
                          ('143493160072','15609217694',[69,70],[176,201],['STORED_READBACK']*2))
-        self.assertEqual(c.SELECTION,(163,))
+        receipt=json.loads((HERE/'evidence/shard-017-readback.json').read_bytes())
+        self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
+        self.assertEqual((receipt['job'],receipt['artifact'],receipt['scores'],receipt['selection'],receipt['states']),
+                         ('143513888254','15615275223',[69],[163],['STORED_READBACK']))
+        self.assertEqual(c.SELECTION,(48,194))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),122)
+        self.assertEqual(len(scored),123)
         self.assertEqual(seen-scored,{1,4,147,151,205})
-        self.assertEqual(213-len(seen),86)
+        self.assertEqual(213-len(seen),85)
         self.assertFalse(set(c.SELECTION)&seen)
         for prior in ((170,), (166,), (166,170)):
             with self.assertRaises(ValueError):resume.select(s,prior,RUN)
@@ -144,7 +148,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
         self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
         self.assertEqual([c.target(i)['sourceCandidates'][0]['blob'] for i in c.SELECTION],
-                         ['fccc473d4875aaac0ff608818bea6a397c9a27f4'])
+                         ['b774d76d48a865a55b38672cc47019e583cda318','213beddfe8263e1aedb3f523bef94aa3ee8d1965'])
         self.assertIsNone(store.RELEASE)
 
     def test_unique_charge_and_independent_full_archive(self):
@@ -204,10 +208,12 @@ class Resume(unittest.TestCase):
             report = store.validated(row)
             witness = report['presentation']
             bound = report['binding']
-            for fake in (None,'','FAKE','NETWORK_IP_CARDS','TEXT_CONVERSION_CARDS','DISCOUNT_1000_AT_0'):
-                altered = {k:v for k,v in witness.items() if k!='directory'}
+            key = 'tool' if bound['index']==194 else 'directory'
+            swapped = 'IMAGE_EDITOR_TEXT_CARD' if key=='tool' else 'PASSWORD_INITIAL_GENERATED'
+            for fake in (None,'','FAKE',swapped,'NETWORK_IP_CARDS','TEXT_CONVERSION_CARDS','DISCOUNT_1000_AT_0'):
+                altered = {k:v for k,v in witness.items() if k!=key}
                 if fake is not None:
-                    altered['directory'] = fake
+                    altered[key] = fake
                 with self.assertRaisesRegex(ValueError,'WITNESS'):
                     store.validate_report(dict(report,presentation=altered),bound)
 
@@ -219,7 +225,7 @@ class Resume(unittest.TestCase):
             ('OUTCOME', lambda outcomes: outcomes[0].update(report='0'*64)),
             ('RETIREMENT', lambda outcomes: outcomes[0]['retirement'].update(unit=False)),
         ]:
-            blob,meta=archive(['SCORED_AWAITING_OFFICIAL'],edit_outcomes=change)
+            blob,meta=archive(['SCORED_AWAITING_OFFICIAL']*N,edit_outcomes=change)
             with self.assertRaisesRegex(ValueError,reason):
                 store.official_rows(blob,meta,meta.copy())
 

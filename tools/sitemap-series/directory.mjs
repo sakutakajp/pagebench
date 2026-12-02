@@ -1,6 +1,8 @@
 // Frozen 195 renderer, with the ordered contents of each directory at f58beef.
 import parse5 from '../quoted-source/vendor/parse5/lib/index.js';
 const directories = {
+  48: {label:'IMAGE_EDITOR_TEXT_CARD', image:'/illustrations/tools/image-text.svg',
+    cards:[['画像文字入れツール','/ja/image-editor/text/','2025/03/20']]},
   // The source sorts by updated (last column) but displays createDate (third column).
   163: {label:'MATH_RADIX_DIRECTORY_CARDS', image:'/illustrations/tools/radix.svg', byUpdated:true,
     cards:[
