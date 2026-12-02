@@ -15,5 +15,49 @@ export function readExistingHeading() {
   const text = h.innerText.replace(/[\t\n\r\f ]+/g,' ').replace(/^ | $/g,'')
   if (text.length === 0 || text.length > 256) return {state: 'TEXT_BOUND'}
   // Only the controller sees this bounded text. Hash/compare in memory and persist the digest alone.
-  return {state:'READ',fontsSettled:true,text,lang:document.documentElement.lang,documentURL:document.URL}
+  const proof = {state:'READ',fontsSettled:true,text,lang:document.documentElement.lang,documentURL:document.URL}
+  const discount = document.URL === 'https://staging.hirameki.dev/ja/math/discount-calculator/'
+  if (!discount && document.URL !== 'https://staging.hirameki.dev/ja/math/percentage-calculator/') return proof
+
+  const visible = el => {
+    if (!el?.isConnected || !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) return false
+    const rect = el.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+  }
+  const unique = (root, selector, filter = () => true) => {
+    const nodes = root.querySelectorAll(selector)
+    if (nodes.length > 256) return null
+    const matches = Array.from(nodes).filter(filter)
+    return matches.length === 1 && visible(matches[0]) ? matches[0] : null
+  }
+  const norm = el => el.innerText.trim().replace(/[\t\n\r\f ]+/g, ' ')
+  const fail = {state:'CALCULATOR'}
+  const marker = unique(document, 'div.prose p > strong:first-child', el => el.textContent === '結果：')
+  if (!marker) return fail
+  const sentence = marker.parentElement
+  const card = sentence.parentElement
+  const panel = card.parentElement
+  const value = sentence.lastElementChild
+  const expected = discount ? '1000' : '0'
+  if (panel.tagName !== 'DIV' || !panel.closest('div.prose') ||
+      sentence.children.length !== 2 || value.tagName !== 'STRONG' || !visible(value) ||
+      norm(value) !== expected || norm(sentence) !== (discount ?
+        '結果：1000から 0％ 割引きした数字は 1000 です。' : '結果：1000の 0％ は 0 です。')) return fail
+
+  const amount = unique(panel, discount ? 'input#discount-amount' : 'input', el => el.type === 'text')
+  const range = unique(panel, 'input[type="range"]')
+  const percentButton = unique(panel, 'button', el => norm(el) === '0％')
+  const amountLabel = unique(panel, 'label', el => norm(el) === '計算したい数字を入力してください。')
+  if (!amount || amount.disabled || amount.value !== '1000' || !amountLabel ||
+      !range || range.disabled || range.min !== '0' || range.max !== '10000' || range.value !== '1000' ||
+      !percentButton || percentButton.disabled) return fail
+  if (discount) {
+    const rate = unique(panel, 'input#discount-percent')
+    if (!rate || rate.disabled || rate.type !== 'text' || rate.value !== '0' ||
+        rate.getAttribute('aria-invalid') !== 'false' || card.getAttribute('role') !== 'status' ||
+        panel.querySelector('[role="alert"], #discount-percent-error') ||
+        !unique(panel,'label[for="discount-percent"]', el => norm(el) === '割引率（0〜100％・小数可）')) return fail
+  }
+  proof.calculator = discount ? 'DISCOUNT_1000_AT_0' : 'PERCENTAGE_1000_AT_0'
+  return proof
 }

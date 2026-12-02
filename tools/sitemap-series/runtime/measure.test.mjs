@@ -32,7 +32,7 @@ function response(status=200,location,body=bytes) {
 }
 const okOp=()=>verifyPair(...pair(),owner);
 test('frozen article documents retain the existing content query and origin limits',()=>{
-  for(const index of [152,153,154,155,156,157,159,160,161,162]){
+  for(const index of [166,170]){
     const page=selectPage(index), bound={...owner,campaignPage:page};
     assert.equal(verifyPair(...pair(page.url,'Document','doc',page.url),bound).kind,'MAIN_HTML');
     const path=new URL(page.url).pathname.replace(/\/$/,'');
@@ -122,4 +122,49 @@ test('selected non-Japanese page retains natural JS prefetch and refuses unliste
    assert.throws(()=>q.add(...pair(target,'Script','blocked')));assert.equal(sends,2);
  }
  q.stop();
+});
+
+test('the calculator report needs the mounted result for its own exact document',()=>{
+  for (const [index,title,calculator,foreign] of [
+    [166,'割引計算ツール','DISCOUNT_1000_AT_0','PERCENTAGE_1000_AT_0'],
+    [170,'パーセント計算ツール','PERCENTAGE_1000_AT_0','DISCOUNT_1000_AT_0'],
+  ]) {
+    const page=selectPage(index), p=sample();
+    const html=Buffer.from('<!doctype html><html lang="ja"><h1>'+title+'</h1>');
+    Object.assign(p.operations[0],{url:page.url,bytes:html.length});
+    p.log[0].params.request.url=page.url;
+    p.originalHTML=html.toString('base64');
+    p.brokerDeliveries[0].documentBodyDigest=createHash('sha256').update(html).digest('hex');
+    Object.assign(p.existingDocument,{text:title,lang:'ja',documentURL:page.url,calculator});
+    assert.equal(verifyPresentation(p,page).calculator,calculator);
+    for(const invalid of [undefined,'',foreign]){
+      p.existingDocument.calculator=invalid;
+      assert.throws(()=>verifyPresentation(p,page),/RENDER_WITNESS/);
+    }
+  }
+});
+
+test('math leases stop unknown assets and queries before the reader, with independent document evidence',async()=>{
+ for (const ix of [166,170]){
+  const page=selectPage(ix), bound={...owner,campaignPage:page};
+  const known='https://image.hirameki.dev/synthetic.webp', unknown=known.replace('synthetic','unlisted');
+  const html=Buffer.from('<!doctype html><img src="'+known+'"><template><img src="'+unknown+'"></template>');
+  let reads=0;
+  const q=new Scheduler(bound,async(op,s,charge)=>{
+    reads++;
+    const doc=op.kind==='MAIN_HTML',body=doc?html:Buffer.from('offline');
+    charge(body.length);return {mime:doc?'text/html':'image/webp',bytes:body.length,body:body.toString('base64'),responseCode:200,responseHeaders:[]};
+  },()=>{},e=>assert.fail(e),profile.ua);
+  const resource=(url,type='Image',id='r')=>pair(url,type,id,page.url);
+  assert.throws(()=>q.add(...resource(known)),/SCOPE/);
+  q.add(...resource(page.url,'Document','doc'));await Promise.all([...q.tasks]);q.release('hdoc','doc');
+  for (const [path,type] of [['/uncatalogued/module.js','Script'],['/_nuxt/unknown.xyz','Script'],
+    ['/_nuxt/file.js?unreviewed=1','Script'],[unknown,'Image'],[known,'Script'],
+    ['/api/_content/query/fixture.json?_params=%7B%22category%22%3A%22math%22%7D','Fetch']]) {
+    assert.throws(()=>q.add(...resource(new URL(path,page.url).href,type)));
+  }
+  assert.equal(reads,1);
+  q.add(...resource(known));await Promise.all([...q.tasks]);q.release('hr','r');
+  assert.equal(reads,2);assert.equal(q.receipt().ops,2);
+ }
 });

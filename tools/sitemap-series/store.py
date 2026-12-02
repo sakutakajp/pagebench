@@ -42,7 +42,11 @@ def _validate_report(r,b,product):
         0<=r['markedPrefetch']<=obs['pauses'] and obs['complete_fonts']==obs['expected_fonts']<=obs['pauses'],'NETWORK_COVERAGE')
     from campaign import pinned
     expected=json.loads(pinned('plans/headings.json','ad0d042df225bd24527f78c56379d04e37dd9055397314f403b8504d3d4fbf17'))['records'][b['index']]
-    checked(r['presentation']==dict(template=expected['kind'],locale=target(b['index'])['locale'] if b['index'] else 'en',heading=expected['heading_sha256']),'WITNESS')
+    witness = dict(template=expected['kind'],locale=target(b['index'])['locale'] if b['index'] else 'en',heading=expected['heading_sha256'])
+    calculators = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}
+    if product == 'Chrome/158.0.8127.107' and b['index'] in calculators:
+        witness['calculator'] = calculators[b['index']]
+    checked(r['presentation']==witness,'WITNESS')
 def official_rows(blob,meta,expected):
     contracts = {
         'pagebench-staging-sitemap-pilot-v1': (PILOT_BRANCH, PILOT_PARENT, PILOT),

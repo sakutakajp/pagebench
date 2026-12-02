@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
 import {documentFor} from './target.mjs';
+import {classify} from './runtime/operations.mjs';
+import {isMath,mathResourceCheck} from './runtime/math-assets.mjs';
 import {htmlProof, renderProof} from './html.mjs';
 export function verifyPresentation(input, page) {
   const docs=input.operations.filter(o=>o.type==='Document');
@@ -11,6 +13,22 @@ export function verifyPresentation(input, page) {
   if(bytes.toString('base64')!==input.originalHTML || bytes.length!==docs[0].bytes ||
     row.length!==1 || row[0].documentBodyDigest!==createHash('sha256').update(bytes).digest('hex') ||
     !['reply','ack','response','terminal','disposed'].every(k=>row[0][k]===true))throw Error('DOCUMENT_DELIVERY');
+  if (isMath(page)) {
+    const check = mathResourceCheck(page,()=>bytes);
+    const starts = new Map();
+    for (const {method,params} of input.log) {
+      if (method !== 'Network.requestWillBeSent') continue;
+      if (starts.has(params.requestId)) throw Error('DOCUMENT_DELIVERY');
+      starts.set(params.requestId,params);
+    }
+    for (const op of input.operations) {
+      const event = starts.get(op.network);
+      if (!event || event.type !== op.type || event.request.url !== op.url ||
+          event.request.method !== op.method) throw Error('DOCUMENT_DELIVERY');
+      const kind = classify(event,op.type,page);
+      check({...op,kind});
+    }
+  }
   const h=htmlProof(page,bytes);
   return renderProof(page,h,input.existingDocument,input.headingGlyphs);
 }

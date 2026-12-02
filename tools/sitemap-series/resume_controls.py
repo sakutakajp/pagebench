@@ -38,7 +38,8 @@ def archive(states):
                     score=80,performance=.8,metrics=dict.fromkeys(store.METRICS,1),uaProfile=[300,800,6],
                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
-                    presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256']),
+                    presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+                                      calculator={166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[ix]),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
                     observed_starts=1,rum_refused=0))
@@ -75,7 +76,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,80)
+        self.assertEqual(remaining,79)
         self.assertEqual(s['runs']['46805938871']['states'],['STORED_READBACK'])
         latest=s['runs']['46808331715']
         self.assertEqual(latest['archive'],'9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815')
@@ -92,7 +93,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),106)
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),116)
         shard007=s['runs']['46827235164']
         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
@@ -101,12 +102,15 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard008['archive'],'2c57bc7fab119ac8909772190f5d96326efc2b9175056a4a8f6a4b7175f4f082')
         self.assertEqual(shard008['states'],['STORED_READBACK']*3+['FAILED']+['UNATTEMPTED']*10)
         self.assertEqual(shard008['selection'][:4],[148,149,150,151])
-        self.assertEqual(c.SELECTION,(152,153,154,155,156,157,159,160,161,162))
-        self.assertEqual(tuple(shard008['selection'][4:]),c.SELECTION)
+        shard009=s['runs']['46835494251']
+        self.assertEqual(shard009['archive'],'441ef467c7182958ecf97a3f2e5b611425ec07781995ee37d3936428c58f954b')
+        self.assertEqual(shard009['states'],['STORED_READBACK']*10)
+        self.assertEqual(c.SELECTION,(166,170))
+        self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),106)
+        self.assertEqual(len(scored),116)
         self.assertEqual(seen-scored,{1,4,147,151,205})
         self.assertFalse(set(c.SELECTION)&seen)
         for indices in ((147,),(151,),(158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
@@ -138,10 +142,10 @@ class Resume(unittest.TestCase):
         self.assertEqual(resume.summary(complete),(resume.summary(start)[0]-1,resume.summary(start)[1]|set(c.SELECTION),15))
         self.assertEqual(complete['runs']['46802329681']['states'][6],'FAILED')
         self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*N)
-        self.assertEqual(resume.propose(start,15),(127,*c.SELECTION,166,170))
+        self.assertEqual(resume.propose(start,15),(127,*c.SELECTION))
         proposed=resume.propose(complete,15)
         self.assertTrue(all(c.target(i)['sourceCandidates'] in [c.target(52)['sourceCandidates'],c.target(164)['sourceCandidates']] for i in proposed))
-        self.assertEqual(proposed,(127, 166, 170))
+        self.assertEqual(proposed,(127,))
         self.assertFalse(set(proposed)&{0,1,2,3,*c.SELECTION})
         # Exercise the full batch limit on 15 recorded same-template indices in a local model.
         next15=tuple(start['runs']['46810952118']['selection'])
@@ -168,6 +172,20 @@ class Resume(unittest.TestCase):
             self.assertEqual(resume.reconcile(saved,blob,meta,meta),saved)
         with self.assertRaises(ValueError):resume.propose(complete,16)
         with self.assertRaises(ValueError):resume.select(complete,c.SELECTION,'9999')
+
+    def test_each_signed_math_report_requires_its_own_witness(self):
+        blob,meta = archive(['SCORED_AWAITING_OFFICIAL']*N)
+        rows = store.official_rows(blob,meta,meta)
+        for row in rows:
+            report = store.validated(row)
+            witness = report['presentation']
+            bound = report['binding']
+            for fake in (None,'', 'PERCENTAGE_1000_AT_0' if row[1]==166 else 'DISCOUNT_1000_AT_0'):
+                altered = {k:v for k,v in witness.items() if k!='calculator'}
+                if fake is not None:
+                    altered['calculator'] = fake
+                with self.assertRaisesRegex(ValueError,'WITNESS'):
+                    store.validate_report(dict(report,presentation=altered),bound)
 
     def test_failed_retry_redirect_and_missing_archive(self):
         for failure in ('FAILED','REDIRECT_ONLY','UNCERTAIN'):

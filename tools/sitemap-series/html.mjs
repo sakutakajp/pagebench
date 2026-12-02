@@ -47,5 +47,9 @@ export function renderProof(page,html,dom,platformFonts) {
        platformFonts.every(f=>Number.isInteger(f.glyphCount)&&f.glyphCount>=0&&f.glyphCount<=1024&&
        typeof f.isCustomFont==='boolean'&&typeof f.postScriptName==='string'&&f.postScriptName.length>0) &&
        platformFonts.some(f=>f.glyphCount>0),'RENDER_GLYPHS');
-  return {template:expected[page.index].kind,locale:html.locale,heading:html.heading};
+  const proof = {template:expected[page.index].kind,locale:html.locale,heading:html.heading};
+  const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+  need(dom.calculator === calculator,'RENDER_WITNESS');
+  if (calculator) proof.calculator = calculator;
+  return proof;
 }

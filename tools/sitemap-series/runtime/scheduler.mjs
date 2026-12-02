@@ -7,11 +7,14 @@ import {styleHints} from './style-hints.mjs';
 import {outgoing as legacyOutgoing} from '../../module-parent/https.mjs';
 import {outgoing} from './https.mjs';
 import {documentFor} from '../target.mjs';
+import {mathResourceCheck} from './math-assets.mjs';
 export const faults='OP_TOTAL_LIMIT OP_ACTIVE_LIMIT CONNECTION_LIMIT PAUSE_TOTAL REQUEST_TOTAL HALF_TIMEOUT HALF_MEMORY QUEUE_MEMORY QUEUE_DEADLINE PERMIT_DEADLINE PERMIT_STATE PAIR_MESSAGE'.split(' ');
 export class Scheduler {
   constructor(owner,read,reply,fail,ua,now=()=>performance.now()){
     this.owner=owner;this.modules=new ModuleLedger();
+    this.checkMath=mathResourceCheck(owner.campaignPage,()=>this.styleDocument);
     this.ops=new Operations(owner,(op,signal,charge)=>{
+      this.checkMath(op);
       this.verifyStyle(op);
       const parent=this.modules.verifyAtRead(op);
       return read(op,signal,charge,parent);
@@ -28,6 +31,7 @@ export class Scheduler {
   add(start,pause,claim){
     check(!this.closed,'STOPPED');
     const op=verifyPair(start,pause,this.owner);
+    this.checkMath(op);
     this.verifyStyle(op);
     const parent=this.modules.admit(op,claim);
     if(this.owner.campaignPage)outgoing(op,this.ua,parent,this.owner.campaignPage);
