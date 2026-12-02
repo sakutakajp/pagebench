@@ -1,0 +1,73 @@
+name: Diagnose the closed visible fixture
+on:
+  push:
+    branches: [diag/nav196-visible-closed-once-20261202]
+permissions:
+  contents: read
+concurrency:
+  group: pagebench-staging-sitemap-series
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.repository_id == '1461221435' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/nav196-visible-closed-once-20261202' &&
+      github.run_attempt == 1 && github.event.created == true &&
+      github.event.forced == false && github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'measurement: bind nav196-visible-closed-once-20261202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Prepare signed fixed browser outside the measurement root
+        shell: bash
+        run: |
+          set -eu
+          if [[ -n "${HTTPS_PROXY:-}${https_proxy:-}${HTTP_PROXY:-}${http_proxy:-}${ALL_PROXY:-}${all_proxy:-}" ]]; then exit 1; fi
+          /usr/bin/python3 -IB tools/signed-stable/controls.py
+          /usr/bin/env -i PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/timeout 240 /usr/bin/python3 -IB tools/signed-stable/setup.py
+      - name: Closed local controls
+        run: /usr/bin/python3 -I -B tools/private-root-canary/controls.py
+      - name: Private mount controls
+        run: /usr/bin/python3 -I -B tools/private-run-view/controls.py
+      - name: Root-relative mount controls
+        run: /usr/bin/python3 -I -B tools/checked-view-write/controls.py
+      - name: Set up exact controller Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.19.0'
+          architecture: x64
+          check-latest: false
+          token: ''
+          cache: ''
+      - name: Install pinned Lighthouse on the controller
+        working-directory: tools/lighthouse-once
+        shell: bash
+        run: |
+          node -e "if (process.versions.node !== '22.19.0' || process.platform !== 'linux' || process.arch !== 'x64') process.exit(1)" || { echo NODE_VERSION; exit 1; }
+          controller_home="$(mktemp -d)"
+          trap 'rm -rf -- "$controller_home"' EXIT
+          env -i HOME="$controller_home" PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" npm ci --globalconfig=/dev/null --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null 2>&1 || { echo DEPENDENCY_SETUP; exit 1; }
+      - name: Check closed accounting, retirement and diagnostic controls
+        run: |
+          set -eu
+          for check in tools/ja-font-roles/budget_controls.py tools/loading-lifetime/close_controls.py tools/loading-lifetime/notice_controls.py tools/loading-lifetime/scope_controls.py tools/sitemap-series/unit_controls.py tools/sitemap-series/native_barrier_controls.py tools/sitemap-series/lifecycle_controls.py tools/navigation-performance/tests/diagnostic.py; do
+            /usr/bin/python3 -IB "$check" >/dev/null 2>&1 || { echo CLOSED_CONTROLS; exit 1; }
+          done
+          node --test tools/navigation-performance/fixture.test.mjs >/dev/null 2>&1 || { echo FIXTURE_CONTROLS; exit 1; }
+      - name: Four native closed controls
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -IB tools/navigation-performance/diagnose.py --closed
+      - name: Observe the visible memory fixture
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -IB tools/navigation-performance/diagnose.py --visible

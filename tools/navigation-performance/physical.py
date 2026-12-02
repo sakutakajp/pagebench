@@ -32,7 +32,8 @@ def run():
     private(folder/'closed.json',data(physical_record(g)))
     return 0
 
-def one(name):
+def one(name, diagnostic=None):
+    c.checked(diagnostic is None or name == "visible", "ARGS")
     c.checked(name in CASES and sys.argv[1:]==['--fixture',name],'ARGS')
     # Select an immutable stage_config for the inherited wire only. No stage capability
     # exists here. The OS process argv is --fixture, which the HTTPS broker rejects.
@@ -43,7 +44,8 @@ def one(name):
     from signed_runtime import configure
     configure(cold.prior)
     svc=cold.prior.service
-    release.scope(svc);svc.admission()
+    (release.scope if diagnostic is None else diagnostic.scope)(svc)
+    svc.admission()
     g=cold.prior.identity()
     c.checked(json.loads((trusted_dir(g['run'])/'closed.json').read_bytes())==basic(g),'CLOSED')
     class Memory(cold.ModuleLive):
@@ -58,6 +60,10 @@ def one(name):
     row=svc.receipt();watch=UnitWatch();created=[]
     def create(*args):
         w=View(*args);w.witness='OTHER_FETCH';w.expected_binary=cold.prior.BINARY
+        if diagnostic is not None:
+            status, script = node('diagnostic-expression.mjs')
+            c.checked(status == 0 and 0 < len(script) < 65536, 'RENDER_WITNESS')
+            w.nav_script = script.decode()
         w.unit_watch=watch;watch.manager=w.child;created.append(w);return w
     svc.Wire=create
     timeout=None
@@ -66,14 +72,20 @@ def one(name):
         timeout=e
         raise
     finally:unit=watch.snapshot(row,timeout)
+    if diagnostic is not None:
+        diagnostic.capture(row, created, cold.DOC)
     c.checked(verified_wait(unit) and len(created)==1,'CLEANUP')
-    w=created[0];proof(row,w);cold.confirm_notice(row)
+    w=created[0]
+    proof(row,w);cold.confirm_notice(row)
+    if diagnostic is not None: diagnostic.site = 'CONTROL'
     c.checked(w.nav_evaluations==1 and c.completed_retirement({'clean':True,'retirement':c.retirement_facts(row)}) and
               row['reads']==2 and not row['cdp_denied'] and w.presentation.get('closedModule') is True,'PHYSICAL')
     reading=w.presentation['closedNav']
     if name in ('visible','inertCopy','unpainted'):
+        if diagnostic is not None: diagnostic.site = 'READ'
         c.checked(reading['state']=='READ' and reading['documentURL']==cold.DOC,'PHYSICAL')
         a=w.artifacts
+        if diagnostic is not None: diagnostic.site = 'PIXEL'
         status,out=node('closed-paint.mjs',body=data(dict(trace=a['trace'],frame=a['frame'],loader=a['loader'],view=reading['navigationView'])))
         c.checked(status==0 and out==(b'REJECT' if name=='unpainted' else b'PAINT'),'PHYSICAL_PAINT')
     else:c.checked(reading=={'state':'REJECT'},'PHYSICAL_REJECT')

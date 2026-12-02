@@ -1,0 +1,7 @@
+{
+  ".github/workflows/nav196-visible-closed-once.yml": "d5a52d4df732a573252df6c6183721cdefc9a02e2f45c9736a5ccb9b0999efb3",
+  "tools/navigation-performance/diagnose.py": "a09aa89f0665d3a788211ef414535d999a296d1a163f6cd5a16c22771548d136",
+  "tools/navigation-performance/diagnostic-expression.mjs": "d3dae020aadce25cd09a096f6ed6ca461d0e1257cea6077425fce714b039fbc8",
+  "tools/navigation-performance/physical.py": "98dd328338f524110214c6c28c9a45ad38339f02669ef285d4466e535362a792",
+  "tools/navigation-performance/tests/diagnostic.py": "c20038aeab8c658ac91f0255caf8251722b7c0d5aff3d1aeed78d132e73f93f1"
+}
