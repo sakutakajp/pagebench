@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'fc4172b9f07dc4aba7fdfe5bbdf872f3dceb5891d2d78bf79e9fcc33f2ba78ce'
+HISTORY_PIN = '488281dcb7ffc6849161097aec662b7ff9ba43cedd9e522844cd6a87784e0b2b'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
