@@ -30,6 +30,7 @@ def auditor(mode, data=None):
     return answer
 
 class Single(Wire):
+    expected_product = "Chrome/158.0.8127.36"
     role=None
     def __init__(self,child,receipt,known):
         super().__init__(child,receipt)
@@ -186,7 +187,7 @@ class Single(Wire):
     def bind(self):
         a=self.owner
         v=self.call("Browser.getVersion")
-        require(v.get("product")=="Chrome/158.0.8127.36" and v.get("protocolVersion")=="1.3","VERSION")
+        require(v.get("product")==self.expected_product and v.get("protocolVersion")=="1.3","VERSION")
         self.r["chrome"]=v["product"];self.host_ua=v["userAgent"]
         root=self.call("Target.getTargetInfo")["targetInfo"]
         require(root.get("type")=="browser" and ident(root.get("targetId")),"ROOT")

@@ -23,9 +23,12 @@ def unique(pairs):
 def parse(raw):return json.loads(raw,object_pairs_hook=unique)
 def hash_blob(x):return sha256(x).hexdigest()
 def validate_report(r,b):
+    return _validate_report(r,b,'Chrome/158.0.8127.36')
+
+def _validate_report(r,b,product):
     checked(set(r)==set('binding settings score performance metrics observations uaProfile lighthouse chrome presentation markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split()),'REPORT_SCHEMA')
     checked(r['binding']==b and r['clean'] is True and r['settings']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and r['uaProfile']==[300,800,6] and
-            r['chrome']=='Chrome/158.0.8127.36' and r['lighthouse']=='13.6.0','METHOD')
+            r['chrome']==product and r['lighthouse']=='13.6.0','METHOD')
     checked(type(r['score']) is int and type(r['performance']) in (float,int) and 0<=r['performance']<=1 and r['score']==math.floor(r['performance']*100+.5),'SCORE')
     checked(set(r['metrics'])==METRICS and all(type(x) in (int,float) and math.isfinite(x) and x>=0 for x in r['metrics'].values()),'METRICS')
     checked(all(type(r[k]) is str and re.fullmatch('[a-f0-9]{64}',r[k]) for k in ('traceSha256','logSha256')),'TRACE')
@@ -45,8 +48,11 @@ def official_rows(blob,meta,expected):
         'pagebench-staging-sitemap-pilot-v1': (PILOT_BRANCH, PILOT_PARENT, PILOT),
         'pagebench-staging-sitemap-spin-diagnostic-v1': ('diag/sitemap-refused-style-once-20261201','e75f377e79da75e445dd000c3ca15fa805c12462',(1,)),
         'pagebench-staging-sitemap-ja-small-v1': ('diag/sitemap-ja-small-once-20261202','219ab06a997e45a383d9dba83d748064385073d9',(4,51,195,205)),
-        'pagebench-staging-sitemap-ja-novel-text-v1': (BRANCH, PARENT, SELECTION),
+        'pagebench-staging-sitemap-ja-novel-text-v1': ('diag/sitemap-ja-novel-text-once-20261202','0205ff467500820c317bd9566d839fec4fac85d6',SELECTION),
     }
+    return _official_rows(blob,meta,expected,contracts,SERIES,binding,validate_report)
+
+def _official_rows(blob,meta,expected,contracts,series,bind,validate):
     checked(meta.get('namespace') in contracts, 'OFFICIAL')
     branch, parent, selection = contracts[meta['namespace']]
     # expected must be a separately authenticated official run/job/artifact release pin.
@@ -60,14 +66,14 @@ def official_rows(blob,meta,expected):
     with ZipFile(io.BytesIO(blob)) as z:
         files=z.infolist();names=[m.filename for m in files];req={'coverage.json',*(f'{i:03d}-1.json' for i in selection)}
         checked(len(names)==len(set(names)) and 'coverage.json' in names and set(names)<=req and all(0<m.file_size<=(131072 if m.filename=='coverage.json' else 16384) and not m.flag_bits&1 and m.compress_type in (ZIP_STORED,ZIP_DEFLATED) for m in files),'MEMBERS')
-        cover=parse(z.read('coverage.json'));checked(set(cover)=={'plan','series','run','head','outcomes'} and cover['plan']==PLAN and cover['series']==SERIES and cover['head']==meta['sha'] and cover['run']==meta['run'] and len(cover['outcomes'])==len(selection),'COVERAGE')
+        cover=parse(z.read('coverage.json'));checked(set(cover)=={'plan','series','run','head','outcomes'} and cover['plan']==PLAN and cover['series']==series and cover['head']==meta['sha'] and cover['run']==meta['run'] and len(cover['outcomes'])==len(selection),'COVERAGE')
         outcomes=cover['outcomes']
         checked(all(isinstance(o,dict) and o.get('index')==i and o.get('state') in
             ('SCORED_AWAITING_OFFICIAL','REDIRECT_ONLY','FAILED','UNCERTAIN','UNATTEMPTED') for i,o in zip(selection,outcomes)),'OUTCOME')
         stopped=False
         for o in outcomes:
             checked(not stopped or o['state']=='UNATTEMPTED','NON_SERIAL')
-            if meta['namespace'] in ('pagebench-staging-sitemap-ja-small-v1','pagebench-staging-sitemap-ja-novel-text-v1'):
+            if selection != PILOT and len(selection)>1:
                 if o['state']=='UNATTEMPTED':
                     checked(set(o)=={'index','state','reason'} and o['reason'] in ('RETIREMENT_HOLD','DEADLINE'),'UNATTEMPTED')
                 if o['state']=='REDIRECT_ONLY':
@@ -96,7 +102,7 @@ def official_rows(blob,meta,expected):
                 checked(completed_retirement(out), 'RETIREMENT')
                 expected_outcome['retirement'] = out['retirement']
             checked(out==expected_outcome,'OUTCOME')
-            validate_report(r,binding(ix,meta['run'],meta['sha']))
+            validate(r,bind(ix,meta['run'],meta['sha']))
             rows.append((PLAN,ix,meta['run'],1,sha,meta['digest'],meta['id'],meta['job'],raw.decode()))
     return rows
 # One row per statement, including a full read before any insert and a separate readback.

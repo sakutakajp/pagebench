@@ -50,26 +50,14 @@ def package_file(root, src, expected):
     return put(root, src, data, src.name in ("chrome", "chrome_crashpad_handler"))
 
 
-def build(root, native, evidence):
+def build(root, native, evidence, browser_assets=None):
+    if browser_assets is None:
+        browser_assets = installed_assets
     root.mkdir(mode=0o755)
     root.chmod(0o755)
     for name in ("work", "tmp", "proc", "dev", "sys", "run/host", "etc", "home", "root", "var/tmp"):
         (root / name).mkdir(parents=True, exist_ok=True)
-    if not PKG.is_file() or PKG.is_symlink() or PKG.stat().st_uid != 0 or PKG.stat().st_mode & 0o022:
-        raise Stop("PACKAGE_DATABASE")
-    sums = dict((path, md5) for md5, path in (s.split(None, 1) for s in PKG.read_text().splitlines()))
-    elfs = []
-    for name in ASSETS + OPTIONAL:
-        src = CHROME / name
-        checksum = sums.get(str(src).lstrip("/"))
-        if checksum is None and name in OPTIONAL and not src.exists():
-            continue
-        if not checksum:
-            raise Stop("PACKAGE_ASSET")
-        dest = package_file(root, src, checksum)
-        with dest.open("rb") as file:
-            if file.read(4) == b"\x7fELF":
-                elfs.append(dest)
+    elfs = browser_assets(root)
     put(root, Path("/canary"), native.read_bytes(), True)
     put(root, Path("/boundary"), evidence.encode("ascii"))
     put(root, Path("/usr/lib/os-release"), b'ID=ubuntu\nVERSION_ID="24.04"\n')
@@ -131,3 +119,22 @@ def elf_closure(root, elfs, *, owner=0):
                               capture_output=True, timeout=6, check=True).stdout.decode("ascii")
         for name in NEEDED.findall(info):
             library(name)
+
+
+def installed_assets(root):
+    if not PKG.is_file() or PKG.is_symlink() or PKG.stat().st_uid != 0 or PKG.stat().st_mode & 0o022:
+        raise Stop("PACKAGE_DATABASE")
+    sums = dict((path, md5) for md5, path in (s.split(None, 1) for s in PKG.read_text().splitlines()))
+    elfs = []
+    for name in ASSETS + OPTIONAL:
+        src = CHROME / name
+        checksum = sums.get(str(src).lstrip("/"))
+        if checksum is None and name in OPTIONAL and not src.exists():
+            continue
+        if not checksum:
+            raise Stop("PACKAGE_ASSET")
+        dest = package_file(root, src, checksum)
+        with dest.open("rb") as file:
+            if file.read(4) == b"\x7fELF":
+                elfs.append(dest)
+    return elfs

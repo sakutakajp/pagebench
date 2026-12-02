@@ -1,3 +1,4 @@
+import {browser} from '../signed-stable/profile.mjs';
 // Offline auditor. No browser connection and no navigation API.
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
@@ -19,7 +20,7 @@ const screen=defaultSettings.screenEmulation;
 // The controller checks this exact browser version natively before applying them.
 const plans=[];
 await emulate({sendCommand:async(method,params)=>{
-  if(method==='Browser.getVersion')return {product:'Chrome/158.0.8127.36'};
+  if(method==='Browser.getVersion')return {product:browser.product};
   plans.push({method,params});return {};
 }},defaultSettings);
 export const profile={categories:traceCategories,plans,ua:plans[0].params.userAgent,

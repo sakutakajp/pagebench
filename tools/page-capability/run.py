@@ -29,6 +29,7 @@ SUBJECT = "diagnostic: verify a single closed page capability (20261130)"
 WF = ".github/workflows/page-capability-closed-once-20261130.yml"
 DIR = "tools/page-capability/"
 UNIT = "pagebench-page-capability-once.service"
+EXPECTED_ELF = "08d5a3fba3197010b28113da201bd31a49b4439619dbf558f8040e4015c787bb"
 BINARY = "/opt/google/chrome/chrome"
 MARK = "/tmp/pb-stock-isolation-canary.sock"
 CG = Path("/sys/fs/cgroup/system.slice") / UNIT
@@ -269,7 +270,7 @@ def exercise(r):
         except OSError:
             raise Stop("MASK_REFERENCE") from None
         binary=build(root,helper,evidence)
-        if binary != "08d5a3fba3197010b28113da201bd31a49b4439619dbf558f8040e4015c787bb":
+        if binary != EXPECTED_ELF:
             raise Stop("BINARY_PIN")
         r["binary"]=binary
         try:

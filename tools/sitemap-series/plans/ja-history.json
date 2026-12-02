@@ -71,6 +71,19 @@
       "states": [
         "FAILED"
       ]
+    },
+    "46771060216": {
+      "archive": null,
+      "head": "49e63bac4003928057fab37dc9a4e82c4962c6ef",
+      "kind": "PRE_STAGE_BINARY_PIN",
+      "selection": [
+        205,
+        195
+      ],
+      "states": [
+        "UNATTEMPTED",
+        "UNATTEMPTED"
+      ]
     }
   }
 }

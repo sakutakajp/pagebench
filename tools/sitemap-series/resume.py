@@ -6,11 +6,11 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'cb29418813a5b7d18aa031d80e18475667d1665b65408a45c6a94654541399a2'
+HISTORY_PIN = 'bbcaa87c155b3967c563bba469cc5a23368f297dd41f86676806a2a02f734ed8'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
-NAMESPACE = 'pagebench-staging-sitemap-ja-novel-text-v1'
+NAMESPACE = 'pagebench-staging-sitemap-ja-stable107-v2'
 
 
 def history():
@@ -32,7 +32,9 @@ def summary(snapshot):
                 all(type(i) is int and 0 <= i < 213 for i in selection) and
                 len(set(selection)) == len(selection), 'HISTORY_INDEX')
         checked(all(s in OBSERVED | {'UNATTEMPTED'} for s in states), 'HISTORY_STATE')
-        checked(record['kind'] in {'LEGACY','JA_BATCH','NO_ARCHIVE','IN_PROGRESS'}, 'HISTORY_KIND')
+        checked(record['kind'] in {'LEGACY','JA_BATCH','NO_ARCHIVE','IN_PROGRESS','PRE_STAGE_BINARY_PIN'}, 'HISTORY_KIND')
+        if record['kind'] == 'PRE_STAGE_BINARY_PIN':
+            checked(run == '46771060216' and record['head'] == '49e63bac4003928057fab37dc9a4e82c4962c6ef' and selection == [205,195] and states == ['UNATTEMPTED']*2 and record['archive'] is None,'UNKNOWN_COVERAGE')
         if record['kind'] == 'JA_BATCH':
             checked(isinstance(record['archive'], str) and re.fullmatch('[a-f0-9]{64}', record['archive']), 'ARCHIVE_PIN')
             if 4 <= len(states) <= 5 and all(s in SCORED for s in states):
@@ -71,7 +73,7 @@ def observed_run(snapshot, run, record):
 
 
 def reconcile(snapshot, blob, meta, independent_pin):
-    from store import official_rows, parse
+    from signed_store import official_rows, parse
     checked(meta.get('namespace')==NAMESPACE, 'BATCH_NAMESPACE')
     rows = official_rows(blob,meta,independent_pin)
     with ZipFile(io.BytesIO(blob)) as archive:
@@ -91,7 +93,7 @@ def reconcile(snapshot, blob, meta, independent_pin):
 
 
 def confirm_storage(snapshot, blob, meta, pin, readonly_db, index):
-    from store import official_rows, readback
+    from signed_store import official_rows, readback
     updated = reconcile(snapshot,blob,meta,pin)
     rows = [r for r in official_rows(blob,meta,pin) if r[1]==index]
     checked(len(rows)==1,'NO_VERIFIED_SCORE')

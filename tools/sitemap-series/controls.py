@@ -38,12 +38,16 @@ class Entry(unittest.TestCase):
                 GITHUB_EVENT_NAME='push',GITHUB_RUN_ATTEMPT='1',GITHUB_ACTIONS='true',PB_HOSTED='github-hosted',RUNNER_OS='Linux',
                 RUNNER_ARCH='X64',GITHUB_EVENT_PATH=str(event),GITHUB_RUN_ID=run,GITHUB_JOB='staging',RUNNER_TEMP=z,PB_SEALED_OWNER_CHECK='1')
             folder=Path(z)/('pagebench-staging-'+run);folder.mkdir()
-            closed=dict(head=head,run=run,attempt=1,job='staging',closed=True,pairWitness='OTHER_FETCH',inlineControl='CLOSED_JA_FONT_ROLES_AND_ENDPOINT')
+            closed=dict(**c.IDENTITY,head=head,run=run,attempt=1,job='staging',closed=True,pairWitness='OTHER_FETCH',inlineControl='CLOSED_JA_FONT_ROLES_AND_ENDPOINT')
+            # The real pilot entry must stop before a page lease when the native proof is missing.
+            no_native=subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--pilot'],env=env,capture_output=True)
+            self.assertNotEqual(no_native.returncode,0)
+            self.assertFalse(any(folder.glob('lease-*')))
             (folder/'closed.json').write_bytes(data(closed))
             (folder/'jit.json').write_bytes(data(dict(closed,issued=int(time.time()*1000))))
             (folder/'consumed').write_bytes(b'1')
             for ix in c.SELECTION:
-                lease=dict(binding=c.binding(ix,run,head),issued=int(time.time()),closed=True,jit=True)
+                lease=dict(binding=c.signed_binding(ix,run,head),issued=int(time.time()),closed=True,jit=True)
                 invoke=lambda:subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(ix)],env=env,capture_output=True)
                 for value in (dict(lease,issued=0),dict(lease,binding=c.binding(3,run,head)),dict(lease,jit=False)):
                     (folder/f'lease-{ix}').write_bytes(data(value));self.assertNotEqual(invoke().returncode,0)

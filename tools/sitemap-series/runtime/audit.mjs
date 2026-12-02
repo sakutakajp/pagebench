@@ -1,3 +1,4 @@
+import {browser} from '../../signed-stable/profile.mjs';
 import {verifyPresentation} from '../presentation.mjs';
 import {documentFor} from '../target.mjs';
 // Offline auditor. No browser connection and no navigation API.
@@ -24,7 +25,7 @@ const screen=defaultSettings.screenEmulation;
 // The controller checks this exact browser version natively before applying them.
 const plans=[];
 await emulate({sendCommand:async(method,params)=>{
-  if(method==='Browser.getVersion')return {product:'Chrome/158.0.8127.36'};
+  if(method==='Browser.getVersion')return {product:browser.product};
   plans.push({method,params});return {};
 }},defaultSettings);
 export const profile={categories:traceCategories,plans,ua:plans[0].params.userAgent,
@@ -34,6 +35,10 @@ const config={extends:'lighthouse:default',settings:{...SETTINGS,output:'json'}}
 const resolved=await initializeConfig('navigation',config,{name:'Single navigation'});
 export const settingsDigest=digest(resolved.resolvedConfig.settings);
 export async function audit(p,page){
+  const b=p.browserProof;
+  check(b && Object.keys(b).sort().join(',')==='binary,product,profile' &&
+    b.product===browser.product && b.binary===browser.binary &&
+    b.profile===browser.series,'AUDIT_INPUT');
   const doc=documentFor(page);
   const {trace,log,frame,loader,hostUA,hostDPR,fetchTime}=p;
   check(typeof frame==='string' && frame && typeof loader==='string' && loader &&
@@ -71,7 +76,7 @@ export async function audit(p,page){
   }
   check(digest(r.configSettings)===settingsDigest,'LH_REPORT');
   return {version:r.lighthouseVersion,performance:perf.score,metrics,observations,
-    settingsDigest,presentation,
-    profile:'STAGING_BROKERED_MOBILE_SITEMAP_TEMPLATE_V1',rttMs:th.rttMs,throughputKbps:th.throughputKbps,
+    settingsDigest,presentation,browserProof:b,
+    profile:browser.series,rttMs:th.rttMs,throughputKbps:th.throughputKbps,
     cpuSlowdownMultiplier:th.cpuSlowdownMultiplier,traceFrameMatched:true};
 }

@@ -11,10 +11,10 @@ PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
 SELECTION=(205,195)
-PARENT='0205ff467500820c317bd9566d839fec4fac85d6'
-BRANCH='diag/sitemap-ja-novel-text-once-20261202'
+PARENT='49e63bac4003928057fab37dc9a4e82c4962c6ef'
+BRANCH='diag/sitemap-signed107-ja-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: run frozen Japanese novel and text pages sequentially'
+SUBJECT='measurement: use signed stable 107 for two frozen Japanese pages'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -43,6 +43,12 @@ def binding(index,run,head):
     return dict(series=SERIES,manifest=MANIFEST,plan=PLAN,rawSitemap=XML,index=index,target=row['target'],
                 source_template=row['sourceCandidates'][0]['blob'],attempt=1,run=run,head=head)
 
+
+from signed_runtime import PROFILE, IDENTITY
+
+def signed_binding(index,run,head):
+    return {**binding(index,run,head), "series": PROFILE["series"], "packageSha256": PROFILE["package"],
+            "assetsSha256": PROFILE["assets"], **IDENTITY}
 
 def retirement_facts(row):
     shutdown = row.get('shutdown') or {}
@@ -88,24 +94,59 @@ def install_launch_check(service):
                 git("show", "-s", "--format=%s") != SUBJECT or
                 git("status", "--porcelain", "--untracked-files=all")):
             raise service.Stop("ADMISSION")
-        directory = "tools/sitemap-series/"
-        changes = {WORKFLOW} | {directory + name for name in (
-            "campaign.py", "jit.mjs", "jit.test.mjs", "broker.mjs",
-            "controls.py", "resume.py", "resume_controls.py", "plans/ja-history.json", "store.py")}
-        pinfile = directory + "pins.json"
-        raw = git("diff", "--raw", "--no-renames", PARENT, "HEAD").splitlines()
+        pinfile = "tools/sitemap-series/pins.json"
+        previous = json.loads(git("show", PARENT + ":" + pinfile))
+        current = json.loads(Path(pinfile).read_bytes())
+        expected = (
+            '.github/workflows/sitemap-bound-pilot-once-20261201.yml',
+            'tools/foreign-event/controls.py',
+            'tools/ja-font-roles/audit.mjs',
+            'tools/loading-lifetime/closed_producer.py',
+            'tools/loading-lifetime/protocol.py',
+            'tools/page-capability/run.py',
+            'tools/private-root-canary/runtime.py',
+            'tools/quoted-source/fixture_checks.py',
+            'tools/quoted-source/stage-audit.mjs',
+            'tools/signed-stable/InRelease',
+            'tools/signed-stable/Packages.gz',
+            'tools/signed-stable/controls.py',
+            'tools/signed-stable/google.gpg',
+            'tools/signed-stable/profile.json',
+            'tools/signed-stable/profile.mjs',
+            'tools/signed-stable/runtime-assets.json',
+            'tools/signed-stable/setup.py',
+            'tools/signed-stable/verify.py',
+            'tools/single-page-audit/audit.mjs',
+            'tools/single-page-audit/single.py',
+            'tools/sitemap-series/broker.mjs',
+            'tools/sitemap-series/campaign.py',
+            'tools/sitemap-series/controls.py',
+            'tools/sitemap-series/jit.mjs',
+            'tools/sitemap-series/jit.test.mjs',
+            'tools/sitemap-series/native/cold.py',
+            'tools/sitemap-series/native_closed.py',
+            'tools/sitemap-series/plans/ja-history.json',
+            'tools/sitemap-series/resume.py',
+            'tools/sitemap-series/resume_controls.py',
+            'tools/sitemap-series/runner.py',
+            'tools/sitemap-series/runtime/audit.mjs',
+            'tools/sitemap-series/runtime/measure.test.mjs',
+            'tools/sitemap-series/signed_runtime.py',
+            'tools/sitemap-series/signed_store.py',
+            'tools/sitemap-series/store.py',
+        )
+        changes = set(expected)
+        if (current.keys() != previous.keys() | changes or
+                {k for k in current if previous.get(k) != current[k]} != changes or
+                any(digest(Path(n).read_bytes()) != h for n,h in current.items())):
+            raise service.Stop("ADMISSION")
         paths = set()
-        for row in raw:
-            meta, name = row.split("\t")
-            before, after, _, _, status = meta.split()
-            if (before, after, status) != (":100644", "100644", "M"):
+        for row in git("diff","--raw","--no-renames",PARENT,"HEAD").splitlines():
+            meta,name = row.split("\t")
+            before,after,_,_,status = meta.split()
+            if (before,after,status) not in ((":100644","100644","M"),(":000000","100644","A")):
                 raise service.Stop("ADMISSION")
             paths.add(name)
-        current = json.loads(Path(pinfile).read_bytes())
-        previous = json.loads(git("show", PARENT + ":" + pinfile))
-        if (paths != changes | {pinfile} or current.keys() != previous.keys() or
-                {n for n in previous if current[n] != previous[n]} != changes or
-                any(digest(Path(n).read_bytes()) != h for n, h in current.items())):
+        if paths != changes | {pinfile}:
             raise service.Stop("ADMISSION")
-
     service.admission = admission

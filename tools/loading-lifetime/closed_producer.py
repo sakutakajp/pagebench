@@ -39,10 +39,13 @@ from pair_facts import PY_FAULTS, JS_FAULTS
 STOPS={'FONT_ROLE','FONT_FILE','STYLE_DOCUMENT','STYLE_HINT','STYLE_MIME'}|closed.collector.LABELS|PY_FAULTS|JS_FAULTS|set("RUM_PROOF QUEUE_VISUAL LOCAL_OBSERVATION LOCAL_RENDER LOCAL_COMPLETION LOCAL_FIXTURE OP_TOTAL_LIMIT OP_ACTIVE_LIMIT FIRST_PREFETCH_PROOF BURST_PREFETCH_PROOF BURST_PROOF EXTRA_UNBOUND PAUSE_TOTAL REQUEST_TOTAL HALF_TIMEOUT HALF_MEMORY QUEUE_MEMORY QUEUE_DEADLINE PERMIT_DEADLINE PERMIT_STATE PAIR_MESSAGE DUPLICATE_MEMBER HEADER_DUPLICATE HEADER_SYNTAX HEADER_AUTHORITY HEADER_PURPOSE HEADER_SHAPE HEADER_COVERAGE ARGS READBACK JIT EXPIRED CONSUMED BIND VISIBLE REQUEST BODY METHOD REDIRECT MIME TLS HEADERS DNS STOPPED ORIGIN BEACON OWNER FRAME PAIR REPLAY LIMIT NAVIGATION CANCELLED BYTES RESPONSE_HEADERS ENCODING HTTP_STATUS HOP_HEADERS TRUNCATED REFERER UA UPGRADE TRANSPORT CONNECTION_LIMIT CREDENTIAL SCOPE CLEANUP NETWORK_GAP RESPONSE UNMATCHED BROKER_BIND BROKER_CLEANUP BROKER_IO BROKER_LIMIT PAGE_ERROR TRACE_BIND CLOSE_STATE CLOSE_UNSETTLED CLOSE_EVENT".split())
 PROFILE_DIGEST=hashlib.sha256((HERE.parent/'ja-font-roles/profile.json').read_bytes()).hexdigest()
 
+PRODUCT = "Chrome/158.0.8127.36"
+IDENTITY = {}
+
 def identity():
     run=os.environ.get('GITHUB_RUN_ID','')
     require(re.fullmatch('[1-9][0-9]{0,14}',run) and os.environ.get('GITHUB_JOB')=='staging','ADMISSION')
-    return {'run':run,'head':os.environ['GITHUB_SHA'],'attempt':1,'job':'staging','closed':True}
+    return {'run':run,'head':os.environ['GITHUB_SHA'],'attempt':1,'job':'staging','closed':True,**IDENTITY}
 
 def private_write(path,body):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
@@ -56,7 +59,7 @@ def require_prefetch_views(views):
 def valid_closed(result):
     p,m=result['probe'],result['measurement']
     for row in (p,m):
-        require(row['binary']==BINARY and row['chrome']=='Chrome/158.0.8127.36' and
+        require(row['binary']==BINARY and row['chrome']==PRODUCT and
                 all(row[k] is True for k in ('inside_boundary','page_bound','clean_protocol','unit_collected','root_removed'))
                 and row['unit_exit']=='CLEAN' and row['shutdown']['eof'] and not any(row['paths'].values()),'PROCESS_BARRIER')
     require(p['renderer_sandbox'] and not p['reads'] and m['trace_closed'] and m['trace_bytes']>0 and
@@ -97,7 +100,7 @@ def artifact(row,report,art,scope):
             and all(type(o.get(k)) is int and o[k]==v for k,v in {'rum_refused':1,'rum_fail_writes':1,'rum_fail_acks':1,'rum_failed_terminals':1,'rum_broker_ops':0,'rum_http_responses':0}.items()),'REPORT_BOUNDARY')
     require(all(row[k] is True for k in ('inside_boundary','page_bound','rendered','custom_font','trace_closed',
             'clean_protocol','unit_collected','root_removed','source_closed','source_removed')) and row['unit_exit']=='CLEAN'
-            and row['shutdown']['eof'] and row['binary']==BINARY and row['chrome']=='Chrome/158.0.8127.36'
+            and row['shutdown']['eof'] and row['binary']==BINARY and row['chrome']==PRODUCT
             and row['trace_bytes']>0 and row['paths']=={'fixed':1,'redacted':0,'missing':0} and row['cdp_denied']==1
             and t.get('rumCounts')==dict(start=1,pause=1,ack=1,terminal=1) and t.get('endpointProof')=='OWNED_EXACT_ENDPOINT_FAILURE'
             and t['brokerClosed'] and t['denials']==[] and t['http']==t['ack']==t['finished']==row['reads']==n and row['pauses']==n+1

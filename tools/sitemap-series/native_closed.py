@@ -14,6 +14,8 @@ sys.path.insert(1, str(HERE.parent / 'private-root-canary'))
 import protocol
 sys.path.pop(1)
 import closed_producer as producer
+from signed_runtime import IDENTITY
+producer.IDENTITY = IDENTITY.copy()
 from campaign import install_launch_check
 install_launch_check(producer.service)
 sys.path.append(str(HERE.parent / "foreign-event"))
@@ -29,8 +31,8 @@ from fourth import Fourth, Staged, fourth_gate
 
 def main():
     service = producer.service
-    from font_roles import build_root
-    service.build = build_root
+    from signed_runtime import configure
+    configure(producer)
     service.HERE=CAMPAIGN
     service.DIR='tools/sitemap-series/'
     service.BRANCH,service.PARENT,service.SUBJECT,service.WF=BRANCH,PARENT,SUBJECT,WORKFLOW

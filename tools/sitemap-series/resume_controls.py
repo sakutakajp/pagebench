@@ -17,7 +17,7 @@ import campaign as c
 import coordinator
 import resume
 import runner
-import store
+import signed_store as store
 
 FIELDS=('protocol','dispose','eof','broker','unit','root')
 RUN='1234567'
@@ -33,9 +33,9 @@ def archive(states):
             o={'index':ix,'state':state}
             if state=='SCORED_AWAITING_OFFICIAL':
                 h=headings[ix]
-                r=dict(binding=c.binding(ix,RUN,HEAD),settings='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84',
+                r=dict(binding=c.signed_binding(ix,RUN,HEAD),settings='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84',
                     score=80,performance=.8,metrics=dict.fromkeys(store.METRICS,1),uaProfile=[300,800,6],
-                    lighthouse='13.6.0',chrome='Chrome/158.0.8127.36',clean=True,markedPrefetch=0,
+                    lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256']),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
@@ -48,7 +48,7 @@ def archive(states):
             if state=='FAILED':o.update(first='ORIGIN',clean=False)
             if state=='REDIRECT_ONLY':o.update(redirect=dict(source=ix,status=302,destination=3,relation='SAME_ORIGIN_MEMBER',measured=False),clean=False)
             out.append(o)
-        z.writestr('coverage.json',runner.data(dict(plan=c.PLAN,series=c.SERIES,run=RUN,head=HEAD,outcomes=out)))
+        z.writestr('coverage.json',runner.data(dict(plan=c.PLAN,series=c.PROFILE['series'],run=RUN,head=HEAD,outcomes=out)))
     blob=buf.getvalue()
     complete=all(o['state']=='SCORED_AWAITING_OFFICIAL' for o in out)
     meta=dict(repoId=1461221435,repo='sakutakajp/pagebench',attempt=1,ref='refs/heads/'+c.BRANCH,
@@ -66,7 +66,7 @@ def metadata(status):
 class Resume(unittest.TestCase):
     def test_frozen_bootstrap(self):
         s=resume.history()
-        self.assertEqual(resume.summary(s),(95,{1,3,4},5))
+        self.assertEqual(resume.summary(s),(94,{1,3,4},5))
         self.assertEqual(resume.select(s,c.SELECTION,RUN),(205,195))
         for vals in [(3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
@@ -79,7 +79,7 @@ class Resume(unittest.TestCase):
         start=resume.history()
         m=metadata('in_progress')
         busy=resume.official_attempt(start,m,m)
-        self.assertEqual(resume.summary(busy)[0],94)
+        self.assertEqual(resume.summary(busy)[0],93)
         self.assertEqual(resume.official_attempt(busy,m,m),busy)
         with self.assertRaises(ValueError):resume.propose(busy,1)
         bad=dict(m,sha='b'*40)
@@ -91,7 +91,7 @@ class Resume(unittest.TestCase):
         with self.assertRaises(ValueError):resume.reconcile(busy,blob,meta,dict(meta,digest='0'*64))
         complete=resume.reconcile(busy,blob,meta,meta)
         self.assertEqual(resume.reconcile(complete,blob,meta,meta),complete)
-        self.assertEqual(resume.summary(complete),(94,{1,3,4,*c.SELECTION},5))
+        self.assertEqual(resume.summary(complete),(93,{1,3,4,*c.SELECTION},5))
         self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED']*2)
         with self.assertRaises(ValueError):resume.propose(complete,15)
         demonstration=dict(selection=[70,71,72,73],states=['OFFICIALLY_VERIFIED']*4,
@@ -135,7 +135,7 @@ class Resume(unittest.TestCase):
             with self.assertRaises(ValueError):resume.propose(s,15)
         m=metadata('completed')
         held=resume.official_attempt(resume.history(),m,m)
-        self.assertEqual(resume.summary(held),(94,{1,3,4,*c.SELECTION},5))
+        self.assertEqual(resume.summary(held),(93,{1,3,4,*c.SELECTION},5))
         self.assertEqual(resume.official_attempt(held,m,m),held)
         blob,m=archive(['REDIRECT_ONLY','SCORED_AWAITING_OFFICIAL'])
         with self.assertRaisesRegex(ValueError,'NON_SERIAL'):resume.reconcile(resume.history(),blob,m,m)
@@ -149,11 +149,11 @@ class Resume(unittest.TestCase):
             s=resume.observed_run(base,RUN,record)
             self.assertEqual(resume.summary(s)[2],15 if count>=4 else 5)
         s=base
-        for rid in range(95):
+        for rid in range(94):
             r=dict(selection=[207],states=['UNATTEMPTED'],head=HEAD,archive='e'*64,kind='JA_BATCH')
             s=resume.observed_run(s,str(100+rid),r)
         self.assertEqual(resume.summary(s)[0],0)
-        self.assertEqual(resume.observed_run(s,'194',r),s)
+        self.assertEqual(resume.observed_run(s,'193',r),s)
         with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'195',r)
 
     def test_deadline_and_cooldown(self):
@@ -180,7 +180,7 @@ class Resume(unittest.TestCase):
                 self.assertEqual(argv,['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(ix)])
                 self.assertTrue(kw['close_fds'])
                 self.assertNotIn('GITHUB_TOKEN',kw['env'])
-                self.assertEqual(json.loads((d/f'lease-{ix}').read_bytes())['binding'],c.binding(ix,RUN,HEAD))
+                self.assertEqual(json.loads((d/f'lease-{ix}').read_bytes())['binding'],c.signed_binding(ix,RUN,HEAD))
                 raw=b'offline placeholder';(d/'pending'/f'{ix:03}-1.json').write_bytes(raw)
                 if len(seen)==2:
                     raise runner.subprocess.TimeoutExpired(argv,150)

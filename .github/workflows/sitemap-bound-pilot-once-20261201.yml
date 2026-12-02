@@ -1,7 +1,7 @@
 name: Measure two frozen Japanese pages in sequence
 on:
   push:
-    branches: [diag/sitemap-ja-novel-text-once-20261202]
+    branches: [diag/sitemap-signed107-ja-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-ja-novel-text-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-signed107-ja-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: run frozen Japanese novel and text pages sequentially'
+      github.event.head_commit.message == 'measurement: use signed stable 107 for two frozen Japanese pages'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
@@ -27,6 +27,13 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
+      - name: Prepare signed fixed browser outside the measurement root
+        shell: bash
+        run: |
+          set -eu
+          if [[ -n "${HTTPS_PROXY:-}${https_proxy:-}${HTTP_PROXY:-}${http_proxy:-}${ALL_PROXY:-}${all_proxy:-}" ]]; then exit 1; fi
+          /usr/bin/python3 -IB tools/signed-stable/controls.py
+          /usr/bin/env -i PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/timeout 240 /usr/bin/python3 -IB tools/signed-stable/setup.py
       - name: Closed local controls
         run: /usr/bin/python3 -I -B tools/private-root-canary/controls.py
       - name: Private mount controls
@@ -125,7 +132,7 @@ jobs:
         if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-sitemap-ja-novel-text-v1
+          name: pagebench-staging-sitemap-ja-stable107-v2
           path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
           if-no-files-found: error
           retention-days: 7

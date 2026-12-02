@@ -1,0 +1,49 @@
+{
+  "chrome": {
+    "bytes": 309329224,
+    "sha256": "bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5"
+  },
+  "chrome_100_percent.pak": {
+    "bytes": 1032420,
+    "sha256": "b56aaa7c1d47a0d18d686702ee9e477cf95e2817810b205edd9fba381215e169"
+  },
+  "chrome_200_percent.pak": {
+    "bytes": 1797061,
+    "sha256": "043301e1681ff2177635edec21bc41b747853cabfadce7b51f49a5c0c2764110"
+  },
+  "chrome_crashpad_handler": {
+    "bytes": 2023360,
+    "sha256": "a19c0f458071cddf4451a239102057be7f2b3dae1970623198f3c16ffbd1e43a"
+  },
+  "icudtl.dat": {
+    "bytes": 10824576,
+    "sha256": "e1ed8f674bb8449731b79cae956042da59f9ecbd37c8d3f86586a22b4836e5b2"
+  },
+  "libEGL.so": null,
+  "libGLESv2.so": null,
+  "libvk_swiftshader.so": {
+    "bytes": 4069768,
+    "sha256": "cb1280ecfa1fee8178534e5aca14106ff9304b7777d32cbb3bc3d9577975f8da"
+  },
+  "libvulkan.so.1": {
+    "bytes": 691728,
+    "sha256": "131d3348c6d3c672f587be783dc2338b32debbe2010486730e2c8d4096b288d0"
+  },
+  "locales/en-US.pak": {
+    "bytes": 607481,
+    "sha256": "c5fa43402307f759f6919d6d80ce87bc4eed6e956fa193feca9f6165d1ea2092"
+  },
+  "resources.pak": {
+    "bytes": 27901271,
+    "sha256": "ee511448d76ea66e524593b158043a19176ee5e9b37cb3bbb15f280cc8a314e1"
+  },
+  "snapshot_blob.bin": null,
+  "v8_context_snapshot.bin": {
+    "bytes": 709560,
+    "sha256": "5bdabaf06c9f17cb318ed361cfbfc8cdaf9d22460f4f8e7d71dbc3b37446e64d"
+  },
+  "vk_swiftshader_icd.json": {
+    "bytes": 107,
+    "sha256": "c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"
+  }
+}

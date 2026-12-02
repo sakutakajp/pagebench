@@ -52,7 +52,7 @@ def proof(row,w):
       'trace_closed','clean_protocol','unit_collected','root_removed','source_closed','source_removed')) and
       all(u.get(k) is True for k in ('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof')) and
       row['unit_exit']=='CLEAN' and t['scoreInputState']=='RESTORED_AFTER_EOF' and t['brokerClosed'] is True and
-      row['binary']==w.expected_binary and row['chrome']=='Chrome/158.0.8127.36' and row['trace_bytes']>0 and
+      row['binary']==w.expected_binary and row['chrome']==c.PROFILE['product'] and row['trace_bytes']>0 and
       row['paths']==dict(fixed=refused,redacted=0,missing=0) and row['cdp_denied']==refused and not t['denials'] and w.rum_ok() and
       0<t['http']==t['ack']==t['finished']==row['reads']<=400 and 1<=t['peak']<=6,'CLEANUP')
     return refused
@@ -70,10 +70,12 @@ def command_page(index,mode):
         for name in ('measure','stage_config','history_page','module_page','rum','local_headers','notice','accounting','seal'):
             c.checked(sys.modules[name].DOC==cold.DOC,'DOC_IMPORT')
         return {'integration':'EXACT_DOCUMENT_BOUND','index':index}
+    from signed_runtime import configure
+    configure(cold.prior)
     svc=cold.prior.service;scope(svc)
     svc.admission()
     g=cold.prior.identity();directory=trusted_dir(g['run'])
-    bind=c.binding(index,g['run'],g['head'])
+    bind=c.signed_binding(index,g['run'],g['head'])
     closed_record={**g,'pairWitness':'OTHER_FETCH','inlineControl':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
     current=json.loads((directory/'jit.json').read_bytes())
     issued=current.pop('issued',None)
@@ -103,8 +105,7 @@ def command_page(index,mode):
         c.checked(child.returncode==0 and len(child.stdout)<512 and child.stdout.endswith(b'\0') and
                   [json.loads(packet) for packet in child.stdout[:-1].split(b'\0')]==expected,'BROKER_OWNER')
         return dict(index=index,sealed=True,operations=0)
-    from font_roles import build_root
-    svc.build=build_root;row=svc.receipt();holders=[]
+    row=svc.receipt();holders=[]
     def create(*args):
         page=cold.ColdPage(*args);page.witness='OTHER_FETCH';page.expected_binary=cold.prior.BINARY
         holders.append(page);return page
@@ -113,12 +114,12 @@ def command_page(index,mode):
     try:
         svc.exercise(row)
         w=holders[0];refused=proof(row,w);cold.confirm_notice(row);barrier=True
-        art=w.artifacts;result=cold.audit_artifacts(art)
+        art=w.artifacts;result=cold.audit_artifacts(art, dict(profile=c.PROFILE["series"],product=row["chrome"],binary=row["binary"]))
         t=row['producer'];obs=result['observations']
         c.checked(obs['broker_operations']==obs['broker_acks']==obs['broker_terminals']==t['http'] and
                   obs['rum_refused']==refused and obs['observed_starts']==len(w.resources)+len(w.local)+refused<=400 and
                   result['version']=='13.6.0' and result['settingsDigest']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and
-                  result['traceFrameMatched'] is True and result['profile']==c.SERIES,'AUDIT_BOUNDARY')
+                  result.get('browserProof')==c.IDENTITY and result['traceFrameMatched'] is True and result['profile']==c.PROFILE['series'],'AUDIT_BOUNDARY')
         record=dict(binding=bind,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
           performance=result['performance'],metrics=result['metrics'],observations=obs,
           uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],presentation=result['presentation'],
@@ -154,7 +155,7 @@ def pilot():
     db=open_ledger(d/"campaign.sqlite")
     def launch(index,number):
         c.checked(number==1,"PILOT_ATTEMPT")
-        b=c.binding(index,g['run'],g['head'])
+        b=c.signed_binding(index,g['run'],g['head'])
         private(d/f'lease-{index}',data(dict(binding=b,issued=int(time.time()),closed=True,jit=True)))
         # Credentials are never inherited by the per-page process. Node receives a further reduced env.
         keys=('PATH','HOME','LANG','RUNNER_TEMP','GITHUB_EVENT_PATH','GITHUB_REPOSITORY','GITHUB_ACTIONS','GITHUB_REF','GITHUB_RUN_ATTEMPT','GITHUB_EVENT_NAME','GITHUB_SHA','GITHUB_RUN_ID','GITHUB_JOB','PB_HOSTED','RUNNER_OS','RUNNER_ARCH')
@@ -177,7 +178,7 @@ def pilot():
         return receipt
     try:summary=batch(db,selection,g['run'],launch,time.monotonic()+17*60,explain=True)
     finally:db.close()
-    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=c.SERIES,run=g['run'],head=g['head'],outcomes=summary)))
+    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=c.PROFILE['series'],run=g['run'],head=g['head'],outcomes=summary)))
     print(json.dumps(summary,separators=(',',':')),flush=True)
     return 0 if all(r['state']=='SCORED_AWAITING_OFFICIAL' for r in summary) else 1
 

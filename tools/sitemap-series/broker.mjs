@@ -1,3 +1,4 @@
+import {browser} from '../signed-stable/profile.mjs';
 // Only the fixed controller can provide the private pipe grant. No service credential
 // enters this process. Per-page scope is not accepted from the browser channel.
 import {readFileSync,realpathSync,readlinkSync,fstatSync,closeSync} from 'node:fs';
@@ -10,15 +11,16 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from './target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/sitemap-series/runner.py';
-const entryHash='225d5496a990d7d3d184cd428758b8cf88d2dc83456b9eef11450c3c1dd7eb97';
+const entryHash='6a97d9938fa08350f2543ab273e366ed271fcc8096be2c18987cae55d7289d41';
 export function owner(pid,grant,env,mode='--page') {
-  if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,run' ||
+  if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
     ![205,195].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
     grant.head!==env.PB_HEAD||!/^[0-9a-f]{40}$/.test(grant.head)||
-    grant.binary!=='08d5a3fba3197010b28113da201bd31a49b4439619dbf558f8040e4015c787bb')return false;
+    grant.profile!==browser.series || grant.product!==browser.product ||
+    grant.binary!==browser.binary)return false;
   const proc='/proc/'+pid;
   return readFileSync(proc+'/cmdline').equals(Buffer.from(['/usr/bin/python3','-I','-B',entry,mode,String(grant.index),''].join('\0'))) &&
     readlinkSync(proc+'/exe')===realpathSync('/usr/bin/python3') && realpathSync(proc+'/cwd')===root &&

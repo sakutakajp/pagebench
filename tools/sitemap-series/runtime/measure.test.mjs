@@ -86,7 +86,7 @@ test('independent original log, SSR, locale and visible heading; no synthetic sc
    p=>p.log[0].params.request.method='POST',p=>p.rumWire={events:[]},p=>p.log.push({method:'Network.loadingFailed',params:{requestId:'unknown'}})]){
   const q=sample();change(q);assert.throws(()=>joined(q,page));
  }
- await assert.rejects(audit({...p,hostUA:'Chrome/158.0',hostDPR:1,fetchTime:'2026-12-01T00:00:00Z',trace:{traceEvents:[]}},page),/TRACE_BIND/);
+ await assert.rejects(audit({...p,browserProof:{profile:'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2',binary:'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5',product:'Chrome/158.0.8127.107'},hostUA:'Chrome/158.0',hostDPR:1,fetchTime:'2026-12-01T00:00:00Z',trace:{traceEvents:[]}},page),/TRACE_BIND/);
  assert.equal(settingsDigest,'e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84');
 });
 test('selected non-Japanese page retains natural JS prefetch and refuses unlisted subresource before transport',async()=>{

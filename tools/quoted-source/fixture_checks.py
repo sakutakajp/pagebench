@@ -1,5 +1,6 @@
 """Closed measurements only. Missing or malformed evidence is never positive."""
 from runtime import Stop
+PRODUCT = "Chrome/158.0.8127.36"
 
 def exact(actual,expected):
     return type(actual) is type(expected) and actual==expected
@@ -15,7 +16,7 @@ def checks(row,binary):
     def equal(source,key,label,value):
         field(source,key,label,lambda x:exact(x,value))
     equal(row,'binary','binary',binary)
-    equal(row,'chrome','chrome','Chrome/158.0.8127.36')
+    equal(row,'chrome','chrome',PRODUCT)
     for k in ('inside_boundary','page_bound','source_closed','source_removed','clean_protocol',
               'unit_collected','root_removed','rendered','custom_font','trace_closed'):
         equal(row,k,k,True)

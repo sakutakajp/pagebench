@@ -1,9 +1,10 @@
+import {browser} from '../signed-stable/profile.mjs';
 // Only the exact same-run metadata lookup gets a credential.
 import {takeApiReader} from '../passive-html-beacon-auth/credential.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const repo='sakutakajp/pagebench', branch='diag/sitemap-ja-novel-text-once-20261202';
+const repo='sakutakajp/pagebench', branch='diag/sitemap-signed107-ja-once-20261202';
 const workflow='.github/workflows/sitemap-bound-pilot-once-20261201.yml';
 const check=(v,code)=>{if(!v)throw Error(code)};
 export async function jit(env,transport=globalThis.fetch){
@@ -14,7 +15,7 @@ export async function jit(env,transport=globalThis.fetch){
     check(env.GITHUB_REPOSITORY===repo&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_REF==='refs/heads/'+branch&&env.GITHUB_JOB==='staging'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_ACTIONS==='true'&&/^[0-9a-f]{40}$/.test(sha)&&/^[1-9][0-9]{0,14}$/.test(run),'SCOPE');
     const dir=join(env.RUNNER_TEMP,'pagebench-staging-'+run);
     const c=JSON.parse(readFileSync(join(dir,'closed.json'),'utf8'));
-    check(c.run===run&&c.head===sha&&c.attempt===1&&c.job==='staging'&&c.closed===true&&c.inlineControl==='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'&&c.pairWitness==='OTHER_FETCH','CLOSED');
+    check(c.profile===browser.series&&c.product===browser.product&&c.binary===browser.binary&&c.run===run&&c.head===sha&&c.attempt===1&&c.job==='staging'&&c.closed===true&&c.inlineControl==='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'&&c.pairWitness==='OTHER_FETCH','CLOSED');
     const url='https://api.github.com/repos/'+repo+'/actions/runs?head_sha='+sha+'&event=push&per_page=100';
     const r=await api.read(url,{method:'GET',redirect:'error',headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(10000)});
     check(r.status===200&&r.ok&&r.url===url&&!r.redirected,'API_HTTP');

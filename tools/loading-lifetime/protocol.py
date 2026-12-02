@@ -24,6 +24,7 @@ RENDER = """(() => {const e=document.querySelector('#fixed');return location.pro
 
 
 class Wire:
+    expected_product = "Chrome/158.0.8127.36"
     def __init__(self, child, receipt):
         self.child = child
         self.r = receipt
@@ -153,7 +154,7 @@ class Wire:
     def exercise(self):
         result = self.call("Browser.getVersion")
         version = result.get("product","")
-        if version != "Chrome/158.0.8127.36":
+        if version != self.expected_product:
             raise Stop("VERSION")
         self.r["chrome"] = version
         self.call("Target.setDiscoverTargets", {"discover":True,"filter":[{"type":"browser","exclude":True},{"type":"tab","exclude":True},{}]})

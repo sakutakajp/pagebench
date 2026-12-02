@@ -35,8 +35,8 @@ from owned import ident
 from runtime import Stop
 from protocol import Wire
 
-def audit_artifacts(art):
-    payload=json.dumps(art,allow_nan=False,separators=(',',':')).encode()
+def audit_artifacts(art, browser_proof):
+    payload=json.dumps({**art, "browserProof": browser_proof},allow_nan=False,separators=(',',':')).encode()
     require(0<len(payload)<=40*1024*1024,'TRACE_LIMIT')
     p=subprocess.run([shutil.which('node'),str(HERE/'native/audit_cli.mjs'),str(INDEX)],input=payload,
         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/',timeout=50,close_fds=True)

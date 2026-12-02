@@ -32,7 +32,7 @@ def outcome(w, method, params, sender):
 def unit_controls():
     # Class identity matters to the catch-site proof. Assert the pinned implementation.
     import single
-    assert hashlib.sha256(Path(single.__file__).read_bytes()).hexdigest() == 'b6678b34e41409b8ac508c53b6dabda35985e384d81b99fac48ba5ff379f35bd'
+    assert hashlib.sha256(Path(single.__file__).read_bytes()).hexdigest() == '90269b707acd21c488d07ac2b60dc846fc8b5b21d362a2a239825c43c240998a'
     cases = [
         (METHOD,'s',True,False,'FOREIGN_EVENT','OWNED_PAGE'),
         ('Page.frameDetached','s',True,False,'FOREIGN_EVENT','OWNED_PAGE'),
