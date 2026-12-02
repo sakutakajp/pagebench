@@ -1,5 +1,6 @@
 // Only verified pairs enter transport. Identifiers and URLs are private process memory.
 import {documentFor} from '../target.mjs';
+import {verifyBytes} from '../sample/policy.mjs';
 import {styleURL} from './style-hints.mjs';
 import {classifyRequest,TARGET,responseMime} from './staging-beacon-policy-v2.mjs';
 import {ORIGINS,POLICY_ID,selectPolicy} from '../../staging-beacon-policy-v2/registry.mjs';
@@ -37,9 +38,12 @@ export function verifyPair(start,pause,owner){
   const allowedTypes=['Document','Font','Script','Fetch','Other','Stylesheet','Image','XHR','Media','TextTrack','Prefetch'];
   check(allowedTypes.includes(a.type),'JS_START_TYPE');check(allowedTypes.includes(b.resourceType),'JS_PAUSE_TYPE');
   const kind=classify(a,a.type,owner.campaignPage);check(classify(b,b.resourceType,owner.campaignPage)===kind,'JS_POLICY_KIND');
-  const contentPair=a.type==='Fetch'&&b.resourceType==='XHR';
-  if(contentPair){
-    check(['HOME_METADATA','PUBLIC_ROUTE_METADATA','HOME_DIRECTORY'].includes(kind) &&
+  const fetchXHR=a.type==='Fetch'&&b.resourceType==='XHR';
+  const samplePair=kind==='NOVEL_SAMPLE';
+  const contentPair=fetchXHR && !samplePair;
+  if(samplePair)check(fetchXHR,'JS_TYPE');
+  if(fetchXHR){
+    check(kind==='NOVEL_SAMPLE' || ['HOME_METADATA','PUBLIC_ROUTE_METADATA','HOME_DIRECTORY'].includes(kind) &&
       a.request.url.startsWith('https://staging.hirameki.dev/api/_content/query/') &&
       a.request.method==='GET','JS_PAIR_SCOPE');
     check([a,b].every(e=>Object.keys(e.request.headers).every(k=>!['purpose','sec-purpose'].includes(k.toLowerCase()))),'JS_MARKER');
@@ -53,10 +57,11 @@ export function verifyPair(start,pause,owner){
       u.pathname.startsWith('/_nuxt/')&&(u.pathname.endsWith('.js')||styleURL(a.request.url))&&!u.search&&!u.href.includes('?'),'JS_PAIR_SCOPE');
   }
   // Keep the Network event's actual type for audit and the outbound Accept mapping.
-  return {kind,type:a.type,contentPair,stylePrefetch:a.type==='Other'&&b.resourceType==='Fetch'&&styleURL(a.request.url),pairedPrefetch:a.type!==b.resourceType&&!contentPair,url:a.request.url,method:a.request.method,headers:b.request.headers,startHeaders:a.request.headers,
+  return {kind,type:a.type,contentPair,samplePair,stylePrefetch:a.type==='Other'&&b.resourceType==='Fetch'&&styleURL(a.request.url),pairedPrefetch:a.type!==b.resourceType&&!fetchXHR,url:a.request.url,method:a.request.method,headers:b.request.headers,startHeaders:a.request.headers,
     network:a.requestId,handle:b.requestId};
 }
 export function verifyMime(op,mime){
+  if(op.kind==='NOVEL_SAMPLE'){check(mime==='font/woff2','MIME');return;}
   if(op.stylePrefetch===true){
     check(op.kind==='NUXT_STATIC' && op.method==='GET' && op.type==='Other' && op.pairedPrefetch===true &&
       styleURL(op.url) && mime==='text/css' && responseMime(op.kind,mime),'STYLE_MIME');
@@ -78,10 +83,12 @@ export class Operations {
       check(!this.ids.has(op.network)&&!this.handles.has(op.handle),'REPLAY');
       check(this.ids.size<limits.count,'OP_TOTAL_LIMIT');check(this.active.size<limits.active,'OP_ACTIVE_LIMIT');
       check(op.kind==='MAIN_HTML'?this.ids.size===0:this.documentOK,'NAVIGATION');
+      if(op.kind==='NOVEL_SAMPLE'){check(!this.sampleUsed,'REPLAY');this.sampleUsed=true;}
       this.ids.add(op.network);this.handles.add(op.handle);this.active.add(op.network);
       this.peak=Math.max(this.peak,this.active.size);
       try{
         const result=await this.read(op,this.abort.signal,n=>{this.bytes+=n;check(this.bytes<=limits.total,'BYTES')});
+        if(op.kind==='NOVEL_SAMPLE')verifyBytes(result,this.owner.campaignPage);
         check(!this.stopped,'CANCELLED');if(op.kind==='MAIN_HTML')this.documentOK=true;
         return {...result,kind:op.kind};
       }finally{this.active.delete(op.network)}

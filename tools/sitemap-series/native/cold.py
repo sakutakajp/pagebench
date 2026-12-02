@@ -70,6 +70,8 @@ class ScopedBroker(ModuleLive):
         return p
 
 class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
+    preview_evidence_field="novelPreview"
+    sample_document=DOC if INDEX==205 else None
     broker_class=ScopedBroker
     def __init__(self, *args):
         super().__init__(*args)
@@ -102,6 +104,13 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
         if self.rum is not None:return super().rum_ok()
         return (self.rumWire=={'events':[]} and self.r['paths']==dict(fixed=0,redacted=0,missing=0) and
                 self.r['cdp_denied']==0 and not self.refusal_complete and len(self.resources)+len(self.local)<=400)
+    def sample_owner_ready(self):
+        from module_page import live_document
+        return live_document(self)
+
+    def preview_expression(self):
+        return (HERE/'sample/preview.js').read_text()
+
     def read_presentation(self):
         require(self.trace_phase=='SEALED' and self.owner.granted and not self.cut and not self.owner.closing and
                 self.frame_read(DOC)==(self.frame_key,self.loader),'FRAME')
@@ -117,6 +126,11 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
         require('exceptionDetails' not in v,'RENDER_WITNESS')
         self.presentation=v.get('result',{}).get('value',{})
         require(self.presentation.get('state')=='READ' and self.presentation.get('documentURL')==DOC,'RENDER_WITNESS')
+        if INDEX==205:
+            view=self.call('Runtime.evaluate',{'contextId':ctx,'expression':self.preview_expression(),
+                'timeout':2000,'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
+            require('exceptionDetails' not in view and view.get('result',{}).get('value') is True,'RENDER_WITNESS')
+            self.presentation[self.preview_evidence_field]=True
         root=self.call('DOM.getDocument',{'depth':0},self.session)['root']['nodeId']
         node=self.call('DOM.querySelector',{'nodeId':root,'selector':'h1'},self.session)['nodeId']
         require(type(node) is int and node>0,'RENDER_WITNESS')

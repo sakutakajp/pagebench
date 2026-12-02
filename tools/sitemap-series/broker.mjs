@@ -11,10 +11,10 @@ import {profile} from '../single-page-audit/audit.mjs';
 import {selectPage,planDigest} from './target.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
 const entry='tools/sitemap-series/runner.py';
-const entryHash='215539ab40929f0c45e218a24e150b27e4af1c715d01af9b2d5a572e4a5f844a';
+const entryHash='6fd39cbb9960ca9d2f16ad0ecdc0f31e21eba96a8f1061a349a8af8a78ef4753';
 export function owner(pid,grant,env,mode='--page') {
-  if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
-    grant.index!==205 || grant.plan!==planDigest || mode!=='--page' ||
+  if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run,sample' ||
+    grant.sample!=='NATIVE_FETCH_XHR_PAGEBENCH_DEJAVU_V1'||grant.index!==205 || grant.plan!==planDigest || mode!=='--page' ||
     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||

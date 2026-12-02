@@ -1,4 +1,5 @@
 // Local diagnostic only. Purpose headers never decide permission or limits.
+import {novel,fontURL} from '../sample/policy.mjs';
 import {documentFor} from '../target.mjs';
 import {readFileSync} from 'node:fs';
 import {allowed} from '../../staging-measurement-policy/static-policy.mjs';
@@ -32,6 +33,10 @@ export function classifyRequest(e,page){
  if(/%|\\|[\x00-\x20]/.test(p))return{code:'SCOPE'};
  if(e.resourceType==='Document')return u.href===documentFor(page)&&r.method==='GET'?{code:'ALLOW',kind:'MAIN_HTML'}:{code:'NAVIGATION'};
  if(u.origin===ORIGINS[2]&&e.resourceType!=='Script')return{code:'SCOPE'};
+ if(r.url===fontURL){
+  return novel(page) && ['Fetch','XHR'].includes(e.resourceType) && r.method==='GET'
+    ? {code:'ALLOW',kind:'NOVEL_SAMPLE'} : {code:'SCOPE'};
+ }
  const reading=['Fetch','XHR','Other','Prefetch','Script'].includes(e.resourceType);
  const content=reading?contentKind(u):null;if(content)return{code:'ALLOW',kind:content};
  if(forbidden.test(p))return{code:'SCOPE'};

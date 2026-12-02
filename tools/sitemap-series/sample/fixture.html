@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><link rel="icon" href="data:,">
+<title>閉域検証</title><h1>Pagebench ABC</h1>
+<script>
+addEventListener('load',async () => {
+  await new Promise(resolve=>setTimeout(resolve,100));
+  const r=await fetch('/tools/fonts/HiramekiMinchoJP.sample.woff2');
+  if (!r.ok || r.redirected || r.headers.get('content-type')!=='font/woff2')return;
+  const bytes=await r.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+  if (hash!=='a75044e4dab293c1ac7f8eba9f20df03f183f41b9319054f43b955959981632a')return;
+  const face=await new FontFace('SampleControl',bytes).load();
+  document.fonts.add(face);
+  document.querySelector('h1').style.fontFamily='SampleControl';
+  document.documentElement.dataset.sampleControl='match';
+},{once:true});
+</script></html>

@@ -1,7 +1,7 @@
 name: Diagnose the frozen Japanese novel page
 on:
   push:
-    branches: [diag/sitemap-signed107-scope-once-20261202]
+    branches: [diag/sitemap-novel-serif-once-20261202]
 permissions:
   contents: read
   actions: read
@@ -13,12 +13,12 @@ jobs:
     if: >-
       github.repository == 'sakutakajp/pagebench' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/sitemap-signed107-scope-once-20261202' &&
+      github.ref == 'refs/heads/diag/sitemap-novel-serif-once-20261202' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: classify the novel page paired scope refusal'
+      github.event.head_commit.message == 'measurement: verify the novel preview serif sample'
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
@@ -106,6 +106,7 @@ jobs:
           /usr/bin/python3 -I -B tools/sitemap-series/controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/refusal_controls.py
           /usr/bin/python3 -I -B tools/sitemap-series/pair_scope_controls.py
+          node --test tools/sitemap-series/sample/policy.test.mjs
           /usr/bin/python3 -I -B tools/sitemap-series/resume_controls.py
           python3 -B tools/sitemap-series/review.py test
           node --test tools/sitemap-series/runtime/measure.test.mjs tools/sitemap-series/witness.test.mjs tools/sitemap-series/jit.test.mjs
@@ -118,7 +119,9 @@ jobs:
         name: Native closed proof
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --closed
+        run: |
+          /usr/bin/python3 -I -B tools/sitemap-series/runner.py --closed
+          /usr/bin/python3 -I -B tools/sitemap-series/runner.py --sample-closed 205
       - id: jit
         name: Verify unique current run
         env:

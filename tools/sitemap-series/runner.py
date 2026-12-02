@@ -93,6 +93,10 @@ def command_page(index,mode):
     g=cold.prior.identity();directory=trusted_dir(g['run'])
     bind=c.signed_binding(index,g['run'],g['head'])
     closed_record={**g,'pairWitness':'OTHER_FETCH','inlineControl':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
+    from sample_closed import run as sample_closed, WITNESS
+    if mode=='--sample-closed':
+        return sample_closed(cold,svc,g,directory)
+    c.checked(json.loads((directory/'sample.json').read_bytes())==dict(closed_record,sample=WITNESS),'JIT')
     current=json.loads((directory/'jit.json').read_bytes())
     issued=current.pop('issued',None)
     c.checked(current==closed_record==json.loads((directory/'closed.json').read_bytes()) and
@@ -102,7 +106,9 @@ def command_page(index,mode):
               lease['jit'] is True and type(lease['issued']) is int and 0<=time.time()-lease['issued']<30,'LEASE')
     private(directory/f'consumed-{index}',data(bind))
     brokergrant={**g,'index':index,'plan':c.PLAN,'binary':cold.prior.BINARY,'pairWitness':'OTHER_FETCH',
-                 'moduleWitness':'DYNAMIC_LITERAL_LOADED','endpointWitness':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
+                 'sample':WITNESS,'moduleWitness':'DYNAMIC_LITERAL_LOADED','endpointWitness':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
+    c.checked(cold.ColdPage.broker_class is cold.ScopedBroker and cold.ColdPage.sample_pin==
+              (139932,'22e288dff809f7f0a476d8e48f8117fbbc9c6a3883956cc90160c24036bdfc34'),'BROKER_BIND')
     cold.ScopedBroker.grant=brokergrant
     if 'PB_SEALED_OWNER_CHECK' in os.environ:
         c.checked(os.environ['PB_SEALED_OWNER_CHECK']=='1','SEALED_TEST_MODE')
@@ -205,7 +211,7 @@ def main():
         import native_closed
         return native_closed.main()
     if args==['--pilot']:return pilot()
-    if len(args)==2 and args[0] in ('--inspect-page','--page') and re.fullmatch(r'0|[1-9][0-9]{0,2}',args[1]):
+    if len(args)==2 and args[0] in ('--inspect-page','--page','--sample-closed') and re.fullmatch(r'0|[1-9][0-9]{0,2}',args[1]):
         print(json.dumps(command_page(int(args[1]),args[0]),separators=(',',':')));return 0
     return 1
 if __name__=='__main__':

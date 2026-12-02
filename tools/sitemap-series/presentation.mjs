@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {documentFor} from './target.mjs';
 import {htmlProof, renderProof} from './html.mjs';
 export function verifyPresentation(input, page) {
+  if(page.index===205 && input.existingDocument?.novelPreview!==true)throw Error('RENDER_WITNESS');
   const docs=input.operations.filter(o=>o.type==='Document');
   if (docs.length!==1 || docs[0].url!==documentFor(page) || docs[0].method!=='GET' ||
       docs[0].mime!=='text/html' || typeof input.originalHTML!=='string' ||

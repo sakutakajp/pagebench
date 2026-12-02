@@ -148,6 +148,7 @@ class Broker:
         return result
 
 class Measure(RetiringMeasure):
+    sample_pin=(139932,'22e288dff809f7f0a476d8e48f8117fbbc9c6a3883956cc90160c24036bdfc34')
     broker_class=Broker
     witness='STRICT'
     fixture_burst=False
@@ -186,6 +187,15 @@ class Measure(RetiringMeasure):
         self.r['paths']['fixed' if entry['route']=='DOCUMENT' else 'redacted' if r.get('url') else 'missing']+=1
         raise Stop(reason)
 
+    def sample_digest(self,p):
+        require(p['responseCode']==200 and p['mime']=='font/woff2','MIME')
+        length,expected=self.sample_pin
+        require(p['bytes']==length and len(p['body'])==4*((length+2)//3),'BYTES')
+        raw=base64.b64decode(p['body'],validate=True)
+        observed=hashlib.sha256(raw).hexdigest()
+        require(len(raw)==length and raw.startswith(b'wOF2') and observed==expected,'BYTES')
+        return observed
+
     def process_broker(self):
         p=self.source.pop()
         if 'error' in p:
@@ -206,6 +216,8 @@ class Measure(RetiringMeasure):
         n=self.handle_ids[h];rec=self.resources[n]
         require(p['responseCode']==200 and isinstance(p['bytes'],int) and 0<=p['bytes']<=8388608
                 and len(p['body'])==4*((p['bytes']+2)//3),'BROKER_BIND')
+        if 'samplePause' in rec:
+            rec['sampleDigest']=self.sample_digest(p)
         self.broker_replies.add(h)
         if rec['cross']:self.tally['pairedPrefetchViews']+=1
         rec.update(mime=p['mime'],bytes=p['bytes'])
@@ -462,6 +474,7 @@ class Measure(RetiringMeasure):
                 if 'stylePause' in r and (p.get('type')!='Other' or r['mime']!='text/css'):
                     self.tally.setdefault('prefetchResponse',dict(responseType=safe_type(p.get('type')),brokerCSS=r['mime']=='text/css'))
                     fail('RESPONSE')
+                if 'samplePause' in r and (p.get('type')!='Fetch' or r['mime']!='font/woff2'):fail('RESPONSE')
                 if 'contentPause' in r and (p.get('type')!='Fetch' or r['mime']!='application/json'):fail('RESPONSE')
                 if r.get('response') or v.get('status')!=200 or v.get('url')!=r['url'] or v.get('mimeType')!=r['mime'] or p.get('frameId')!=self.frame_key or p.get('loaderId')!=self.loader:fail('RESPONSE')
                 if self.fixture_burst and r['url'] in ('https://staging.hirameki.dev/_nuxt/future.js',STYLE_FIXTURE):
@@ -523,7 +536,16 @@ class Measure(RetiringMeasure):
         if a['request']['method']!=b['request']['method']:fail('PY_METHOD')
         cross=a['type']!=b['resourceType']
         content_pair=(a['type'],b['resourceType'])==('Fetch','XHR')
-        if content_pair:
+        sample_path=(getattr(self,'sample_document',None)==DOC=='https://staging.hirameki.dev/ja/tools/novel-pdf/' and
+                a['request']['url']=='https://staging.hirameki.dev/tools/fonts/HiramekiMinchoJP.sample.woff2')
+        sample=sample_path and content_pair
+        if sample_path and not cross:fail('PY_TYPE')
+        if sample:
+            if a['request']['method']!='GET':fail('PY_PAIR_SCOPE')
+            if any({'sec-purpose','purpose'} & e['request']['headers'].keys() for e in (a,b)):fail('PY_MARKER')
+            if not self.sample_owner_ready():fail('NAVIGATION')
+            if any('samplePause' in rec for rec in self.resources.values()):fail('PY_NETWORK_REUSED')
+        elif content_pair:
             if not content_url(a['request']['url']) or a['request']['method']!='GET':fail('PY_PAIR_SCOPE')
             if any({'sec-purpose','purpose'} & e['request']['headers'].keys() for e in (a,b)):fail('PY_MARKER')
         elif cross:
@@ -555,7 +577,9 @@ class Measure(RetiringMeasure):
               'PAUSE' if pause else 'START',False,False,self.fixture_burst,r['url']),dispatched=time.monotonic_ns())
         if cross and not content_pair and style_url(r['url']):
             self.resources[n]['stylePause']={'sessionId':w['pauseSession'],'startSessionId':w['startSession'],'params':b}
-        if content_pair:
+        if sample:
+            self.resources[n]['samplePause']={'sessionId':w['pauseSession'],'startSessionId':w['startSession'],'params':b}
+        elif content_pair:
             # Private evidence only; the original Network stream remains untouched.
             self.tally['contentQueryPairs']=self.tally.get('contentQueryPairs',0)+1
             self.resources[n]['contentPause']={'sessionId':w['pauseSession'],'startSessionId':w['startSession'],'params':b}

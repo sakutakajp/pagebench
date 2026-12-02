@@ -1,5 +1,6 @@
 // Agent, DNS, peer pinning and TLS are the exact Slot 93 implementation.
 import {documentFor,redirectInfo} from '../target.mjs';
+import {length as sampleLength,isClosedFixture} from '../sample/policy.mjs';
 import https from 'node:https';
 import {ORIGINS} from '../../staging-beacon-policy-v2/registry.mjs';
 import {check,classify,limits,verifyMime} from './operations.mjs';
@@ -12,6 +13,7 @@ export function outgoing(op, ua, parent, page) {
 }
 const hop=new Set(['connection','keep-alive','transfer-encoding','trailer','proxy-connection']);
 export async function readResponse(op,signal,charge,{agent,ua,request=https.request,parent,page}){
+  check(!isClosedFixture(page),'SCOPE');
   const u=new URL(op.url),headers=outgoing(op,ua,parent,page);
   const timed=AbortSignal.any([signal,AbortSignal.timeout(8000)]);
   return new Promise((resolve,reject)=>{
@@ -29,10 +31,11 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
         check(!h['content-encoding']||h['content-encoding'].length===1&&h['content-encoding'][0].toLowerCase()==='identity','ENCODING');
         check(h['content-type']?.length===1,'MIME');
         const mime=h['content-type'][0].split(';')[0].trim().toLowerCase();verifyMime(op,mime);
-        const contentLength=h['content-length'];if(contentLength)check(contentLength.length===1&&/^\d{1,10}$/.test(contentLength[0])&&+contentLength[0]<=limits.response,'BYTES');
+        const cap=op.kind==='NOVEL_SAMPLE'?sampleLength:limits.response;
+        const contentLength=h['content-length'];if(contentLength)check(contentLength.length===1&&/^\d{1,10}$/.test(contentLength[0])&&+contentLength[0]<=cap,'BYTES');
         check(!h.connection||h.connection.length===1&&/^(close|keep-alive)$/i.test(h.connection[0]),'HOP_HEADERS');
         const chunks=[];let bytes=0;
-        for await(const chunk of res){bytes+=chunk.length;charge(chunk.length);check(bytes<=limits.response,'BYTES');chunks.push(chunk)}
+        for await(const chunk of res){bytes+=chunk.length;charge(chunk.length);check(bytes<=cap,'BYTES');chunks.push(chunk)}
         check(res.complete&&!(Object.keys(res.trailers).length)&&
           (op.method==='HEAD'?bytes===0:bytes>0&&(!contentLength||+contentLength[0]===bytes)),'TRUNCATED');
         const responseHeaders=[];for(let i=0;i<res.rawHeaders.length;i+=2){

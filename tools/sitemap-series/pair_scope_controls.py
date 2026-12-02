@@ -1,4 +1,5 @@
 """No sockets. Exercise both real Python correlation branches with explicitly modeled CDP inputs."""
+from itertools import product
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -50,6 +51,8 @@ def check_page(index):
                 sequence=[('Network.requestWillBeSent',a),('Fetch.requestPaused',b)]
                 expected={'foreign-frame':'PY_FRAME','body':'METHOD','different-url':'PY_URL'}.get(variant,'PY_PAIR_SCOPE')
                 if variant=='missing-marker' and marked:expected='PY_MARKER'
+                if index==205 and left=='Fetch' and variant in ('exact','missing-marker','prior'):
+                    expected='PY_MARKER'  # Purpose: normal is present on Network.
                 try:
                     for method,event in (reversed(sequence) if first_pause else sequence):
                         w.stage_event(method,event,'s')
@@ -75,6 +78,64 @@ def check_page(index):
                     assert e is None
                 assert doc not in json.dumps(rows) and 'synthetic' not in json.dumps(rows)
                 count+=1
+    if index==205:
+        from sample_closed import CLOSED_SAMPLE_PIN
+        import base64
+        stage_pin=cold.ColdPage.sample_pin
+        src=(HERE.parent/'font-ab-closed/assets/font.woff2').read_bytes()
+        assert stage_pin==(139932,'22e288dff809f7f0a476d8e48f8117fbbc9c6a3883956cc90160c24036bdfc34')
+        for pin in (stage_pin,CLOSED_SAMPLE_PIN):
+            for case in ('original','truncated','same-length-wrong','wrong-mime','wrong-status'):
+                raw=src if case!='truncated' else src[:-1]
+                if case=='same-length-wrong':
+                    raw=(src[:pin[0]-1]+b'!')[:pin[0]]
+                packet=dict(body=base64.b64encode(raw),bytes=len(raw),sample_pin=CLOSED_SAMPLE_PIN,
+                            responseCode=404 if case=='wrong-status' else 200,
+                            mime='text/plain' if case=='wrong-mime' else 'font/woff2')
+                try:
+                    result=cold.ColdPage.sample_digest(SimpleNamespace(sample_pin=pin),packet)
+                except cold.Stop:
+                    assert pin==stage_pin or case!='original'
+                else:
+                    assert result==CLOSED_SAMPLE_PIN[1] and pin==CLOSED_SAMPLE_PIN and case=='original'
+    if index==205:
+        for first_pause,mutation in product((False,True),('valid','reply','ack','response','finished','context','loader','source','marker','equal','different-session','credential','replay')):
+            w=cold.ColdPage(SimpleNamespace(),cold.prior.service.receipt(),{})
+            w.session='s';w.frame_key='f';w.loader='l';w.owner.granted=True
+            w.trace_phase='ACTIVE';w.witness='OTHER_FETCH';w.navigation=doc
+            w.resources['d']=dict(type='Document',url=doc,handle='dh',ack=True)
+            w.owner.page='page';w.owner.context='ctx';w.owner.session='s'
+            w.owner.created.add('page');w.owner.attached['page']='s';w.owner.rows['page']='page'
+            w.owner.urls={doc};w.owner.creating=False;w.role='MEASURE';w.navigate_sent=True
+            w.command_binding=w.frame_binding=w.document_identity();w.initial_loader='blank'
+            w.resources['d'].update(pauseType='Document',network='d',method='GET',mime='text/html',finished=True,response=True,
+                bytes=6,documentBodyDigest=__import__('hashlib').sha256(b'<html>').hexdigest())
+            w.r['page_bound']=True;w.closed_dispatch.add('dh');w.handle_ids['dh']='d'
+            w.first_html_id='d';w.first_html=b'<html>';w.broker_replies.add('dh')
+            sent=[];w.source=SimpleNamespace(bound=True,child=SimpleNamespace(poll=lambda:0),send=sent.append)
+            req=dict(method='GET',url=exact,headers={})
+            a=dict(type='Fetch',requestId='n',frameId='f',loaderId='l',documentURL=doc,request=req)
+            b=dict(resourceType='XHR',networkId='n',requestId='h',frameId='f',request=req)
+            seq=[('Network.requestWillBeSent',a),('Fetch.requestPaused',b)]
+            if mutation=='reply':w.broker_replies.clear()
+            if mutation in ('ack','response','finished'):w.resources['d'][mutation]=False
+            if mutation=='context':w.owner.context='foreign'
+            if mutation=='loader':a['loaderId']='foreign'
+            if mutation=='source':w.first_html=b'<body>'
+            if mutation=='marker':b['request']={**req,'headers':{'purpose':''}}
+            if mutation=='equal':b['resourceType']='Fetch'
+            if mutation=='credential':b['request']={**req,'headers':{'Cookie':'model'}}
+            if mutation=='replay':w.resources['earlier']={'samplePause':{}}
+            try:
+                for method,event in (reversed(seq) if first_pause else seq):
+                    sender='foreign' if mutation=='different-session' and event is b else 's'
+                    w.stage_event(method,event,sender)
+            except cold.Stop:
+                assert mutation!='valid' and not sent
+                continue
+            assert mutation=='valid'
+            assert len(sent)==1 and sent[0]['op']=='pair' and 'samplePause' in w.resources['n']
+            assert not w.resources['n']['cross'] and 'contentPause' not in w.resources['n']
     if index == 205:
         labels = DeniedLabels(NOVEL)
         assert len(FONTS)==8

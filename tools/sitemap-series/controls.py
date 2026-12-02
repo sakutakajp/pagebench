@@ -29,6 +29,9 @@ class Entry(unittest.TestCase):
 
     def test_sealed_owner(self):
         head=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+        subject=subprocess.check_output(['git','show','-s','--format=%B','HEAD'],text=True).rstrip('\n')
+        self.assertEqual(subject,c.SUBJECT)
+        self.assertIn("github.event.head_commit.message == '"+subject+"'",Path(c.WORKFLOW).read_text())
         run='12345';ref='refs/heads/'+c.BRANCH
         with tempfile.TemporaryDirectory() as z:
             event=Path(z)/'event'
@@ -44,6 +47,7 @@ class Entry(unittest.TestCase):
             self.assertNotEqual(no_native.returncode,0)
             self.assertFalse(any(folder.glob('lease-*')))
             (folder/'closed.json').write_bytes(data(closed))
+            (folder/'sample.json').write_bytes(data(dict(closed,sample='NATIVE_FETCH_XHR_PAGEBENCH_DEJAVU_V1')))
             (folder/'jit.json').write_bytes(data(dict(closed,issued=int(time.time()*1000))))
             (folder/'consumed').write_bytes(b'1')
             for ix in c.SELECTION:

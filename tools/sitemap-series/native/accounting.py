@@ -110,6 +110,8 @@ class CountedLocal(LocalMeasure,CountedMeasure):
         self.artifacts['fontProof']=getattr(self,'font_evidence',None)
         self.artifacts['stylePauses']=[r['stylePause'] for r in self.resources.values() if 'stylePause' in r]
         self.artifacts['styleDocument']=base64.b64encode(self.first_html).decode() if self.artifacts['stylePauses'] else None
+        self.artifacts['samplePauses']=[dict(pause=r['samplePause'],digest=r['sampleDigest'])
+            for r in self.resources.values() if 'samplePause' in r]
         self.artifacts['contentPauses']=[r['contentPause'] for r in self.resources.values() if 'contentPause' in r]
         self.artifacts['localEvidence']=[dict(id=n,url=v['url'],length=v['length'],rendered=True) for n,v in self.local.items()]
         self.artifacts['documentForLocal']=base64.b64encode(self.first_html).decode() if urls else None

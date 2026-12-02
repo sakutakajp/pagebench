@@ -11,10 +11,10 @@ PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
 SELECTION=(205,)
-PARENT='0d6b6e69d12681953044951ab161b5cf1fba3c2c'
-BRANCH='diag/sitemap-signed107-scope-once-20261202'
+PARENT='98be88e35bde26c13644b5e0295dcbcefe393f24'
+BRANCH='diag/sitemap-novel-serif-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: classify the novel page paired scope refusal'
+SUBJECT='measurement: verify the novel preview serif sample'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -99,18 +99,33 @@ def install_launch_check(service):
         current = json.loads(Path(pinfile).read_bytes())
         expected = (
             '.github/workflows/sitemap-bound-pilot-once-20261201.yml',
+            'tools/loading-lifetime/measure.py',
             'tools/sitemap-series/broker.mjs',
             'tools/sitemap-series/campaign.py',
             'tools/sitemap-series/controls.py',
             'tools/sitemap-series/jit.mjs',
             'tools/sitemap-series/jit.test.mjs',
+            'tools/sitemap-series/native/accounting.py',
             'tools/sitemap-series/native/cold.py',
-            'tools/sitemap-series/pair_scope.py',
+            'tools/sitemap-series/native/stage_config.py',
             'tools/sitemap-series/pair_scope_controls.py',
             'tools/sitemap-series/plans/ja-history.json',
+            'tools/sitemap-series/presentation.mjs',
             'tools/sitemap-series/resume.py',
             'tools/sitemap-series/resume_controls.py',
             'tools/sitemap-series/runner.py',
+            'tools/sitemap-series/runtime/content-audit.mjs',
+            'tools/sitemap-series/runtime/https.mjs',
+            'tools/sitemap-series/runtime/operations.mjs',
+            'tools/sitemap-series/runtime/scheduler.mjs',
+            'tools/sitemap-series/runtime/staging-measurement-policy.mjs',
+            'tools/sitemap-series/sample/README.md',
+            'tools/sitemap-series/sample/fixture.html',
+            'tools/sitemap-series/sample/memory.mjs',
+            'tools/sitemap-series/sample/policy.mjs',
+            'tools/sitemap-series/sample/policy.test.mjs',
+            'tools/sitemap-series/sample/preview.js',
+            'tools/sitemap-series/sample_closed.py',
         )
         changes = set(expected)
         if (current.keys() != previous.keys() | changes or

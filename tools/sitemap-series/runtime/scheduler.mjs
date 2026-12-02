@@ -13,6 +13,7 @@ export class Scheduler {
     this.owner=owner;this.modules=new ModuleLedger();
     this.ops=new Operations(owner,(op,signal,charge)=>{
       this.verifyStyle(op);
+      if(op.kind==='NOVEL_SAMPLE')check(this.documentReleased,'NAVIGATION');
       const parent=this.modules.verifyAtRead(op);
       return read(op,signal,charge,parent);
     });this.reply=reply;this.fail=fail;this.ua=ua;this.now=now;
@@ -29,6 +30,7 @@ export class Scheduler {
     check(!this.closed,'STOPPED');
     const op=verifyPair(start,pause,this.owner);
     this.verifyStyle(op);
+    if(op.kind==='NOVEL_SAMPLE')check(this.documentReleased,'NAVIGATION');
     const parent=this.modules.admit(op,claim);
     if(this.owner.campaignPage)outgoing(op,this.ua,parent,this.owner.campaignPage);
     else legacyOutgoing(op,this.ua,parent); // Full registered policy and public header checks precede FIFO entry.
@@ -64,7 +66,7 @@ export class Scheduler {
         this.expire();if(this.closed)return;
         this.leases.get(p.handle).delivered=true;
         if(p.doc){
-          this.document=true;
+          this.documentNetwork=p.network;this.documentHandle=p.handle;this.document=true;
           if(result.mime==='text/html' && result.bytes>0 && result.bytes<=262144){
             this.styleDocument=Buffer.from(result.body,'base64');
             check(this.styleDocument.length===result.bytes,'STYLE_DOCUMENT');
@@ -81,6 +83,7 @@ export class Scheduler {
     check(!this.closed&&r?.delivered&&r.network===network,'PERMIT_STATE');
     this.expire();check(!this.closed,'STOPPED');
     this.modules.release(network,handle,completed);
+    if(network===this.documentNetwork && handle===this.documentHandle)this.documentReleased=true;
     this.leases.delete(handle);this.drain();
   }
   receipt(){

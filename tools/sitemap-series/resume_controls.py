@@ -66,7 +66,7 @@ def metadata(status):
 class Resume(unittest.TestCase):
     def test_frozen_bootstrap(self):
         s=resume.history()
-        self.assertEqual(resume.summary(s),(93,{1,3,4,205},5))
+        self.assertEqual(resume.summary(s),(92,{1,3,4,205},5))
         self.assertEqual(resume.select(s,c.SELECTION,RUN),(205,))
         for vals in [(3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
@@ -79,7 +79,7 @@ class Resume(unittest.TestCase):
         start=resume.history()
         m=metadata('in_progress')
         busy=resume.official_attempt(start,m,m)
-        self.assertEqual(resume.summary(busy)[0],92)
+        self.assertEqual(resume.summary(busy)[0],91)
         self.assertEqual(resume.official_attempt(busy,m,m),busy)
         with self.assertRaises(ValueError):resume.propose(busy,1)
         bad=dict(m,sha='b'*40)
@@ -91,7 +91,7 @@ class Resume(unittest.TestCase):
         with self.assertRaises(ValueError):resume.reconcile(busy,blob,meta,dict(meta,digest='0'*64))
         complete=resume.reconcile(busy,blob,meta,meta)
         self.assertEqual(resume.reconcile(complete,blob,meta,meta),complete)
-        self.assertEqual(resume.summary(complete),(92,{1,3,4,*c.SELECTION},5))
+        self.assertEqual(resume.summary(complete),(91,{1,3,4,*c.SELECTION},5))
         self.assertEqual(complete['runs'][RUN]['states'],['OFFICIALLY_VERIFIED'])
         with self.assertRaises(ValueError):resume.propose(complete,15)
         demonstration=dict(selection=[70,71,72,73],states=['OFFICIALLY_VERIFIED']*4,
@@ -135,7 +135,7 @@ class Resume(unittest.TestCase):
             with self.assertRaises(ValueError):resume.propose(s,15)
         m=metadata('completed')
         held=resume.official_attempt(resume.history(),m,m)
-        self.assertEqual(resume.summary(held),(92,{1,3,4,*c.SELECTION},5))
+        self.assertEqual(resume.summary(held),(91,{1,3,4,*c.SELECTION},5))
         self.assertEqual(resume.official_attempt(held,m,m),held)
         self.assertNotIn(205,resume.propose(resume.history(),5))
         drift=resume.history()
@@ -151,11 +151,11 @@ class Resume(unittest.TestCase):
             s=resume.observed_run(base,RUN,record)
             self.assertEqual(resume.summary(s)[2],15 if count>=4 else 5)
         s=base
-        for rid in range(93):
+        for rid in range(92):
             r=dict(selection=[207],states=['UNATTEMPTED'],head=HEAD,archive='e'*64,kind='JA_BATCH')
             s=resume.observed_run(s,str(100+rid),r)
         self.assertEqual(resume.summary(s)[0],0)
-        self.assertEqual(resume.observed_run(s,'192',r),s)
+        self.assertEqual(resume.observed_run(s,'191',r),s)
         with self.assertRaisesRegex(ValueError,'RUN_BUDGET'):resume.observed_run(s,'195',r)
 
     def test_deadline_and_cooldown(self):
