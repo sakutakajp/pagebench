@@ -46,7 +46,7 @@ def _validate_report(r,b,product):
     calculators = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}
     if product == 'Chrome/158.0.8127.107' and b['index'] in calculators:
         witness['calculator'] = calculators[b['index']]
-    directories = {193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+    directories = {176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
         witness['directory'] = directories[b['index']]
     checked(r['presentation']==witness,'WITNESS')

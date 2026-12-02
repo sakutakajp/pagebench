@@ -5,11 +5,17 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import {directoryProof} from './directory.mjs'
 import {selectPage} from './target.mjs'
+const network=[['IPアドレス確認 IPv4','network/my-ipv4','2025/08/27'],['IPアドレス確認 IPv6','network/my-ipv6','2025/08/27']]
+const text=[['ひらがな・カタカナ変換ツール','text/hiragana-katakana','2025/09/08'],['ローマ字変換ツール','text/latin-alphabet','2025/09/08']]
 const cases=[
+ [176,'ネットワーク','NETWORK_IP_CARDS','network',network],
+ [176,'ネットワーク','NETWORK_IP_CARDS','network',[...network].reverse(),'reversed'],
+ [201,'テキスト処理','TEXT_CONVERSION_CARDS','text-convert',text],
+ [201,'テキスト処理','TEXT_CONVERSION_CARDS','text-convert',[...text].reverse(),'reversed'],
  [193,'セキュリティ','SECURITY_PASSWORD_CARD','password',[['ランダムパスワード生成ツール','security/password-generator','2024/08/24']]],
  [207,'Unicode','UNICODE_CONVERTER_CARDS','text-convert',[['文字化け変換ツール','unicode/garbled-text','2025/08/26'],['Unicode変換ツール','unicode/unicode-converter','2025/08/30']]]
 ]
-for(const [index,heading,label,art,cards] of cases){
+for(const [index,heading,label,art,cards,order] of cases){
  const page=selectPage(index), src='/illustrations/tools/'+art+'.svg', url=new URL(src,page.url).href
  const rows=cards.map(([title,path,date])=>[title,'/ja/'+path+'/',date,src])
  const markup='<main id="main-content"><h1>'+heading+'</h1>'+rows.map(([title,href,date])=>
@@ -20,6 +26,11 @@ for(const [index,heading,label,art,cards] of cases){
  const verify=(html,live=rows,data=input)=>directoryProof(page,Buffer.from(html),live,data)
  test('delivered directory and image '+index,()=>{
    assert.equal(verify(markup),label)
+   if(index===176 || index===201){
+     assert.throws(()=>verify(markup,[rows[1],rows[0]]),/RENDER_WITNESS/)
+     const duplicate=markup.replaceAll(rows[1][0],rows[0][0]).replaceAll(rows[1][1],rows[0][1])
+     assert.throws(()=>verify(duplicate,[rows[0],rows[0]]),/RENDER_WITNESS/)
+   }
    for(const invalid of [markup.replace('article>','article hidden>'),markup.replace('<h3>','<h2>'),
      markup.replace('datetime=','wrong='),markup.replace('loading="lazy"',''),markup.replace(rows[0][1],'/'),
      markup.replace('id="main-content"',''),markup.replace('</main>','<article></article></main>')])
@@ -35,7 +46,7 @@ for(const [index,heading,label,art,cards] of cases){
    const {JSDOM}=createRequire(import.meta.url)(process.argv[2])
    const script=readFileSync(new URL('witness.mjs',import.meta.url),'utf8').split('export function readExistingHeading()')[1]
    for(const fault of ['none','missing','hidden','inert','covered','offscreen','zero-size','broken','wrong-image','wrong-title','wrong-link','wrong-order']){
-     const original=process.argv[3]?readFileSync(process.argv[3]+'/'+index+'.html','utf8'):markup
+     const original=process.argv[3]?readFileSync(process.argv[3]+'/'+index+(order?'-'+order:'')+'.html','utf8'):markup
      const dom=new JSDOM(original,
        {url:page.url,runScripts:'outside-only',pretendToBeVisual:true})
      try{

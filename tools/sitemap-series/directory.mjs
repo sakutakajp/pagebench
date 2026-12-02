@@ -1,6 +1,12 @@
 // Frozen 195 renderer, with the ordered contents of each directory at f58beef.
 import parse5 from '../quoted-source/vendor/parse5/lib/index.js';
 const directories = {
+  176: {label:'NETWORK_IP_CARDS', image:'/illustrations/tools/network.svg', tiedPair:true,
+    cards:[['IPアドレス確認 IPv4','/ja/network/my-ipv4/','2025/08/27'],
+           ['IPアドレス確認 IPv6','/ja/network/my-ipv6/','2025/08/27']]},
+  201: {label:'TEXT_CONVERSION_CARDS', image:'/illustrations/tools/text-convert.svg', tiedPair:true,
+    cards:[['ひらがな・カタカナ変換ツール','/ja/text/hiragana-katakana/','2025/09/08'],
+           ['ローマ字変換ツール','/ja/text/latin-alphabet/','2025/09/08']]},
   193: {label:'SECURITY_PASSWORD_CARD', image:'/illustrations/tools/password.svg',
     cards:[['ランダムパスワード生成ツール','/ja/security/password-generator/','2024/08/24']]},
   207: {label:'UNICODE_CONVERTER_CARDS', image:'/illustrations/tools/text-convert.svg',
@@ -28,8 +34,14 @@ export function directoryProof(page, bytes, live, input) {
   requireCard(attr(main,'id')==='main-content');
   const rows=nodes(main,'article');
   requireCard(rows.length===spec.cards.length && Array.isArray(live) && live.length===rows.length);
+  let cards=spec.cards;
+  if (spec.tiedPair) {
+    requireCard(cards.length===2);
+    const firstHref=attr(one(one(rows[0],'h3'),'a'),'href');
+    if (firstHref===cards[1][1]) cards=[cards[1],cards[0]];
+  }
   rows.forEach((row,i)=>{
-    const [title,href,date]=spec.cards[i];
+    const [title,href,date]=cards[i];
     const heading=one(row,'h3'), a=one(heading,'a'), time=one(row,'time');
     const img=one(row,'img'), link=img.parentNode;
     requireCard(nodes(row,'a').length===2 && link.tagName==='a' && link!==a && a.parentNode===heading &&

@@ -39,7 +39,7 @@ def archive(states):
                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
-                                      directory={193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}[ix]),
+                                      directory={176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS'}[ix]),
                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
                     observed_starts=1,rum_refused=0))
@@ -76,7 +76,7 @@ class Resume(unittest.TestCase):
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,74)
+        self.assertEqual(remaining,73)
         for run in ('46848516675', '46854839752'):
             closed = s['runs'][run]
             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
@@ -101,7 +101,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),118)
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),120)
         shard007=s['runs']['46827235164']
         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
@@ -116,14 +116,18 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46860928251'],{'archive': '832596ded0a47e980d7cae34235a5c22439c49d9bdddac0e6de28aaa8f5d518f', 'head': '36f0f16b72436e3a195eeaefc5b0ed0ee5109ee6', 'kind': 'JA_BATCH', 'selection': [166, 170], 'states': ['FAILED', 'UNATTEMPTED']})
         self.assertEqual(s['runs']['46867214979'],{'archive': '0dc8ba1e1eca8c27976aa015cce6b4060278e40a0496090a0d4c2aec0bdbb5a8', 'head': 'aecb5830eac948c7ae77afaca1c2170e5bedbf0c', 'kind': 'JA_BATCH', 'selection': [170], 'states': ['FAILED']})
         self.assertEqual(s['runs']['46873054198'],{'archive': '0365b5f367772d4516676fee8e8241bcaaf22380b7e48c6951c347f00a1ef7b7', 'head': '56f31e9eeaca369368c835ee3505d3566d99a43b', 'kind': 'JA_BATCH', 'selection': [170, 166], 'states': ['STORED_READBACK', 'STORED_READBACK']})
-        self.assertEqual(c.SELECTION,(193,207))
+        receipt=json.loads((HERE/'evidence/shard-015-readback.json').read_bytes())
+        self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
+        self.assertEqual((receipt['job'],receipt['artifact'],receipt['selection'],receipt['states']),
+                         ('143468070782','15603287805',[193,207],['STORED_READBACK']*2))
+        self.assertEqual(c.SELECTION,(176,201))
         self.assertEqual(shard008['selection'][4:],shard009['selection'])
         self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),118)
+        self.assertEqual(len(scored),120)
         self.assertEqual(seen-scored,{1,4,147,151,205})
-        self.assertEqual(213-len(seen),90)
+        self.assertEqual(213-len(seen),88)
         self.assertFalse(set(c.SELECTION)&seen)
         for prior in ((170,), (166,), (166,170)):
             with self.assertRaises(ValueError):resume.select(s,prior,RUN)
@@ -134,7 +138,7 @@ class Resume(unittest.TestCase):
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
         self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
         self.assertEqual([c.target(i)['sourceCandidates'][0]['blob'] for i in c.SELECTION],
-                         ['c6ffa1f1221670564081ec2206e38a85251fbb86','9a3d1c1a87a4e89abb4b70ead93e7641d0b9faf0'])
+                         ['82646c322341af2242b287f2dacf54dcbca47f7a','a7fd8959915b18bc84ffbb4b8acdea5d359835b8'])
         self.assertIsNone(store.RELEASE)
 
     def test_unique_charge_and_independent_full_archive(self):
@@ -194,7 +198,7 @@ class Resume(unittest.TestCase):
             report = store.validated(row)
             witness = report['presentation']
             bound = report['binding']
-            for fake in (None,'', 'UNICODE_CONVERTER_CARDS' if row[1]==193 else 'SECURITY_PASSWORD_CARD'):
+            for fake in (None,'', 'NETWORK_IP_CARDS' if row[1]==201 else 'TEXT_CONVERSION_CARDS'):
                 altered = {k:v for k,v in witness.items() if k!='directory'}
                 if fake is not None:
                     altered['directory'] = fake
