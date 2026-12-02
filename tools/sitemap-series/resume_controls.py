@@ -74,19 +74,19 @@ class Resume(unittest.TestCase):
             with self.assertRaises(ValueError):resume.select(s,vals)
         prev=s['runs']['46802329681']
         self.assertEqual(prev['states'],['OFFICIALLY_VERIFIED']*6+['FAILED']+['UNATTEMPTED']*8)
-        self.assertEqual(resume.summary(s)[0],86)
-        self.assertEqual(resume.select(s,tuple(prev['selection'][7:])),tuple(prev['selection'][7:]))
+        remaining,seen,_=resume.summary(s)
+        self.assertEqual(remaining,85)
         self.assertEqual(s['runs']['46805938871']['states'],['OFFICIALLY_VERIFIED'])
-        self.assertEqual(c.SELECTION[:8],tuple(prev['selection'][7:]))
-        self.assertEqual(set(c.SELECTION) & resume.summary(s)[1],{158})
-        self.assertEqual(c.SELECTION[-1],158)
-        for order in ((158,), c.SELECTION[::-1], c.SELECTION[1:]):
-            with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,order,RUN)
-        with patch.object(resume,'BRANCH','diag/other'):
-            with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,c.SELECTION,RUN)
-        changed=resume.history()
-        changed['runs']['46802329681']['states'][6]='OFFICIALLY_VERIFIED'
-        with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(changed,c.SELECTION,RUN)
+        latest=s['runs']['46808331715']
+        self.assertEqual(latest['archive'],'9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815')
+        self.assertEqual(latest['states'],['OFFICIALLY_VERIFIED']*15)
+        self.assertEqual(latest['selection'][-1],158)
+        scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
+        self.assertEqual(len(scored),46)
+        self.assertEqual(seen-scored,{1,4,205})
+        self.assertFalse(set(c.SELECTION)&seen)
+        for indices in ((158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
+            with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(s,indices,RUN)
         for run in s['runs']:
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')

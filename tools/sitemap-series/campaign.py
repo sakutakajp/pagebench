@@ -10,11 +10,11 @@ ORIGIN='https://staging.hirameki.dev'
 PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
-SELECTION=(109,95,132,67,53,55,57,60,61,68,69,70,71,73,158)
-PARENT='2875268e382ef74571b7a209a30cac68156124ab'
-BRANCH='diag/sitemap-ja-articles-003-once-20261202'
+SELECTION=(75,76,77,79,80,81,82,83,85,87,90,91,92,93,94)
+PARENT='255ffa32f15e38a40ac4a7f84674072d779b8ce9'
+BRANCH='diag/sitemap-ja-articles-004-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: bind sitemap-ja-articles-003-once-20261202'
+SUBJECT='measurement: bind sitemap-ja-articles-004-once-20261202'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -107,7 +107,6 @@ def install_launch_check(service):
             'tools/sitemap-series/resume.py',
             'tools/sitemap-series/resume_controls.py',
             'tools/sitemap-series/runtime/measure.test.mjs',
-            'tools/sitemap-series/unit_controls.py',
         )
         changes = set(expected)
         if (current.keys() != previous.keys() | changes or

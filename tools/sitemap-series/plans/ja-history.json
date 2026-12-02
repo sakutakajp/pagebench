@@ -242,6 +242,45 @@
       "states": [
         "OFFICIALLY_VERIFIED"
       ]
+    },
+    "46808331715": {
+      "archive": "9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815",
+      "head": "255ffa32f15e38a40ac4a7f84674072d779b8ce9",
+      "kind": "JA_BATCH",
+      "selection": [
+        109,
+        95,
+        132,
+        67,
+        53,
+        55,
+        57,
+        60,
+        61,
+        68,
+        69,
+        70,
+        71,
+        73,
+        158
+      ],
+      "states": [
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED",
+        "OFFICIALLY_VERIFIED"
+      ]
     }
   }
 }
