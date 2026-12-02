@@ -15,6 +15,8 @@ function context(mode){
   const area=Object.assign(el(60),{closest:s=>s.startsWith('div.')?panel:null,rows:spec.rows,
     value:'',defaultValue:'',textContent:'',placeholder:spec.placeholder});
   const result=Object.assign(el(130),{textContent:spec.initial[0]});
+  Object.assign(heading,{tagName:'H1'});Object.assign(area,{tagName:'TEXTAREA'});
+  Object.assign(result,{tagName:'SPAN'});
   const all=[heading,area,result];
   let textEl=null;
   const doc={URL:spec.url,documentElement:{lang:'ja'},visibilityState:'visible',
@@ -37,7 +39,29 @@ function context(mode){
   if(mode==='viewport')win.innerWidth=300;
   if(mode==='hidden')area.checkVisibility=()=>false;
   if(mode==='bounds')result.getBoundingClientRect=()=>rect(820);
-  if(mode==='overlay')all.push(el(10));
+  if (['overlay','painted','partial','pseudo','notice','closedNotice','adjacent','two','brokenPair'].includes(mode)) {
+    const box=el(10);
+    box.tagName='DIV';
+    box.getAttribute=name=>['notice','closedNotice'].includes(mode) ? ({
+      'aria-live':'assertive',
+      'class':'pointer-events-none fixed inset-0 flex items-end px-4 py-6 sm:items-start sm:p-6'
+    })[name] : 'private sentinel';
+    if(mode==='partial')box.getBoundingClientRect=()=>({left:119.75,right:132,top:39.5,bottom:47,width:12.25,height:7.5});
+    if(mode==='adjacent')box.getBoundingClientRect=()=>rect(180);
+    if(mode==='closedNotice'){
+      box.childElementCount=1;
+      box.firstElementChild={childElementCount:1,firstElementChild:{tagName:'DIV',classList:{contains:k=>k==='pointer-events-auto'},style:{display:'none'}}};
+    }
+    if(['notice','closedNotice'].includes(mode))box.getBoundingClientRect=()=>({left:0,top:0,right:412,bottom:823,width:412,height:823});
+    if(mode==='brokenPair')box.getAttribute=()=>{throw Error('private sentinel')};
+    all.push(box);
+    if(mode==='two')all.push(Object.assign(el(130),{tagName:'ASIDE'}));
+    const prev=win.getComputedStyle;
+    win.getComputedStyle=(e,kind)=>e!==box ? prev(e,kind) : {
+      ...prev(e,kind),pointerEvents:'none',backgroundColor:mode==='painted'?'rgb(255,255,255)':'transparent',
+      ...(mode==='pseudo' && kind==='::before'?{content:'""',display:'block',position:'absolute'}:{})
+    };
+  }
   if(mode==='hit')doc.elementFromPoint=()=>null;
   if(mode==='fontSize')Object.defineProperty(doc.fonts,'size',{value:1025});
   if(mode==='heading')heading.innerText='private sentinel';
@@ -47,7 +71,9 @@ function context(mode){
 }
 const expected={good:null,identity:'DOCUMENT_IDENTITY',blank:'DOCUMENT_UNIQUE',error:'DOCUMENT_ERROR_SHELL',
   value:'DOCUMENT_INPUT_PRESENT',initial:'DOCUMENT_INITIAL',viewport:'VIEWPORT_MOBILE',hidden:'VIEWPORT_VISIBLE',
-  bounds:'VIEWPORT_BOUNDS_RESULT',overlay:'VIEWPORT_OVERLAP',hit:'VIEWPORT_HIT',fontSize:'HEADING_FONTS',heading:'HEADING_TEXT',
+  bounds:'VIEWPORT_BOUNDS_RESULT',overlay:'VIEWPORT_OVERLAP',painted:'VIEWPORT_OVERLAP',partial:'VIEWPORT_OVERLAP',
+  pseudo:'VIEWPORT_GENERATED',notice:'VIEWPORT_OVERLAP',closedNotice:'VIEWPORT_OVERLAP',adjacent:null,two:'VIEWPORT_OVERLAP',
+  brokenPair:'VIEWPORT_OVERLAP',hit:'VIEWPORT_HIT',fontSize:'HEADING_FONTS',heading:'HEADING_TEXT',
   documentThrow:'DOCUMENT_EXCEPTION',viewportThrow:'VIEWPORT_EXCEPTION'};
 for(const [mode,label] of Object.entries(expected)){
   const run=source=>JSON.parse(JSON.stringify(runInNewContext(source,context(mode))));
@@ -55,7 +81,13 @@ for(const [mode,label] of Object.entries(expected)){
   assert.deepEqual(quiet,before,mode);
   if(label){
     assert.deepEqual(before,{state:'REJECT'},mode);
-    assert.deepEqual(explained,{state:'REJECT',reason:label},mode);
+    const expectedReject={state:'REJECT',reason:label};
+    if(label==='VIEWPORT_OVERLAP' && mode!=='brokenPair') {
+      const partial=mode==='partial';
+      expectedReject.pair=['HEADING','H1',mode==='closedNotice'?'NOTICE_SHELL_CARD_INLINE_NONE':mode==='notice'?'NOTICE_SHELL_MATCH':'OTHER','DIV','SIB',
+        partial?'END':'FULL',partial?'END':'FULL',partial?1:440,partial?2:120];
+    }
+    assert.deepEqual(explained,expectedReject,mode);
   }else{
     assert.equal(before.navigationView.functional,'NOT_VERIFIED_LIVE');
     assert.deepEqual(explained,before);

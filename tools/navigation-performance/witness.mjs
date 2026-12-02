@@ -127,6 +127,34 @@ export function physicalViewport(win, nodes, note) {
   // Hit-testing alone misses overlays with pointer-events:none. Conservatively reject any
   // overlapping unrelated visible box, even if stacking might have left the target unobscured.
   // Reject positioned generated paint, which can extend outside its owner's border box.
+  function describePair(element, box, rect, nodes) {
+    const result=nodes.results[0], target=box.el, targetRect=box.rect;
+    const noticeRole=el=>{
+      const wrap=el.firstElementChild, card=wrap?.firstElementChild;
+      // v-show sets the card's inline display. This identifies only that source shape, not painted pixels.
+      return el.childElementCount===1 && wrap.childElementCount===1 &&
+        card?.tagName==='DIV' && card.classList.contains('pointer-events-auto') &&
+        card.style.display==='none' ? 'NOTICE_SHELL_CARD_INLINE_NONE' : 'NOTICE_SHELL_MATCH';
+    };
+    const role=el=>el===nodes.heading?'HEADING':el===nodes.area?'INPUT':el===result?'RESULT':
+      el===nodes.area.parentElement?'INPUT_WRAP':el===result.parentElement?'RESULT_WRAP':
+      el.tagName==='DIV' && el.getAttribute('aria-live')==='assertive' &&
+      el.getAttribute('class')==='pointer-events-none fixed inset-0 flex items-end px-4 py-6 sm:items-start sm:p-6'
+        ?noticeRole(el):'OTHER';
+    const tag=el=>['H1','TEXTAREA','SPAN','DIV','ARTICLE','MAIN','ASIDE','LABEL'].includes(el.tagName)?el.tagName:'OTHER';
+    const relation=target.contains(element)?'DESC':target.parentElement===element.parentElement?'SIB':'BRANCH';
+    const edge=(lo,hi,tlo,thi)=>lo<=tlo?(hi>=thi?'FULL':'START'):(hi>=thi?'END':'INNER');
+    const extent=(lo,hi,tlo,thi,cap)=>{
+      const n=Math.ceil(4*(Math.min(hi,thi)-Math.max(lo,tlo)));
+      if(!Number.isSafeInteger(n)||n<1||n>cap)throw Error('GEOMETRY');
+      return n;
+    };
+    return [role(target),tag(target),role(element),tag(element),relation,
+      edge(rect.left,rect.right,targetRect.left,targetRect.right),
+      edge(rect.top,rect.bottom,targetRect.top,targetRect.bottom),
+      extent(rect.left,rect.right,targetRect.left,targetRect.right,1648),
+      extent(rect.top,rect.bottom,targetRect.top,targetRect.bottom,3292)];
+  }
   const overlaps=(a,b)=>a.width>0 && a.height>0 && a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom;
   for (const e of all) {
     if (!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true,contentVisibilityAuto:true})) continue;
@@ -139,7 +167,14 @@ export function physicalViewport(win, nodes, note) {
     if(e.localName==='img' && rect.right>0 && rect.bottom>0 && rect.left<412 && rect.top<823 &&
        rect.width>0 && rect.height>0 && (!e.complete || e.naturalWidth<1 || e.naturalHeight<1)) fail('VIEWPORT_IMAGE');
     for(const b of boxes) {
-      if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) fail('VIEWPORT_OVERLAP');
+      if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) {
+        if (note) {
+          let pair;
+          try { pair=describePair(e,b,rect,nodes); } catch { /* Keep the original refusal. */ }
+          note('VIEWPORT_OVERLAP',pair);
+        }
+        throw Error('NAV_VIEWPORT');
+      }
     }
   }
   if (crops.length<3 || crops.length>96) fail('VIEWPORT_CROP_COUNT');
@@ -148,13 +183,14 @@ export function physicalViewport(win, nodes, note) {
 
 export function inspect(win,spec,explain=false) {
   let reason='DOCUMENT_EXCEPTION';
-  const note=explain ? value=>{reason=value;} : undefined;
+  let pair;
+  const note=explain ? (value,detail)=>{reason=value;pair=spec.index===196 ? detail : undefined;} : undefined;
   try {
     const nodes=matchDocument(win.document,spec,note);
     reason='VIEWPORT_EXCEPTION';
     const crops=physicalViewport(win,nodes,note);
     return {state:'READ',marker:spec.marker,functional:'NOT_VERIFIED_LIVE',crops};
   } catch {
-    return explain ? {state:'REJECT',reason} : {state:'REJECT'};
+    return explain ? {state:'REJECT',reason,...(reason==='VIEWPORT_OVERLAP' && pair ? {pair} : {})} : {state:'REJECT'};
   }
 }

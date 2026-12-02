@@ -51,7 +51,7 @@ class Admission(unittest.TestCase):
     def test_prior_failure_and_exact_diagnostic_selection(self):
         from unittest.mock import patch
         self.assertEqual(release.selection('12345'),(196,))
-        for run in ('46923657375','46927990695','46930846690','46932630329','46951077478','46903800008'):
+        for run in ('46923657375','46927990695','46930846690','46932630329','46951077478','46958577439','46903800008'):
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):
                 release.selection(run)
         with patch.object(release,'SELECTION',(197,)), self.assertRaisesRegex(ValueError,'HISTORY'):
@@ -60,6 +60,18 @@ class Admission(unittest.TestCase):
         for edit in (dict(state='STORED_READBACK'),dict(scores=1),dict(index=197),dict(head='f'*40)):
             altered=receipt|{'navigationFailure':receipt['navigationFailure']|edit}
             with patch.object(release,'HERE',wraps=N) as folder:
+                (folder/'prior.json').read_bytes.return_value=json.dumps(altered).encode()
+                with self.assertRaisesRegex(ValueError,'HISTORY'):
+                    release.selection('12345')
+
+    def test_overlap_failure_receipt(self):
+        from unittest.mock import patch
+        receipt=json.loads((N/'prior.json').read_bytes())
+        for edit in (dict(run='46951077478'),dict(scores=1),dict(index=197),dict(root=False),
+                     dict(clientStatus=True),dict(unit=True),dict(reason='VIEWPORT_VISIBLE'),
+                     dict(document='UNPROVEN'),dict(advertisedBytes=705),dict(advertisedSha256='0'*64)):
+            altered=receipt|{'overlapFailure':receipt['overlapFailure']|edit}
+            with self.subTest(edit=edit), patch.object(release,'HERE',wraps=N) as folder:
                 (folder/'prior.json').read_bytes.return_value=json.dumps(altered).encode()
                 with self.assertRaisesRegex(ValueError,'HISTORY'):
                     release.selection('12345')

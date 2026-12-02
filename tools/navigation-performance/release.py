@@ -5,9 +5,9 @@ from pathlib import Path
 import campaign as c
 
 HERE = Path(__file__).resolve().parent
-BRANCH = 'diag/sitemap-nav-charcount-render-evidence-once-20261202'
-SUBJECT = 'measurement: bind sitemap-nav-charcount-render-evidence-once-20261202'
-PARENT = '16b6c1771ac255b1dee84da0b0860b52eb269369'
+BRANCH = 'diag/sitemap-nav-charcount-overlap-pair-once-20261202'
+SUBJECT = 'measurement: bind sitemap-nav-charcount-overlap-pair-once-20261202'
+PARENT = '15458f3a2567a7e098275db6943433161ad1a97e'
 SELECTION = (196,)
 SERIES = 'STAGING_BROKERED_MOBILE_NAVIGATION_RENDER_ONLY_V1'
 GATE = 'CLOSED_196_V1'
@@ -29,22 +29,21 @@ def scope(service):
         if c.WORKFLOW not in pins or any(k!=c.WORKFLOW and not k.startswith(prefix) for k in pins):
             raise service.Stop('ADMISSION')
         old_pins=json.loads(git('show',PARENT+':'+prefix+'pins.json'))
-        added={prefix+name for name in ('render_evidence.py','tests/render_replay.mjs','tests/test_render_evidence.py')}
-        if added & set(old_pins) or set(pins)!=set(old_pins)|added:
+        if set(pins)!=set(old_pins):
             raise service.Stop('ADMISSION')
         for name,h in (previous|pins).items():
             if c.digest(Path(name).read_bytes())!=h:raise service.Stop('ADMISSION')
-        bound={c.WORKFLOW,*(prefix+name for name in ('jit.mjs',
-                'jit.test.mjs','prior.json','release.py','tests/admission.py','entry.py','broker.mjs',
-                'expression.mjs','navigation_page.py','profile.mjs','witness.mjs'))} | added
+        bound={c.WORKFLOW,*(prefix+name for name in ('jit.mjs','jit.test.mjs','prior.json',
+                'release.py','tests/admission.py','navigation_page.py','render_evidence.py','witness.mjs',
+                'tests/render_replay.mjs','tests/test_render_evidence.py'))}
         if {name for name,h in pins.items() if h!=old_pins.get(name)}!=bound:
             raise service.Stop('ADMISSION')
-        required={('A' if k in added else 'M',k) for k in bound|{prefix+'pins.json'}}
+        required={('M',k) for k in bound|{prefix+'pins.json'}}
         changed=set()
         for row in git('diff','--raw','--no-renames',PARENT,'HEAD').splitlines():
             meta,path=row.split('\t')
             before,after,_,_,status=meta.split()
-            expected=(':000000','100644','A') if path in added else (':100644','100644','M')
+            expected=(':100644','100644','M')
             if (before,after,status)!=expected:
                 raise service.Stop('ADMISSION')
             changed.add((status,path))
@@ -68,7 +67,7 @@ def selection(run_id):
               and remaining-len(spent)==66 and len(seen)==130 and 196 not in seen,'HISTORY')
     # This failure belongs to the navigation series. Keep its receipt separate from the standard-series rows.
     failed=receipt['navigationFailure']
-    c.checked(failed['run']=='46951077478' and failed['job']=='143712176542' and failed['head']==PARENT
+    c.checked(failed['run']=='46951077478' and failed['job']=='143712176542' and failed['head']=='16b6c1771ac255b1dee84da0b0860b52eb269369'
               and failed['attempt']==1 and failed['index']==196 and failed['state']=='FAILED'
               and failed['first']=='RENDER_WITNESS' and failed['coverage']=='OBSERVED_ONLY'
               and failed['scores']==0 and failed['artifact']=='15644976628'
@@ -76,5 +75,12 @@ def selection(run_id):
               and failed['run'] not in spent|state['runs'].keys(),'HISTORY')
     spent.add(failed['run'])
     c.checked(SELECTION==(failed['index'],) and remaining-len(spent)==65,'HISTORY')
+    latest=receipt['overlapFailure']
+    canonical=json.dumps(latest,sort_keys=True,separators=(',',':'),allow_nan=False).encode('ascii')
+    c.checked(c.digest(canonical)=='858dd5936a9b4ce30896ae5daf72e0fa7fab850dcf81486d49c93e130f1bcc49'
+              and latest['head']==PARENT and SELECTION==(latest['index'],)
+              and latest['run'] not in spent|state['runs'].keys(),'HISTORY')
+    spent.add(latest['run'])
+    c.checked(remaining-len(spent)==latest['remaining']==64,'HISTORY')
     c.checked(run_id not in spent,'RUN_REPLAY')
     return resume.select(state,SELECTION,run_id)

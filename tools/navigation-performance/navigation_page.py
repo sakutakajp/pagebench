@@ -10,7 +10,7 @@ def node(name,arg=None,body=None,seconds=50):
         cwd='/',timeout=seconds,close_fds=True)
     return proc.returncode,proc.stdout
 
-from render_evidence import BROWSER_REASONS, public_render
+from render_evidence import BROWSER_REASONS, public_render, validated_pair
 
 def read_reason(answer):
     if 'exceptionDetails' in answer:
@@ -43,7 +43,7 @@ def failure_evidence(row,page,barrier):
                 document='DELIVERED_ACK_TERMINAL' if complete else 'DELIVERED'
         except (AttributeError,KeyError,TypeError):
             pass
-    return public_render(reason,document)
+    return public_render(reason,document,row.get('overlapPair'))
 
 class Broker(cold.ScopedBroker):
     def __init__(self):
@@ -96,6 +96,10 @@ class NavigationPage(cold.ColdPage):
         answer=super().call(method,params,session)
         if not self.closed_control and heading:
             self.r['renderReason']=read_reason(answer)
+            if self.r['renderReason']=='VIEWPORT_OVERLAP':
+                value=answer['result']['value']
+                if value.get('state')=='REJECT':
+                    self.r['overlapPair']=validated_pair(value.get('pair'))
         elif (not self.closed_control and method=='DOM.querySelector' and params and
               params.get('selector')=='h1' and self.nav_evaluations==1 and isinstance(answer,dict) and
               'nodeId' in answer and (type(answer['nodeId']) is not int or answer['nodeId']<=0)):

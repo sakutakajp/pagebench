@@ -12,7 +12,7 @@ with patch.object(sys,'argv',['entry.py','--page','196']):
     entry=runpy.run_path(str(ROOT/'entry.py'),run_name='review_entry')
     cold=entry['native_module']()
 import navigation_page as nav
-from render_evidence import filter_receipt
+from render_evidence import filter_receipt, validated_pair
 from campaign import retirement_facts
 
 class RenderEvidence(unittest.TestCase):
@@ -75,6 +75,39 @@ class RenderEvidence(unittest.TestCase):
         self.assertEqual(nav.failure_evidence(p.r,p,False)['document'],'NAV_COMMAND_CONFIRMED')
         with self.assertRaisesRegex(ValueError,'CLEANUP'):
             entry['proof'](dict(producer={},shutdown={}),SimpleNamespace(refused=lambda:0))
+    def test_overlap_boundaries(self):
+        pair=['HEADING','H1','NOTICE_SHELL_MATCH','DIV','BRANCH','FULL','FULL',1648,3292]
+        self.assertEqual(validated_pair(pair),pair)
+        for idx in range(9):
+            for malformed in (None,{},True,1.25,0,-1,3293,'private sentinel'):
+                copy=pair.copy();copy[idx]=malformed
+                self.assertIsNone(validated_pair(copy))
+        for malformed in (pair[:-1],pair+[0],dict(pair=pair),tuple(pair)):
+            self.assertIsNone(validated_pair(malformed))
+        self.assertIsNone(validated_pair(pair[:7]+[1649,1]))
+        def close(reason,index=196):
+            receipt=dict(index=index,state='FAILED',first='RENDER_WITNESS',renderEvidence=dict(
+                reason=reason,document='DELIVERED_ACK_TERMINAL',pair=pair,private='private'))
+            filter_receipt(receipt)
+            return receipt['renderEvidence']
+        self.assertEqual(close('VIEWPORT_OVERLAP'),dict(reason='VIEWPORT_OVERLAP',
+                         document='DELIVERED_ACK_TERMINAL',pair=pair))
+        for index in (197,None,196.0):
+            self.assertNotIn('pair',close('VIEWPORT_OVERLAP',index))
+        self.assertNotIn('pair',close('VIEWPORT_GENERATED'))
+        self.assertNotIn('pair',close('AUDIT_PRESENTATION'))
+
+    def test_pair_from_owned_reply(self):
+        page=self.wire()
+        pair=['RESULT','SPAN','INPUT_WRAP','DIV','BRANCH','FULL','START',164,4]
+        reply={'result':{'value':dict(state='REJECT',reason='VIEWPORT_OVERLAP',pair=pair)}}
+        with patch.object(cold.ColdPage,'call',return_value=reply) as call:
+            page.call('Runtime.evaluate',{'expression':page.heading_expression},page.session)
+        call.assert_called_once()
+        self.assertEqual(nav.failure_evidence(page.r,page,False),dict(reason='VIEWPORT_OVERLAP',
+                         document='DELIVERED_ACK_TERMINAL',pair=pair))
+        self.assertNotIn('pair',nav.failure_evidence(page.r,page,True))
+
     def test_child_projection(self):
         r=dict(state='FAILED',first='RENDER_WITNESS',renderEvidence={'reason':{},'document':['private'],'extra':'private'})
         filter_receipt(r);self.assertEqual(r['renderEvidence'],dict(reason='UNCLASSIFIED',document='UNPROVEN'))
