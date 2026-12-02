@@ -69,28 +69,34 @@ class Resume(unittest.TestCase):
         s=resume.history()
         self.assertEqual(resume.summary(s)[2],15)
         self.assertEqual(resume.select(s,c.SELECTION,RUN),c.SELECTION)
-        self.assertEqual(s['runs']['46796275091']['states'], ['OFFICIALLY_VERIFIED']*5)
+        self.assertEqual(s['runs']['46796275091']['states'], ['STORED_READBACK']*5)
         for vals in [(195,), (52,), (164,), (205,), (3,), (4,), (1,), (0,), (211,), (-1,), (4,4), tuple(range(4,10))]:
             with self.assertRaises(ValueError):resume.select(s,vals)
         prev=s['runs']['46802329681']
-        self.assertEqual(prev['states'],['OFFICIALLY_VERIFIED']*6+['FAILED']+['UNATTEMPTED']*8)
+        self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
         remaining,seen,_=resume.summary(s)
-        self.assertEqual(remaining,83)
-        self.assertEqual(s['runs']['46805938871']['states'],['OFFICIALLY_VERIFIED'])
+        self.assertEqual(remaining,82)
+        self.assertEqual(s['runs']['46805938871']['states'],['STORED_READBACK'])
         latest=s['runs']['46808331715']
         self.assertEqual(latest['archive'],'9a9127dadd2eafd8bf33b6b7cee549fa3317d7088ecdc5a52bafc5b066345815')
-        self.assertEqual(latest['states'],['OFFICIALLY_VERIFIED']*15)
+        self.assertEqual(latest['states'],['STORED_READBACK']*15)
         self.assertEqual(latest['selection'][-1],158)
         previous=s['runs']['46810952118']
-        self.assertEqual(previous['states'],['OFFICIALLY_VERIFIED']*15)
+        self.assertEqual(previous['states'],['STORED_READBACK']*15)
         self.assertEqual(previous['archive'],'919eb8fdfbb5f175ef7a2d8444fb2576c781b023fd8e4de0eb56aa64c30cc6c1')
         shard005=s['runs']['46813629308']
         self.assertEqual(shard005['archive'],'346b2919ca9555bf6ed34d8a924ee56a2251946fb5014b0475da17afb457661c')
-        self.assertEqual(shard005['states'],['OFFICIALLY_VERIFIED']*15)
+        self.assertEqual(shard005['states'],['STORED_READBACK']*15)
         self.assertEqual(shard005['selection'],[96,97,98,99,100,101,102,103,104,106,107,108,110,111,112])
+        shard006=s['runs']['46820753036']
+        self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
+        self.assertEqual(shard006['states'],['STORED_READBACK']*15)
+        self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
+        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),91)
+        self.assertNotIn(127,c.SELECTION)
         self.assertNotIn(189,c.SELECTION)
         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
-        self.assertEqual(len(scored),76)
+        self.assertEqual(len(scored),91)
         self.assertEqual(seen-scored,{1,4,205})
         self.assertFalse(set(c.SELECTION)&seen)
         for indices in ((158,),tuple(latest['selection']),(*c.SELECTION[:-1],158)):
@@ -98,7 +104,7 @@ class Resume(unittest.TestCase):
         for run in s['runs']:
             with self.assertRaisesRegex(ValueError,'RUN_REPLAY'):resume.select(s,c.SELECTION,run)
         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
-        self.assertEqual(s['runs']['46793332333']['states'], ['OFFICIALLY_VERIFIED']*3)
+        self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
         exemplars = [c.target(i)['sourceCandidates'] for i in (52,164)]
         self.assertEqual([exemplars.index(c.target(i)['sourceCandidates']) for i in c.SELECTION], [c.target(i)['family']=='math' for i in c.SELECTION])
         self.assertIsNone(store.RELEASE)

@@ -130,9 +130,9 @@
         164
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     },
     "46796275091": {
@@ -147,11 +147,11 @@
         146
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     },
     "46799149611": {
@@ -176,21 +176,21 @@
         88
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     },
     "46802329681": {
@@ -215,12 +215,12 @@
         60
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
         "FAILED",
         "UNATTEMPTED",
         "UNATTEMPTED",
@@ -240,7 +240,7 @@
         63
       ],
       "states": [
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK"
       ]
     },
     "46808331715": {
@@ -265,21 +265,21 @@
         158
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     },
     "46810952118": {
@@ -304,21 +304,21 @@
         94
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     },
     "46813629308": {
@@ -343,21 +343,60 @@
         112
       ],
       "states": [
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED",
-        "OFFICIALLY_VERIFIED"
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
+      ]
+    },
+    "46820753036": {
+      "archive": "dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511",
+      "head": "8393ab68b51e93bc39f1933041fd351f7159d504",
+      "kind": "JA_BATCH",
+      "selection": [
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        122,
+        123,
+        124,
+        125,
+        126,
+        128,
+        129
+      ],
+      "states": [
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK",
+        "STORED_READBACK"
       ]
     }
   }
