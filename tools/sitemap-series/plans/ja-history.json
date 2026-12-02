@@ -516,6 +516,19 @@
         "UNATTEMPTED",
         "UNATTEMPTED"
       ]
+    },
+    "46854839752": {
+      "archive": null,
+      "head": "974fb36e02c6a386d6c3a69b78f5696c9a787cd7",
+      "kind": "PRE_STAGE_PERCENT_CLOSE",
+      "selection": [
+        166,
+        170
+      ],
+      "states": [
+        "UNATTEMPTED",
+        "UNATTEMPTED"
+      ]
     }
   }
 }

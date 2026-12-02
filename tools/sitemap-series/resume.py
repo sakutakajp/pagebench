@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = '13eda65e99beb4ccf25c07e3d6ddf72c6285df5dcaa963605566be6b225e74ce'
+HISTORY_PIN = '083f51602b6b9ed8962d2af0eb519565a9df3247d0409e7465323a712021585a'
 AUTHORIZED_RUNS = MAX_RUNS
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
 OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
@@ -32,10 +32,15 @@ def summary(snapshot):
                 all(type(i) is int and 0 <= i < 213 for i in selection) and
                 len(set(selection)) == len(selection), 'HISTORY_INDEX')
         checked(all(s in OBSERVED | {'UNATTEMPTED'} for s in states), 'HISTORY_STATE')
-        checked(record['kind'] in {'LEGACY','JA_BATCH','NO_ARCHIVE','IN_PROGRESS','PRE_STAGE_BINARY_PIN','PRE_STAGE_NATIVE_BARRIER'}, 'HISTORY_KIND')
+        checked(record['kind'] in {'LEGACY','JA_BATCH','NO_ARCHIVE','IN_PROGRESS','PRE_STAGE_BINARY_PIN','PRE_STAGE_NATIVE_BARRIER','PRE_STAGE_PERCENT_CLOSE'}, 'HISTORY_KIND')
         if run == '46848516675' or record['kind'] == 'PRE_STAGE_NATIVE_BARRIER':
             checked(run == '46848516675' and record['kind'] == 'PRE_STAGE_NATIVE_BARRIER'
                     and record['head'] == 'c2ab58352cf8fead6ecfa3904b6a5321412cf142'
+                    and selection == [166,170] and states == ['UNATTEMPTED']*2
+                    and record['archive'] is None, 'UNKNOWN_COVERAGE')
+        if run == '46854839752' or record['kind'] == 'PRE_STAGE_PERCENT_CLOSE':
+            checked(run == '46854839752' and record['kind'] == 'PRE_STAGE_PERCENT_CLOSE'
+                    and record['head'] == '974fb36e02c6a386d6c3a69b78f5696c9a787cd7'
                     and selection == [166,170] and states == ['UNATTEMPTED']*2
                     and record['archive'] is None, 'UNKNOWN_COVERAGE')
         if record['kind'] == 'PRE_STAGE_BINARY_PIN':

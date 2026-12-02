@@ -11,10 +11,10 @@ PILOT=(3,1,51,42,205,0)
 PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
 PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
 SELECTION=(166,170)
-PARENT='c2ab58352cf8fead6ecfa3904b6a5321412cf142'
-BRANCH='diag/sitemap-ja-math-native-barrier-once-20261202'
+PARENT='974fb36e02c6a386d6c3a69b78f5696c9a787cd7'
+BRANCH='diag/sitemap-ja-math-lifecycle-once-20261202'
 WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
-SUBJECT='measurement: bind sitemap-ja-math-native-barrier-once-20261202'
+SUBJECT='measurement: bind sitemap-ja-math-lifecycle-once-20261202'
 PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
 MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
 XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
@@ -99,13 +99,11 @@ def install_launch_check(service):
         current = json.loads(Path(pinfile).read_bytes())
         expected = (
             '.github/workflows/sitemap-bound-pilot-once-20261201.yml',
-            'tools/loading-lifetime/closed_producer.py',
+            'tools/loading-lifetime/fourth.py',
             'tools/sitemap-series/campaign.py',
             'tools/sitemap-series/jit.mjs',
             'tools/sitemap-series/jit.test.mjs',
-            'tools/sitemap-series/native_barrier.py',
-            'tools/sitemap-series/native_barrier_controls.py',
-            'tools/sitemap-series/native_closed.py',
+            'tools/sitemap-series/lifecycle_controls.py',
             'tools/sitemap-series/plans/ja-history.json',
             'tools/sitemap-series/resume.py',
             'tools/sitemap-series/resume_controls.py',

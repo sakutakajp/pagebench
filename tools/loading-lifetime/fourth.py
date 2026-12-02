@@ -1,10 +1,11 @@
 """Native fourth fixture only. No HTTPS adapter can be constructed here."""
 from pathlib import Path
 from notice import DisposeNotice, confirm_notice
+import json
 import shutil, subprocess
 from authority import require
 from runtime import Stop
-from module_page import BASE, completed, ModuleFixture, ModuleMemory
+from module_page import BASE, completed, live_document, ModuleFixture, ModuleMemory
 from fixture_checks import checks
 from unit_observer import Observation, UNIT
 from audit_entry import auditor
@@ -12,6 +13,7 @@ from accounting import CountedPercent,CountedLocal,CountedRetirement
 from module_page import ModulePage,ModuleLive
 from rum import RumEvents, MODE
 from measure import DOC
+from shutdown import nonfinite, unique
 
 class Memory(ModuleMemory):
     def __init__(self):
@@ -53,6 +55,27 @@ class Fourth(DisposeNotice,RumEvents,CountedRetirement,ModuleFixture,CountedPerc
         self.tally['literalFanoutFixture']=True
         self.tally['templateLiteralFixture']=True
         self.tally['rumCondition']=MODE
+        self.end_lifecycle_telemetry()
+
+    def end_lifecycle_telemetry(self):
+        # The fixture has audited its trace and checked its final DOM witnesses.
+        # Its broker is gone; the page session is still owned until exercise enters retire().
+        require(self.cut and self.trace_phase == 'SEALED' and self.source is None
+                and self.r['source_closed'] and self.r['source_removed'] and self.tally['brokerClosed']
+                and not self.pending and not self.waits and not self.active and not self.probe_open
+                and self.owner.granted and live_document(self)
+                and 'lifecycleDisableAck' not in self.tally, 'CLOSE_UNSETTLED')
+        self.tally['lifecycleDisableAck'] = False
+        cmd = self.send('Page.setLifecycleEventsEnabled', {'enabled': False}, self.session)
+        # No event dispatch or score-input mutation is permitted while waiting for this ACK.
+        raw = self.frame(b'\0', 4096)
+        try:
+            packet = json.loads(raw, object_pairs_hook=unique, parse_constant=nonfinite)
+        except (ValueError, UnicodeError, RecursionError):
+            raise Stop('CLOSE_UNSETTLED') from None
+        require(type(packet) is dict and type(packet.get('id')) is int and
+                packet == {'id': cmd, 'sessionId': self.session, 'result': {}}, 'CLOSE_UNSETTLED')
+        self.tally['lifecycleDisableAck'] = True
 
 def finish(row):
     physical=('source_closed','source_removed','clean_protocol','unit_collected','root_removed')
@@ -99,6 +122,7 @@ def fourth_gate(service,binary,row,witness,factory):
         bits['owned_trace_budget']=(budget.get('firstFault') is None and budget.get('fulfill')==18
             and 400<=budget.get('read',0)<=480 and budget.get('close')==1
             and budget.get('traceBytes',0)==row.get('trace_bytes') and 0<budget.get('ordinary',0)<=400)
+        bits['lifecycle_disable_ack']=t.get('lifecycleDisableAck') is True
         bits['font_roles']=t.get('fontPresentation',{}).get('result')=='FIXTURE_VERIFIED'
         bits['declared_style_prefetch']=t.get('stylePrefetchFixture')=='PROMOTED_CSS_MARKED_OTHER_FINISHED'
         bits['content_query_fixture']=t.get('contentQueryFixture')=='FETCH_XHR_JSON_RENDERER_READ'
