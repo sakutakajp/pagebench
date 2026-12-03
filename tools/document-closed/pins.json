@@ -1,0 +1,12 @@
+{
+  ".github/workflows/nav196-visible-closed-once.yml": "91f39848ea3f24f93a711db041e6f00031451600e841247be3597332914e1b94",
+  "tools/document-closed/admission_test.py": "61ae4720c3ceecb4ec32e9cbef21eecf9becffb5251d90676e876dfbf8d35b86",
+  "tools/document-closed/analyze.mjs": "257d9a09ebb8fb285a069f25d7c525babeeb097242f2f5c2517813cf584424cb",
+  "tools/document-closed/controls.mjs": "fb3853b2b0bff47ced314fbb621cb6eea9c1b9f380b9e089b60189f9a2134bb0",
+  "tools/document-closed/expression.mjs": "9a00af70c2bb349e3aa102ac4e01017f7df8964d6e1ebac783de097c700677fb",
+  "tools/document-closed/fixture.mjs": "12d08d7a69a624a1b5fb5015bd96a3f4d7bdc60103cc7b42d5d70c76f49bd937",
+  "tools/document-closed/lane.py": "87f282f19b72448f7b36447f14b29719862061a767ca626a8f6ed961423e9c62",
+  "tools/document-closed/memory.mjs": "3ec85d6bd316529c66263515c321b87fe54946d7265a7f87878c02dde68459c8",
+  "tools/document-closed/paint.mjs": "bb3abe41a8064f2523dc231c72b81314e83b3c4d7ee105892e4a5063a0c2c409",
+  "tools/document-closed/public.json": "d678d45af2391c4190941a301339eb55334bceb9b63499616ec2c984e0cf86c3"
+}

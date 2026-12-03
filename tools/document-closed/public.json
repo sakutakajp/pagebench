@@ -1,0 +1,57 @@
+{
+  "197": {
+    "heading": "原稿用紙文字数カウント",
+    "headingSha": "f2473099aa9a3f50204d04be5b387d4e545e6f2cac06400403e312c0bd6b56cc",
+    "initial": [
+      "0文字",
+      "1枚"
+    ],
+    "rows": 12,
+    "placeholder": "入力してください。",
+    "url": "https://staging.hirameki.dev/ja/text-length/genkou-youshi/"
+  },
+  "200": {
+    "heading": "単語数カウント",
+    "headingSha": "90ee9f0444898c09c5742414304289ee3cfe129d0ffadbbba90bd4266d6002f4",
+    "initial": [
+      "0文字",
+      "0単語"
+    ],
+    "rows": 12,
+    "placeholder": "入力してください。",
+    "url": "https://staging.hirameki.dev/ja/text-length/word-counter/"
+  },
+  "198": {
+    "heading": "残り文字数カウント",
+    "headingSha": "2fe9423534baef2089f1b21563f351f994ea760835f51640a11861bc372c1b62",
+    "initial": [
+      "現在：0文字",
+      "残り：100文字"
+    ],
+    "rows": 12,
+    "placeholder": "入力してください。",
+    "url": "https://staging.hirameki.dev/ja/text-length/remaining-characters/"
+  },
+  "202": {
+    "heading": "ひらがな・カタカナ変換ツール",
+    "headingSha": "b87370a5f00a2c92bbb1d607ac2e3d900246e2df2cc0edd5055c96538270abe9",
+    "initial": [
+      "コンニチハ"
+    ],
+    "rows": 8,
+    "placeholder": "こんにちは",
+    "url": "https://staging.hirameki.dev/ja/text/hiragana-katakana/",
+    "method": "ひらがな → カタカナ"
+  },
+  "203": {
+    "heading": "ローマ字変換ツール",
+    "headingSha": "5aada2a38e6508ae8b84cd40c50846809d6db63715ff1014d411f024851fd334",
+    "initial": [
+      "aiueo"
+    ],
+    "rows": 8,
+    "placeholder": "あいうえお",
+    "url": "https://staging.hirameki.dev/ja/text/latin-alphabet/",
+    "method": "ひらがな → ローマ字(ヘボン式)"
+  }
+}

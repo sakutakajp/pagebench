@@ -1,7 +1,7 @@
-name: Identify the first closed visible overlap
+name: Verify five registered document text controls in isolated Chrome
 on:
   push:
-    branches: [diag/nav196-overlap-pair-once-20261202]
+    branches: [diag/document-five-registered-closed-once-20261203]
 permissions:
   contents: read
 concurrency:
@@ -13,12 +13,12 @@ jobs:
       github.repository == 'sakutakajp/pagebench' &&
       github.repository_id == '1461221435' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/nav196-overlap-pair-once-20261202' &&
+      github.ref == 'refs/heads/diag/document-five-registered-closed-once-20261203' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind nav196-overlap-pair-once-20261202'
+      github.event.head_commit.message == 'measurement: bind document-five-registered-closed-once-20261203'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -59,15 +59,16 @@ jobs:
       - name: Check closed accounting, retirement and diagnostic controls
         run: |
           set -eu
-          for check in tools/ja-font-roles/budget_controls.py tools/loading-lifetime/close_controls.py tools/loading-lifetime/notice_controls.py tools/loading-lifetime/scope_controls.py tools/sitemap-series/unit_controls.py tools/sitemap-series/native_barrier_controls.py tools/sitemap-series/lifecycle_controls.py tools/navigation-performance/tests/diagnostic.py; do
+          for check in tools/ja-font-roles/budget_controls.py tools/loading-lifetime/close_controls.py tools/loading-lifetime/notice_controls.py tools/loading-lifetime/scope_controls.py tools/sitemap-series/unit_controls.py tools/sitemap-series/native_barrier_controls.py tools/sitemap-series/lifecycle_controls.py tools/document-closed/admission_test.py; do
             /usr/bin/python3 -IB "$check" >/dev/null 2>&1 || { echo CLOSED_CONTROLS; exit 1; }
           done
-          node --test tools/navigation-performance/fixture.test.mjs >/dev/null 2>&1 || { echo FIXTURE_CONTROLS; exit 1; }
+          /usr/bin/python3 -IB tools/navigation-performance/tests/diagnostic.py Controls.test_fields Controls.test_overlap_projection Controls.test_cli_scope
+          node --test tools/navigation-performance/fixture.test.mjs tools/document-closed/controls.mjs >/dev/null 2>&1 || { echo FIXTURE_CONTROLS; exit 1; }
       - name: Four native closed controls
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -IB tools/navigation-performance/diagnose.py --closed
-      - name: Observe the visible memory fixture
+        run: /usr/bin/python3 -IB tools/document-closed/lane.py --closed
+      - name: Verify five document fixtures from memory only
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -IB tools/navigation-performance/diagnose.py --visible
+        run: /usr/bin/python3 -IB tools/document-closed/lane.py --matrix
