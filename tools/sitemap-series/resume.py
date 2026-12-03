@@ -6,12 +6,12 @@ from zipfile import ZipFile
 
 from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
 
-HISTORY_PIN = 'f21784994079b5a375550e5f21c2dabfdf1da0466b10c6d9469ed2f4d77b9f76'
-# These seven distinct navigation-profile jobs consumed campaign credits.
+HISTORY_PIN = '6b1bf58ec59691b01f2108ce0fc494fa7c452e18e3086cd8a88fb45c315d8b5e'
+# These distinct navigation and closed-only jobs consumed campaign credits.
 # Their outcomes are outside the standard-series score and retry history.
 NAVIGATION_RUNS = frozenset((
     '46923657375', '46927990695', '46930846690', '46932630329',
-    '46951077478', '46958577439', '46964532557',
+    '46951077478', '46958577439', '46964532557', '47004725175',
 ))
 AUTHORIZED_RUNS = MAX_RUNS - len(NAVIGATION_RUNS)
 SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
@@ -70,14 +70,9 @@ def select(snapshot, indices, run=None):
         checked(re.fullmatch(r'[1-9][0-9]{0,14}',run) and run not in snapshot['runs'] and run not in NAVIGATION_RUNS, 'RUN_REPLAY')
     checked(isinstance(indices, tuple) and 1 <= len(indices) <= maximum
             and len(set(indices)) == len(indices), 'BATCH_SIZE')
-    # The exact frozen snapshot contains one failed observation per reviewed route.
-    # Any admission or score changes it, including an unattempted second page.
-    held_pair = indices == SELECTION == (151,147)
-    if held_pair:
-        checked(snapshot == history(), 'BATCH_SCOPE')
     for ix in indices:
         row = target(ix)
-        checked(ix != 3 and (ix not in seen or held_pair) and row['locale']=='ja' and
+        checked(ix != 3 and ix not in seen and row['locale']=='ja' and
                 row['target'].startswith('https://staging.hirameki.dev/ja/'), 'BATCH_SCOPE')
     return indices
 

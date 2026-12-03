@@ -48,7 +48,7 @@ def _validate_report(r,b,product):
         witness['calculator'] = calculators[b['index']]
     if product == 'Chrome/158.0.8127.107' and b['index'] == 194:
         witness['tool'] = 'PASSWORD_INITIAL_GENERATED'
-    directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+    directories = {8:'FONT_DIRECTORY_CARDS',48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
         witness['directory'] = directories[b['index']]
     checked(r['presentation']==witness,'WITNESS')

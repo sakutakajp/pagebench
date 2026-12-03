@@ -1,6 +1,26 @@
 // Frozen 195 renderer, with the ordered contents of each directory at f58beef.
 import parse5 from '../quoted-source/vendor/parse5/lib/index.js';
+// Published recommended cards at f58beef. The sort key is updated; the visible date is createDate.
 const directories = {
+  8: {label:'FONT_DIRECTORY_CARDS', image:'/illustrations/tools/font.svg', byUpdated:true,
+    cards:[
+      ["明朝体変換ツール【フォント解説つき】","/ja/font/serif/","2022/11/12","/illustrations/tools/font.svg","2025/12/28"],
+      ["かわいい筆記体変換ツール","/ja/font/cursive-kawaii/","2022/11/10","/illustrations/tools/font.svg","2025/10/17"],
+      ["筆記体変換ツール","/ja/font/cursive/","2022/11/10","/illustrations/tools/font.svg","2025/10/17"],
+      ["チョーク風フォントで黒板文字入れツール","/ja/font/font-blackboard/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["筆文字フォント変換ツール","/ja/font/font-brush/","2025/08/25","/illustrations/tools/font.svg","2025/10/16"],
+      ["ゲーム風フォント変換ツール","/ja/font/font-game/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["英語手書き風フォント変換ツール","/ja/font/font-handwritten-english/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["手書き風フォント変換ツール","/ja/font/font-handwritten/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["血文字風フォント変換ツール","/ja/font/font-horror/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["丸文字フォント変換ツール","/ja/font/font-maru-moji/","2025/08/25","/illustrations/tools/font.svg","2025/10/16"],
+      ["ネオンサイン風フォント変換ツール","/ja/font/font-neon-sign/","2024/07/20","/illustrations/tools/font.svg","2025/10/16"],
+      ["コピペできる筆記体フォント変換 𝓕𝓸𝓷𝓽 𝓣𝓸𝓸𝓵","/ja/font/font-unicode-cursive/","2025/03/14","/illustrations/tools/font.svg","2025/10/16"],
+      ["コピペできるフォント変換🆃🅾🅾🅻","/ja/font/font-unicode/","2023/03/05","/illustrations/tools/font.svg","2025/10/16"],
+      ["硬筆・ボールペン字お手本ツール","/ja/font/hard-pen/","2025/08/22","/illustrations/tools/font.svg","2025/10/16"],
+      ["書道・筆ペンお手本ツール","/ja/font/japanese-calligraphy/","2025/08/21","/illustrations/tools/font.svg","2025/10/16"],
+      ["ゴシック体変換ツール","/ja/font/sans-serif/","2022/11/12","/illustrations/tools/font.svg","2025/10/16"]
+    ]},
   48: {label:'IMAGE_EDITOR_TEXT_CARD', image:'/illustrations/tools/image-text.svg',
     cards:[['画像文字入れツール','/ja/image-editor/text/','2025/03/20']]},
   // The source sorts by updated (last column) but displays createDate (third column).

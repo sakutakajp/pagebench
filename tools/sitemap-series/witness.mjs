@@ -53,6 +53,7 @@ export function readExistingHeading() {
     return proof
   }
   const directoryCount = {
+    'https://staging.hirameki.dev/ja/font/':16,
     'https://staging.hirameki.dev/ja/image-editor/':1,
     'https://staging.hirameki.dev/ja/security/':1,
     'https://staging.hirameki.dev/ja/math/':8,

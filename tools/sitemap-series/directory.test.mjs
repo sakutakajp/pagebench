@@ -17,7 +17,27 @@ const math=[
  ["8進数変換ツール","math/octal","2025/09/06","radix"],
  ["60進数変換ツール","math/sexagesimal","2025/09/06","radix"]
 ]
+const font=[
+  ["明朝体変換ツール【フォント解説つき】","font/serif","2022/11/12"],
+  ["かわいい筆記体変換ツール","font/cursive-kawaii","2022/11/10"],
+  ["筆記体変換ツール","font/cursive","2022/11/10"],
+  ["チョーク風フォントで黒板文字入れツール","font/font-blackboard","2024/07/20"],
+  ["筆文字フォント変換ツール","font/font-brush","2025/08/25"],
+  ["ゲーム風フォント変換ツール","font/font-game","2024/07/20"],
+  ["英語手書き風フォント変換ツール","font/font-handwritten-english","2024/07/20"],
+  ["手書き風フォント変換ツール","font/font-handwritten","2024/07/20"],
+  ["血文字風フォント変換ツール","font/font-horror","2024/07/20"],
+  ["丸文字フォント変換ツール","font/font-maru-moji","2025/08/25"],
+  ["ネオンサイン風フォント変換ツール","font/font-neon-sign","2024/07/20"],
+  ["コピペできる筆記体フォント変換 𝓕𝓸𝓷𝓽 𝓣𝓸𝓸𝓵","font/font-unicode-cursive","2025/03/14"],
+  ["コピペできるフォント変換🆃🅾🅾🅻","font/font-unicode","2023/03/05"],
+  ["硬筆・ボールペン字お手本ツール","font/hard-pen","2025/08/22"],
+  ["書道・筆ペンお手本ツール","font/japanese-calligraphy","2025/08/21"],
+  ["ゴシック体変換ツール","font/sans-serif","2022/11/12"]
+]
 const cases=[
+ [8,'フォント','FONT_DIRECTORY_CARDS','font',font],
+ [8,'フォント','FONT_DIRECTORY_CARDS','font',[font[0],font[2],font[1],...font.slice(3).reverse()],'reversed'],
  [48,'画像編集','IMAGE_EDITOR_TEXT_CARD','image-text',[['画像文字入れツール','image-editor/text','2025/03/20']]],
  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',math],
  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',[...math.slice(0,2),...math.slice(2).reverse()],'reversed'],
@@ -40,6 +60,13 @@ for(const [index,heading,label,art,cards,order] of cases){
  const verify=(html,live=rows,data=input)=>directoryProof(page,Buffer.from(html),live,data)
  test('delivered directory and image '+index,()=>{
    assert.equal(verify(markup),label)
+   if(index===8){
+     const edit=(i,newRow)=>rows.map((r,n)=>n===i?newRow:r)
+     for(const wrong of [rows.slice(0,-1),edit(5,rows[4]),edit(1,[...rows[1].slice(0,2),'2000/01/01',rows[1][3]]),
+       [rows[1],rows[0],...rows.slice(2)], [rows[0],rows[3],rows[2],rows[1],...rows.slice(4)]])
+       assert.throws(()=>verify(markupFor(wrong),wrong),/RENDER_WITNESS/)
+     assert.throws(()=>verify(markup,[...rows.slice(0,3),...rows.slice(3).reverse()]),/RENDER_WITNESS/)
+   }
    if(index===163){
      // Rebuild both the delivered HTML and the live tuple list for each wrong rendering.
      const changed=(i,patch)=>rows.map((r,n)=>n===i?patch:r)
