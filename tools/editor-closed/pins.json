@@ -1,0 +1,9 @@
+{
+  ".github/workflows/nav196-visible-closed-once.yml": "ce969bbeafc87f5f7f507dd022433cffe0859a3fbb98071847102828829a93dd",
+  "tools/editor-closed/admission_test.py": "5a3d9081146f1e24b605e539381591829d6fc0af7304f57b7cda42ce31ad3fa8",
+  "tools/editor-closed/controls.mjs": "bbc89ee9e8ee66030b0c898494c769e2c64805b1773e730b46ccce67ebd557c2",
+  "tools/editor-closed/fixture.mjs": "0f9fb74c4b93aed790b558544a5f9a79a0fe9996c0fc391965f462f7c85a24e2",
+  "tools/editor-closed/lane.py": "accc601b730f5d0ef825d7a90f56a90d72ec19be0f1d5d164f9a7e0a76e4a089",
+  "tools/editor-closed/memory.mjs": "3dbe213e3fb6473947ec0d5c0035613cecad3fac338396773f1f191b185978d1",
+  "tools/editor-closed/paint.mjs": "b2cbf1a1c49fa47e4163466c9c2ed1ecfbdabdc31df66ab26eec39c351bad63a"
+}
