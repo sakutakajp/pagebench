@@ -12,17 +12,18 @@ NAV = HERE.parent/'navigation-performance'
 sys.path[:0] = [str(NAV),str(HERE.parent/'sitemap-series')]
 import campaign as c
 
-PARENT = '58856302129dd98d562a7406350da32896299b80'
-BRANCH = 'diag/editor49-paint-closed-once-20261203'
+PARENT = '6817e036f508b349e89603bb2c26d86271b79ae3'
+BRANCH = 'diag/editor49-owner-closed-once-20261203'
 WORKFLOW = '.github/workflows/nav196-visible-closed-once.yml'
-SUBJECT = 'measurement: bind editor49-paint-closed-once-20261203'
+SUBJECT = 'measurement: bind editor49-owner-closed-once-20261203'
 CASES = ('reference','paint','blank','wrong','missing','covered','pattern','hidden','duplicate','late')
 PROFILE = 'EDITOR49'
 FILES = ('lane.py','fixture.mjs','memory.mjs','paint.mjs','controls.mjs','admission_test.py')
 FONT = 'tools/ja-font-roles/NotoSansJP-Regular.otf'
 FONT_SHA = '34b41de3f65166440ea2ce40121eb1c9b9c2bb92d188bd32a8e6091cd92316db'
 ANALYSIS = ('DEPENDENCY','TRACE_OWNER','TRACE_FCP','TRACE_LCP','FRAME_STREAM','FRAME_TAIL','FRAME_ENCODING',
-            'JPEG_DECODE','FRAME_DIMENSIONS','REFERENCE','READ','EARLY','SIZE','BASELINE')
+            'JPEG_DECODE','FRAME_DIMENSIONS','REFERENCE','READ','EARLY','SIZE','BASELINE','NAV_MISSING','NAV_DUPLICATE',
+            'NAV_FRAME','NAV_LOADER','NAV_BOUNDARY','LH_PROCESS','LH_ORIGIN','LH_FCP','LH_LCP')
 LABELS = set(ANALYSIS) | set('ADMISSION IMPORT CLOSED CLEANUP CONTROL FONT_PACKET FONT_JOIN MODULE VIEW COUNT HIDDEN GEOMETRY FONT EXPRESSION PROCESS VERDICT TIMEOUT NATIVE'.split())
 
 def scope(service):
@@ -43,9 +44,9 @@ def scope(service):
         c.checked(set(pins)==expected,'ADMISSION')
         changed={line.split('\t')[1]:line.split('\t')[0].split()[:2]
                  for line in git('diff','--raw','--no-renames',PARENT,'HEAD').splitlines()}
-        c.checked(set(changed)==expected|{prefix+'pins.json'} and all(
-            modes==([':100644','100644'] if path==WORKFLOW else [':000000','100644'])
-            for path,modes in changed.items()),'ADMISSION')
+        delta={prefix+f for f in ('controls.mjs','paint.mjs','lane.py','pins.json')}|{WORKFLOW}
+        c.checked(set(changed)==delta and all(modes==[':100644','100644']
+                  for modes in changed.values()),'ADMISSION')
         base='09928acaa6d7a57dd8f770be3187f2301aabff03'
         prior={}
         # The first diagnostic pinned physical.py; its successor pinned just the changed subset.

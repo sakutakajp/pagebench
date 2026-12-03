@@ -1,7 +1,7 @@
 name: Verify one synthetic editor canvas in isolated Chrome
 on:
   push:
-    branches: [diag/editor49-paint-closed-once-20261203]
+    branches: [diag/editor49-owner-closed-once-20261203]
 permissions:
   contents: read
 concurrency:
@@ -13,19 +13,19 @@ jobs:
       github.repository == 'sakutakajp/pagebench' &&
       github.repository_id == '1461221435' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/editor49-paint-closed-once-20261203' &&
+      github.ref == 'refs/heads/diag/editor49-owner-closed-once-20261203' &&
       github.run_attempt == 1 && github.event.created == true &&
       github.event.forced == false && github.event.deleted == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'measurement: bind editor49-paint-closed-once-20261203'
+      github.event.head_commit.message == 'measurement: bind editor49-owner-closed-once-20261203'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 4
+          fetch-depth: 5
           persist-credentials: false
       - name: Prepare signed fixed browser outside the measurement root
         shell: bash

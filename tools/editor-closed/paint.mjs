@@ -3,7 +3,8 @@ import {pathToFileURL} from 'node:url';
 import {selectPage} from '../sitemap-series/target.mjs';
 import {read} from './fixture.mjs';
 const codes=['DEPENDENCY','TRACE_OWNER','TRACE_FCP','TRACE_LCP','FRAME_STREAM','FRAME_TAIL','FRAME_ENCODING',
-  'JPEG_DECODE','FRAME_DIMENSIONS','REFERENCE','READ','EARLY','SIZE','BASELINE'];
+  'JPEG_DECODE','FRAME_DIMENSIONS','REFERENCE','READ','EARLY','SIZE','BASELINE','NAV_MISSING','NAV_DUPLICATE',
+  'NAV_FRAME','NAV_LOADER','NAV_BOUNDARY','LH_PROCESS','LH_ORIGIN','LH_FCP','LH_LCP'];
 function need(v,k){if(!v)throw Error(k);}
 const req=createRequire(new URL('../lighthouse-once/package.json',import.meta.url));
 let jpeg,tp;
@@ -42,10 +43,21 @@ function bytes(e){
 }
 export function analyze({trace,frame,loader,base},mode){
   const events=trace?.traceEvents;
-  need(Array.isArray(events)&&frame&&loader,'TRACE_OWNER');
-  const starts=events.filter(e=>e.name==='navigationStart'&&e.args?.frame===frame);
-  const nav=starts[0];
-  need(starts.length===1&&nav.args.data?.navigationId===loader&&nav.args.data?.documentLoaderURL===selectPage(49).url,'TRACE_OWNER');
+  need(Array.isArray(events),'TRACE_OWNER');
+  // As in the standard audit: count the document globally before binding its frame and loader.
+  const doc=selectPage(49).url;
+  const starts=events.filter(e=>e.name==='navigationStart');
+  const exact=starts.filter(e=>e.args?.data?.documentLoaderURL===doc);
+  need(exact.length,'NAV_MISSING');
+  need(exact.length===1,'NAV_DUPLICATE');
+  const [nav]=exact;
+  need(typeof frame==='string'&&frame.length&&nav.args.frame===frame,'NAV_FRAME');
+  need(typeof loader==='string'&&loader.length&&nav.args.data.navigationId===loader,'NAV_LOADER');
+  // Filmstrip events have no document ID. Never truncate a replacement navigation to get a pass.
+  need(Number.isFinite(nav.ts)&&starts.every(e=>e===nav||e.args?.frame!==frame||
+    (Number.isFinite(e.ts)&&e.ts<nav.ts)),'NAV_BOUNDARY');
+  need(events.every(e=>e.name!=='FrameCommittedInBrowser'||e.args?.data?.frame!==frame||
+    (Number.isFinite(e.ts)&&(e.ts<nav.ts||e.args.data.url===doc))),'NAV_BOUNDARY');
   const own=events.filter(e=>e.ts>nav.ts&&e.args?.frame===frame);
   const fcp=own.filter(e=>e.name==='firstContentfulPaint');
   need(fcp.length===1&&(!Object.hasOwn(fcp[0].args.data??{},'navigationId')||fcp[0].args.data.navigationId===loader),'TRACE_FCP');
@@ -53,7 +65,16 @@ export function analyze({trace,frame,loader,base},mode){
   need(lc.length&&lc.every(e=>e.args.data?.navigationId===loader),'TRACE_LCP');
   const {lcp}=tp.computeValidLCPAllFrames(lc,nav,frame);
   need(lc.includes(lcp)&&lcp.ts>=fcp[0].ts&&Number.isFinite(lcp.args.data.size)&&lcp.args.data.size>0,'TRACE_LCP');
-  const shots=events.filter(e=>e.name==='Screenshot'&&e.ts>nav.ts).sort((a,b)=>a.ts-b.ts),last=shots.at(-1);
+  // Use the same pinned processing as the standard audit, on the entire sealed trace.
+  let processed,metrics;
+  try{processed=tp.processTrace(trace);}catch{throw Error('LH_PROCESS');}
+  need(processed.mainFrameInfo.frameId===frame&&processed.timeOriginEvt===nav,'LH_ORIGIN');
+  try{metrics=tp.processNavigation(processed);}catch{throw Error('LH_PROCESS');}
+  need(metrics.firstContentfulPaintEvt===fcp[0],'LH_FCP');
+  need(metrics.largestContentfulPaintEvt===lcp,'LH_LCP');
+  const film=events.filter(e=>e.name==='Screenshot');
+  need(film.every(e=>Number.isFinite(e.ts)),'FRAME_STREAM');
+  const shots=film.filter(e=>e.ts>nav.ts).sort((a,b)=>a.ts-b.ts),last=shots.at(-1);
   need(last&&shots.length<=80&&last.ts>=lcp.ts&&Number.isSafeInteger(last.pid)&&Number.isSafeInteger(last.tid)&&
     shots.every((e,i)=>e.cat==='disabled-by-default-devtools.screenshot'&&e.pid===last.pid&&e.tid===last.tid&&
       (Object.hasOwn(e,'id')||Object.hasOwn(e.args??{},'source_id'))&&e.args?.source_id===last.args?.source_id&&(!i||e.ts>shots[i-1].ts)),'FRAME_STREAM');
