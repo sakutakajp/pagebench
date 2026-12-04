@@ -14,13 +14,16 @@ def cases(index):
     if index==197:
         return ('visible','error','wrong','hidden','input','lateBlank','latePattern','footer',*SHELL)
     return ('visible','wrong')
-def check_read(index,name,reading,page):
+def check_read(index,name,reading,page,observer=None):
+    if observer is not None:
+        c.checked(index == 197 and name in cases(197), "ARGS")
     c.checked(index == 197 and name in cases(197), 'PHYSICAL')
     if name in ('error', 'wrong', 'input'):
         c.checked(reading == {'state':'REJECT'}, 'PHYSICAL_REJECT')
         return
     c.checked(reading.get('state') == 'READ' and reading.get('documentURL') == c.target(index)['target']
               and isinstance(reading.get('pilot197'),dict), 'PHYSICAL')
+    if observer is not None: observer.mark('PACKET')
     packet = {k:page.artifacts[k] for k in ('trace','frame','loader')}
     evidence = reading['pilot197']
     c.checked(evidence == {'state':'REJECT'} or
@@ -28,6 +31,7 @@ def check_read(index,name,reading,page):
     packet['reading'] = evidence
     raw = json.dumps(packet,allow_nan=False,separators=(',',':')).encode()
     c.checked(len(raw) <= 40*1024*1024, 'TRACE_LIMIT')
+    if observer is not None: observer.mark('AUDITOR')
     result = subprocess.run([shutil.which('node'),str(HERE/'ordinary-closed.mjs'),'--reading197',str(index)],
         input=raw,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','LANG':'C'},
         cwd='/',close_fds=True,timeout=50)
@@ -38,6 +42,8 @@ def check_read(index,name,reading,page):
     else:
         # All shell variants, including the idle wrapper, are inconclusive.
         allowed = (b'DOM_UNCONFIRMED',)
+    if observer is not None:
+        observer.verdict(result.returncode, result.stdout)
     c.checked(result.returncode == 0 and result.stdout in allowed, 'PHYSICAL_REJECT')
 
 def run_matrix(g,base):

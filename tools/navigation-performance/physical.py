@@ -36,7 +36,11 @@ def run():
     private(folder/'closed.json',data(physical_record(g)))
     return 0
 
-def one(name, diagnostic=None, ordinary=None):
+def one(name, diagnostic=None, ordinary=None, observer=None):
+    if observer is not None:
+        c.checked(diagnostic is None and ordinary in (None, 197), "ARGS")
+    mark = observer.mark if observer is not None else lambda stage: None
+    mark("ADMISSION")
     c.checked(diagnostic is None or name == "visible", "ARGS")
     if ordinary is None:
         c.checked(name in CASES and sys.argv[1:]==['--fixture',name],'ARGS')
@@ -53,9 +57,10 @@ def one(name, diagnostic=None, ordinary=None):
     from signed_runtime import configure
     configure(cold.prior)
     svc=cold.prior.service
-    (release.scope if diagnostic is None else diagnostic.scope)(svc)
+    (observer.scope if observer is not None else release.scope if diagnostic is None else diagnostic.scope)(svc)
     svc.admission()
     g=cold.prior.identity()
+    mark('RECEIPT')
     c.checked(json.loads((trusted_dir(g['run'])/'closed.json').read_bytes())==basic(g),'CLOSED')
     class Memory(cold.ModuleLive):
         def __init__(self):
@@ -78,6 +83,7 @@ def one(name, diagnostic=None, ordinary=None):
         w.unit_watch=watch;watch.manager=w.child;created.append(w);return w
     svc.Wire=create
     timeout=None
+    mark("NATIVE")
     try:svc.exercise(row)
     except subprocess.TimeoutExpired as e:
         timeout=e
@@ -85,16 +91,28 @@ def one(name, diagnostic=None, ordinary=None):
     finally:unit=watch.snapshot(row,timeout)
     if diagnostic is not None:
         diagnostic.capture(row, created, cold.DOC)
+    mark('UNIT')
     c.checked(verified_wait(unit) and len(created)==1,'CLEANUP')
     w=created[0]
-    proof(row,w);cold.confirm_notice(row)
+    mark('PROOF')
+    proof(row,w)
+    mark('NOTICE')
+    cold.confirm_notice(row)
     if diagnostic is not None: diagnostic.site = 'CONTROL'
-    c.checked(w.nav_evaluations==1 and c.completed_retirement({'clean':True,'retirement':c.retirement_facts(row)}) and
-              row['reads']==2 and not row['cdp_denied'] and w.presentation.get('closedModule') is True,'PHYSICAL')
+    mark('PHYSICAL')
+    def required(stage, condition):
+        if not condition:
+            mark(stage)
+        return condition
+    c.checked(required('EVALUATION', w.nav_evaluations==1) and
+              required('RETIREMENT', c.completed_retirement({'clean':True,'retirement':c.retirement_facts(row)})) and
+              required('TWO_READS', row['reads']==2) and required('CDP_DENIED', not row['cdp_denied']) and
+              required('MODULE', w.presentation.get('closedModule') is True),'PHYSICAL')
+    mark('DOCUMENT')
     reading=w.presentation['closedNav']
     if ordinary is not None:
         from ordinary_matrix import check_read
-        check_read(ordinary,name,reading,w)
+        check_read(ordinary,name,reading,w,observer)
         print('PHYSICAL_CONTROL_PASS')
         return 0
     if name in ('visible','inertCopy','unpainted'):
