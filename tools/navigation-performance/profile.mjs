@@ -33,7 +33,7 @@ import {dirname,join} from 'node:path';
 const requireLH=createRequire(join(dirname(realpathSync(parentRoot)),'../lighthouse-once/package.json'));
 const jpeg=requireLH('jpeg-js');
 
-export function checkPaint(trace,frame,loader,spec,view) {
+export function checkPaint(trace,frame,loader,spec,view,inspectFinal) {
   const bad=()=>{throw Error('NAV_PAINT');};
   if (!view || Object.keys(view).sort().join(',')!=='crops,functional,marker,state' ||
       view.state!=='READ'||view.marker!==spec.marker||view.functional!=='NOT_VERIFIED_LIVE' ||
@@ -78,6 +78,7 @@ export function checkPaint(trace,frame,loader,spec,view) {
     while(hi>0 && (z+=histogram[hi])<minimum)hi--;
     if(hi-lo<18)throw Error('NAV_CONTRAST');
   }
+  if(inspectFinal)inspectFinal(image);
 }
 export async function auditNavigation(input,page) {
   const spec=route(page);

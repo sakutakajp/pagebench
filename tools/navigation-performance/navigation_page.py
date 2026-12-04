@@ -13,7 +13,7 @@ def node(name,arg=None,body=None,seconds=50):
 class Broker(cold.ScopedBroker):
     def __init__(self):
         g=self.grant
-        require(g and g['index']==cold.INDEX==196 and g['head']==os.environ.get('GITHUB_SHA') and g['job']=='staging','JIT')
+        require(g and type(g['index']) is int and g['index']==cold.INDEX and cold.INDEX==197 and g['head']==os.environ.get('GITHUB_SHA') and g['job']=='staging','JIT')
         r,w=os.pipe()
         with os.fdopen(w,'wb') as f:f.write(json.dumps(g,separators=(',',':')).encode())
         try:
@@ -28,7 +28,8 @@ class NavigationPage(cold.ColdPage):
     closed_control=False
     def __init__(self,*args):
         super().__init__(*args)
-        status,script=node('expression.mjs')
+        status,script=(node('reference-expression.mjs') if self.closed_control and cold.INDEX==196 else
+                       node('reading197-expression.mjs' if cold.INDEX==197 else 'expression.mjs',str(cold.INDEX)))
         require(status==0 and 0<len(script)<65536,'RENDER_WITNESS')
         self.nav_script=script.decode()
         base=(cold.HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
@@ -51,7 +52,7 @@ class NavigationPage(cold.ColdPage):
 def audit_artifacts(art,proof):
     data=json.dumps({**art,'browserProof':proof},allow_nan=False,separators=(',',':')).encode()
     require(0<len(data)<=40*1024*1024,'TRACE_LIMIT')
-    status,out=node('audit_cli.mjs','196',data)
+    status,out=node('audit_cli.mjs',str(cold.INDEX),data)
     require(0<len(out)<8192,'AUDITOR')
     result=json.loads(out)
     if status:raise cold.Stop(result.get('fault','AUDITOR'))

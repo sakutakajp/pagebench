@@ -1,0 +1,19 @@
+{
+  "tools/navigation-performance/audit_cli.mjs": "e252175d2c73258d3da8bf8eb63813682a850f0626611680a61b29018e83569d",
+  "tools/navigation-performance/broker.mjs": "f8bdbed7182432037e08fb01d7009fcbf3d408df4488b3ee3da86456f66c90c8",
+  "tools/navigation-performance/entry.py": "fbf0202d9d06cc237ff016b34d630e3c6f4d72aee2770b5cc83f8e5f280f6795",
+  "tools/navigation-performance/jit.mjs": "8c644aee8eed604ae20c2f33be373e0fac51049df164960dbdbc8636b07bc163",
+  "tools/navigation-performance/jit.test.mjs": "9bde12beca5e911a7b55054587a8d9e46d7188d4dc04db15baf4edfe4df6e33d",
+  "tools/navigation-performance/navigation_page.py": "e2c7ef976bac31ab63f13c8a978c42e26075d36610166a3082fb82121cbffa1f",
+  "tools/navigation-performance/ordinary-closed.mjs": "53b010f73eec3cc85d2e1f3ef3739a30e6c285d317581f3ca60bbe8ff44bd286",
+  "tools/navigation-performance/ordinary_matrix.py": "eaaf5aa8c3304bf9fdaafb3a9bc9a5e007cda6aebc36f64ff95b2f436497fd36",
+  "tools/navigation-performance/physical.py": "7253c57945f166000be2d2a11150408aba170246ddcbfaeec44fe0e7f0da1c67",
+  "tools/navigation-performance/reading197-expression.mjs": "9f8beedcc4a8052b71b9dd34b17b640608adf752d5b6a62a575b72966859c17f",
+  "tools/navigation-performance/reading197.mjs": "680340f7baf78e896d4f9779c73552ab1922d179cfa718dc7666f20e220011b4",
+  "tools/navigation-performance/release.py": "7f3a12f3c2453c338de745c569275edce8707b582788c2320e311a0a03bd003f",
+  "tools/navigation-performance/report.py": "9674903f17fba886c9716fe0a16b7c09c8706f1ec08fc2076eb05db8ea6d1dbf",
+  "tools/navigation-performance/tests/admission.py": "b88199d853d33c3f61eeaa1a40a4d94161713e3dc0512953a815e8dfe50ce375",
+  "tools/navigation-performance/tests/reading197.py": "b6e5d19a60b99e5792fce5193ccb10d31e0e1d0f9d42382f716a9c8fef1b0874",
+  "tools/navigation-performance/tests/reading197.test.mjs": "8ac22f40181a227c111acfcad9fe3bc4b80d276d6ba21430de765868a16a3513",
+  "tools/navigation-performance/tests/test_report.py": "391b589bab89eec355dd4338e2a9dc87edc963628b890d0f2dbf828c5fb276e3"
+}

@@ -1,0 +1,77 @@
+{
+  "197": {
+    "heading": "\u539f\u7a3f\u7528\u7d19\u6587\u5b57\u6570\u30ab\u30a6\u30f3\u30c8",
+    "headingSha": "f2473099aa9a3f50204d04be5b387d4e545e6f2cac06400403e312c0bd6b56cc",
+    "initial": [
+      "0\u6587\u5b57",
+      "1\u679a"
+    ],
+    "rows": 12,
+    "placeholder": "\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
+    "url": "https://staging.hirameki.dev/ja/text-length/genkou-youshi/",
+    "index": 197,
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "marker": "ORDINARY_INITIAL_197",
+    "resultSelector": "span.text-xl"
+  },
+  "200": {
+    "heading": "\u5358\u8a9e\u6570\u30ab\u30a6\u30f3\u30c8",
+    "headingSha": "90ee9f0444898c09c5742414304289ee3cfe129d0ffadbbba90bd4266d6002f4",
+    "initial": [
+      "0\u6587\u5b57",
+      "0\u5358\u8a9e"
+    ],
+    "rows": 12,
+    "placeholder": "\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
+    "url": "https://staging.hirameki.dev/ja/text-length/word-counter/",
+    "index": 200,
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "marker": "ORDINARY_INITIAL_200",
+    "resultSelector": "span.text-xl"
+  },
+  "198": {
+    "heading": "\u6b8b\u308a\u6587\u5b57\u6570\u30ab\u30a6\u30f3\u30c8",
+    "headingSha": "2fe9423534baef2089f1b21563f351f994ea760835f51640a11861bc372c1b62",
+    "initial": [
+      "\u73fe\u5728\uff1a0\u6587\u5b57",
+      "\u6b8b\u308a\uff1a100\u6587\u5b57"
+    ],
+    "rows": 12,
+    "placeholder": "\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
+    "url": "https://staging.hirameki.dev/ja/text-length/remaining-characters/",
+    "index": 198,
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "marker": "ORDINARY_INITIAL_198",
+    "resultSelector": "p.text-xl"
+  },
+  "202": {
+    "heading": "\u3072\u3089\u304c\u306a\u30fb\u30ab\u30bf\u30ab\u30ca\u5909\u63db\u30c4\u30fc\u30eb",
+    "headingSha": "b87370a5f00a2c92bbb1d607ac2e3d900246e2df2cc0edd5055c96538270abe9",
+    "initial": [
+      "\u30b3\u30f3\u30cb\u30c1\u30cf"
+    ],
+    "rows": 8,
+    "placeholder": "\u3053\u3093\u306b\u3061\u306f",
+    "url": "https://staging.hirameki.dev/ja/text/hiragana-katakana/",
+    "method": "\u3072\u3089\u304c\u306a \u2192 \u30ab\u30bf\u30ab\u30ca",
+    "index": 202,
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "marker": "ORDINARY_INITIAL_202",
+    "resultSelector": "span[style*=\"white-space\"]"
+  },
+  "203": {
+    "heading": "\u30ed\u30fc\u30de\u5b57\u5909\u63db\u30c4\u30fc\u30eb",
+    "headingSha": "5aada2a38e6508ae8b84cd40c50846809d6db63715ff1014d411f024851fd334",
+    "initial": [
+      "aiueo"
+    ],
+    "rows": 8,
+    "placeholder": "\u3042\u3044\u3046\u3048\u304a",
+    "url": "https://staging.hirameki.dev/ja/text/latin-alphabet/",
+    "method": "\u3072\u3089\u304c\u306a \u2192 \u30ed\u30fc\u30de\u5b57(\u30d8\u30dc\u30f3\u5f0f)",
+    "index": 203,
+    "template": "213beddfe8263e1aedb3f523bef94aa3ee8d1965",
+    "marker": "ORDINARY_INITIAL_203",
+    "resultSelector": "span[style*=\"white-space\"]"
+  }
+}

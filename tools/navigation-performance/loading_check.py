@@ -7,7 +7,7 @@ def basic(g):
     return {**g,'pairWitness':'OTHER_FETCH','inlineControl':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
 
 def physical_record(g):
-    return {**basic(g),'index':196,'navigationSeries':release.SERIES,'physical':release.GATE}
+    return {**basic(g),'selection':list(release.SELECTION),'navigationSeries':release.SERIES,'physical':release.GATE}
 
 def check_closed(d,g):
     record=json.loads((d/'closed.json').read_bytes())

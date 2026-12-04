@@ -14,7 +14,7 @@ import campaign as c
 
 import runner as core
 import release
-import report
+from reading_result import reading_binding, reading_only
 from release import scope
 from runner import data, private, proof, public_denials, denial_ledger
 
@@ -23,7 +23,7 @@ def native_module():
 
 def trusted_dir(run):
     original=core.trusted_dir(run)
-    return original.parent/('pagebench-navigation-render-v1-'+run)
+    return original.parent/('pagebench-reading197-v1-'+run)
 
 def use_once(directory,g):
     from loading_check import check_closed
@@ -34,7 +34,7 @@ def use_once(directory,g):
     private(directory/'consumed',b'1')
 
 def command_page(index,mode):
-    c.checked(index in release.SELECTION,'PILOT_INDEX')
+    c.checked(type(index) is int and index==197,'PILOT_INDEX')
     cold=native_module()
     c.checked(cold.DOC==c.target(index)['target'] and cold.INDEX==index,'DOC')
     if mode=='--inspect-page':
@@ -48,7 +48,7 @@ def command_page(index,mode):
     svc=cold.prior.service;scope(svc)
     svc.admission()
     g=cold.prior.identity();directory=trusted_dir(g['run'])
-    bind=report.binding(index,g['run'],g['head'])
+    bind=reading_binding(index,g['run'],g['head'])
     from loading_check import check_closed
     closed_record=check_closed(directory,g)
     current=json.loads((directory/'jit.json').read_bytes())
@@ -113,14 +113,7 @@ def command_page(index,mode):
           uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],presentation=result['presentation'],
           markedPrefetch=t['marked'],peak=t['peak'],externalBytes=t['externalBytes'],brokerWaitUs=t['brokerWaitUs'],
           traceSha256=t['traceDigest'],traceBytes=row['trace_bytes'],logSha256=c.digest(data(art['log'])),clean=True)
-        record['navigation']=result['navigation']
-        report.validate(record,bind)
-        raw=data(record);c.checked(len(raw)<=16384,'REPORT_SIZE')
-        outcome=dict(index=index,state='SCORED_AWAITING_OFFICIAL',report=c.digest(raw),clean=True,
-                     retirement=c.retirement_facts(row))
-        c.checked(c.completed_retirement(outcome),'CLEANUP')
-        private(directory/'pending'/f'{index:03d}-1.json',raw)
-        return dict(outcome,unitEvidence=unit)
+        return dict(audit=record, reading=reading_only(bind,record,result['pilot197'],row,unit))
     except Exception as exc:
         # A partial navigation cannot qualify as a score. Even an observed redirect is
         # not followed. Unknown process/protocol cleanliness stops all further starts.
@@ -137,49 +130,34 @@ def pilot():
     from native_closed import producer
     scope(producer.service);producer.service.admission()
     g=producer.identity()
-    from resume import history, select
-    selection=select(release.history(),release.SELECTION,g['run'])
-    d=trusted_dir(g['run']);use_once(d,g)
-    reports=d/'reports';reports.mkdir(mode=0o700)
-    pending=d/'pending';pending.mkdir(mode=0o700)
-    from coordinator import open_ledger,batch
-    db=open_ledger(d/"campaign.sqlite")
-    def launch(index,number):
-        c.checked(number==1,"PILOT_ATTEMPT")
-        b=report.binding(index,g['run'],g['head'])
-        private(d/f'lease-{index}',data(dict(binding=b,issued=int(time.time()),closed=True,jit=True)))
-        # Credentials are never inherited by the per-page process. Node receives a further reduced env.
-        keys=('PATH','HOME','LANG','RUNNER_TEMP','GITHUB_EVENT_PATH','GITHUB_REPOSITORY','GITHUB_ACTIONS','GITHUB_REF','GITHUB_RUN_ATTEMPT','GITHUB_EVENT_NAME','GITHUB_SHA','GITHUB_RUN_ID','GITHUB_JOB','PB_HOSTED','RUNNER_OS','RUNNER_ARCH')
-        env={k:os.environ[k] for k in keys if k in os.environ}
-        try:
-            x=subprocess.run(['/usr/bin/python3','-I','-B','tools/navigation-performance/entry.py','--page',str(index)],
-                     env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=150,close_fds=True)
-            c.checked(x.returncode==0 and 0<len(x.stdout)<=65536,'CHILD')
-            receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
-            from unit_evidence import public, verified_wait
-            unit=public(receipt.pop('unitEvidence',None))
-            print(json.dumps(dict(index=index,unitEvidence=unit),separators=(',',':')),flush=True)
-            if receipt.get('clean') is True:
-                c.checked(verified_wait(unit),'CHILD_REPORT')
-            if receipt.get('state')!='SCORED_AWAITING_OFFICIAL':
-                receipt['unitEvidence']=unit
-            else:
-                name=f'{index:03d}-1.json'
-                body=(pending/name).read_bytes()
-                c.checked(c.completed_retirement(receipt) and len(body)<=16384 and c.digest(body)==receipt.get('report'),'CHILD_REPORT')
-                report.validate(json.loads(body),b)
-                private(reports/name,body)
-        except subprocess.TimeoutExpired:
-            receipt={'index':index,'state':'UNCERTAIN','first':'PAGE_TIMEOUT','clean':False}
-        except (ValueError,OSError):
-            receipt={'index':index,'state':'UNCERTAIN','first':'CHILD','clean':False}
-        private(d/f'outcome-{index}',data(receipt))
-        return receipt
-    try:summary=batch(db,selection,g['run'],launch,time.monotonic()+17*60,explain=True)
-    finally:db.close()
-    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=release.SERIES,run=g['run'],head=g['head'],outcomes=summary)))
-    print(json.dumps(summary,separators=(',',':')),flush=True)
-    return 0 if all(r['state']=='SCORED_AWAITING_OFFICIAL' for r in summary) else 1
+    c.checked('PB_SEALED_OWNER_CHECK' not in os.environ and release.SELECTION == (197,), 'PILOT_INDEX')
+    directory = trusted_dir(g['run'])
+    use_once(directory,g)
+    binding = reading_binding(197,g['run'],g['head'])
+    private(directory/'lease-197',data(dict(binding=binding,issued=int(time.time()),closed=True,jit=True)))
+    keys = ('PATH','HOME','LANG','RUNNER_TEMP','GITHUB_EVENT_PATH','GITHUB_REPOSITORY','GITHUB_ACTIONS','GITHUB_REF',
+            'GITHUB_RUN_ATTEMPT','GITHUB_EVENT_NAME','GITHUB_SHA','GITHUB_RUN_ID','GITHUB_JOB','PB_HOSTED','RUNNER_OS','RUNNER_ARCH')
+    child = subprocess.run(['/usr/bin/python3','-I','-B','tools/navigation-performance/entry.py','--page','197'],
+                           env={k:os.environ[k] for k in keys if k in os.environ}, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,close_fds=True,timeout=150)
+    c.checked(child.returncode==0 and 0<len(child.stdout)<=65536,'CHILD')
+    from store import parse
+    from reading_receipt import validate_member, terminal
+    packet = parse(child.stdout)
+    if packet.get('state') in ('FAILED','REDIRECT_ONLY'):
+        c.checked(packet['index']==197,'CHILD')
+        # The child projects denial evidence from fixed enums. Never emit a redirect URL.
+        print(data({k:packet[k] for k in ('index','state','first','retirement','unitEvidence','denialLedger','denials',
+                                          'denialCount','projectedCount','coverage')}).decode(),flush=True)
+        return 1
+    reading = validate_member(packet, binding)
+    body = data(packet)
+    c.checked(len(body)<=16384,'CHILD_REPORT')
+    reports = directory/'reports'
+    reports.mkdir(mode=0o700)
+    private(reports/'197-reading.json',body)
+    print(data(terminal(reading,body)).decode(),flush=True)
+    return 0
 
 def main():
     args=sys.argv[1:]
@@ -195,6 +173,9 @@ def main():
             status=str(exc)
             print(status if status in ('PHYSICAL_PAINT','PHYSICAL_REJECT','PHYSICAL','CLEANUP','PROCESS_BARRIER','RENDER_WITNESS') else 'STOP')
             return 1
+    if len(args)==3 and args[0]=='--ordinary-fixture' and args[1] in map(str,release.SELECTION):
+        from physical import one
+        return one(args[2],ordinary=int(args[1]))
     if args==['--physical']:
         from physical import run
         return run()

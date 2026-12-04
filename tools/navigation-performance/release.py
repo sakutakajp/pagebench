@@ -5,12 +5,12 @@ from pathlib import Path
 import campaign as c
 
 HERE = Path(__file__).resolve().parent
-BRANCH = 'diag/sitemap-nav-charcount-once-20261202'
-SUBJECT = 'measurement: bind sitemap-nav-charcount-once-20261202'
-PARENT = '94364a91659ed7bf1ef10a83fe11381cb1732b5f'
-SELECTION = (196,)
-SERIES = 'STAGING_BROKERED_MOBILE_NAVIGATION_RENDER_ONLY_V1'
-GATE = 'CLOSED_196_V1'
+BRANCH = 'diag/sitemap-reading197-once-20261204'
+SUBJECT = 'measurement: bind sitemap-reading197-once-20261204'
+PARENT = '58856302129dd98d562a7406350da32896299b80'
+SELECTION = (197,)
+SERIES = 'PAGEBENCH_NAVIGATION_READING_V1'
+GATE = 'CLOSED_READING197_V1'
 
 def scope(service):
     service.HERE=c.HERE
@@ -21,34 +21,30 @@ def scope(service):
         git=service.git
         if event.stat().st_size>4_000_000 or not service.admitted(os.environ,json.loads(event.read_bytes()),git('rev-parse','HEAD')):
             raise service.Stop('ADMISSION')
+        if os.environ.get('GITHUB_JOB')!='staging' or json.loads(event.read_bytes()).get('repository',{}).get('id')!=1461221435:
+            raise service.Stop('ADMISSION')
         if git('show','-s','--format=%P')!=PARENT or git('show','-s','--format=%s')!=SUBJECT or git('status','--porcelain','--untracked-files=all'):
             raise service.Stop('ADMISSION')
         prefix='tools/navigation-performance/'
-        pins=json.loads((HERE/'pins.json').read_bytes())
-        previous=json.loads(git('show',PARENT+':tools/sitemap-series/pins.json'))
-        if c.WORKFLOW not in pins or any(k!=c.WORKFLOW and not k.startswith(prefix) for k in pins):
-            raise service.Stop('ADMISSION')
-        for name,h in (previous|pins).items():
-            if c.digest(Path(name).read_bytes())!=h:raise service.Stop('ADMISSION')
-        required={('M' if k==c.WORKFLOW else 'A',k) for k in [*pins,prefix+'pins.json']}
+        prior={}
+        for rev,filename in ((PARENT,'tools/sitemap-series/pins.json'),(PARENT,prefix+'pins.json'),
+                             (PARENT+'^^',prefix+'diagnostic-pins.json'),(PARENT+'^',prefix+'diagnostic-pins.json'),
+                             (PARENT,'tools/document-closed/pins.json')):
+            prior.update(json.loads(git('show',rev+':'+filename)))
+        pins=json.loads((HERE/'official197-pins.json').read_bytes())
+        files={prefix+'official197-pins.json'}
+        for name,digest in pins.items():
+            if (not name.startswith(prefix) and name!=c.WORKFLOW) or '..' in name or c.digest(Path(name).read_bytes())!=digest:
+                raise service.Stop('ADMISSION')
+            files.add(name)
+        for name,digest in (prior|pins).items():
+            if c.digest(Path(name).read_bytes())!=digest:raise service.Stop('ADMISSION')
         changed=set()
         for row in git('diff','--raw','--no-renames',PARENT,'HEAD').splitlines():
             meta,path=row.split('\t')
             before,after,_,_,status=meta.split()
             if (before,after,status) not in ((':100644','100644','M'),(':000000','100644','A')):
                 raise service.Stop('ADMISSION')
-            changed.add((status,path))
-        if required!=changed:raise service.Stop('ADMISSION')
+            changed.add(path)
+        if files!=changed:raise service.Stop('ADMISSION')
     service.admission=admission
-
-def history():
-    import resume
-    state=resume.history()
-    receipt=json.loads((HERE/'prior.json').read_bytes())
-    run=receipt['run']
-    c.checked(run not in state['runs'] and receipt['head']==PARENT and receipt['selection']==[48,194] and
-              receipt['states']==['STORED_READBACK']*2,'HISTORY')
-    state=resume.observed_run(state,run,{k:receipt[k] for k in ('head','archive','kind','selection','states')})
-    remaining, seen, _=resume.summary(state)
-    c.checked(remaining==70 and len(seen)==130 and 196 not in seen,'HISTORY')
-    return state

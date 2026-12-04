@@ -15,7 +15,7 @@ def run():
     g=native_closed.producer.identity()
     base=trusted_dir(g['run'])
     c.checked(json.loads((base/'closed.json').read_bytes())==basic(g),'CLOSED')
-    folder=base.parent/('pagebench-navigation-render-v1-'+g['run'])
+    folder=base.parent/('pagebench-reading197-v1-'+g['run'])
     folder.mkdir(mode=0o700)
     for name in CASES:
         proc=subprocess.run(['/usr/bin/python3','-I','-B',str(release.HERE/'entry.py'),'--fixture',name],
@@ -29,15 +29,24 @@ def run():
             print('CLOSED_196_'+name.upper()+'_'+(found.decode() if found in codes else 'STOP'),flush=True)
             return 1
         print('CLOSED_196_'+name.upper(),flush=True)
+    # Four inherited native controls were checked above. Each of the five owned
+    # document fixtures retires in a separate process before this receipt exists.
+    from ordinary_matrix import run_matrix
+    run_matrix(g,base)
     private(folder/'closed.json',data(physical_record(g)))
     return 0
 
-def one(name, diagnostic=None):
+def one(name, diagnostic=None, ordinary=None):
     c.checked(diagnostic is None or name == "visible", "ARGS")
-    c.checked(name in CASES and sys.argv[1:]==['--fixture',name],'ARGS')
+    if ordinary is None:
+        c.checked(name in CASES and sys.argv[1:]==['--fixture',name],'ARGS')
+    else:
+        from ordinary_matrix import cases
+        c.checked(ordinary in release.SELECTION and name in cases(ordinary) and diagnostic is None and
+                  sys.argv[1:]==['--ordinary-fixture',str(ordinary),name],'ARGS')
     # Select an immutable stage_config for the inherited wire only. No stage capability
     # exists here. The OS process argv is --fixture, which the HTTPS broker rejects.
-    sys.argv[1:]=['--inspect-page','196']
+    sys.argv[1:]=['--inspect-page',str(ordinary if ordinary is not None else 196)]
     from runner import native_module
     cold=native_module()
     from navigation_page import NavigationPage,node
@@ -50,7 +59,9 @@ def one(name, diagnostic=None):
     c.checked(json.loads((trusted_dir(g['run'])/'closed.json').read_bytes())==basic(g),'CLOSED')
     class Memory(cold.ModuleLive):
         def __init__(self):
-            self.child=subprocess.Popen([shutil.which('node'),str(release.HERE/'memory.mjs'),name],
+            command=([str(release.HERE/'ordinary-memory.mjs'),str(ordinary),name] if ordinary is not None
+                     else [str(release.HERE/'memory.mjs'),name])
+            self.child=subprocess.Popen([shutil.which('node'),*command],
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,close_fds=True,
                 env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/')
             self.buf=bytearray();self.bound=False
@@ -81,6 +92,11 @@ def one(name, diagnostic=None):
     c.checked(w.nav_evaluations==1 and c.completed_retirement({'clean':True,'retirement':c.retirement_facts(row)}) and
               row['reads']==2 and not row['cdp_denied'] and w.presentation.get('closedModule') is True,'PHYSICAL')
     reading=w.presentation['closedNav']
+    if ordinary is not None:
+        from ordinary_matrix import check_read
+        check_read(ordinary,name,reading,w)
+        print('PHYSICAL_CONTROL_PASS')
+        return 0
     if name in ('visible','inertCopy','unpainted'):
         if diagnostic is not None: diagnostic.site = 'READ'
         c.checked(reading['state']=='READ' and reading['documentURL']==cold.DOC,'PHYSICAL')

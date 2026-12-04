@@ -9,12 +9,16 @@ sys.path.insert(0,str((ROOT.parent/'sitemap-series').resolve()))
 import campaign
 import store
 
-SERIES='STAGING_BROKERED_MOBILE_NAVIGATION_RENDER_ONLY_V1'
-NAMESPACE='pagebench-staging-sitemap-navigation-render-only-v1'
+SERIES='STAGING_BROKERED_MOBILE_ORDINARY_DOCUMENT_V1'
+NAMESPACE='pagebench-staging-sitemap-ordinary-document-v1'
 import subprocess
-import release
-raw=(ROOT/'routes.json').read_bytes()
-campaign.checked(hashlib.sha256(raw).hexdigest()=='156a24cef555b0d946a6b3a3d2d000b4d7ba3acb8fa581cee855a787536ac6ba','NAV_PIN')
+# Historical five-route verifier. A successor's release metadata cannot mint this namespace.
+ARCHIVE_HEAD='22ce2af7f0c9630b493af85a117c6d6e60775413'
+ARCHIVE_PARENT='58856302129dd98d562a7406350da32896299b80'
+ARCHIVE_BRANCH='diag/sitemap-ordinary-five-once-20261203'
+ARCHIVE_SELECTION=(197,200,198,202,203)
+raw=(ROOT/'ordinary-routes.json').read_bytes()
+campaign.checked(hashlib.sha256(raw).hexdigest()=='532c419d3a0af6e8df3954d8d9bd617869cdcdfe18d1ec72268110cb8168aa77','NAV_PIN')
 ROUTES=json.loads(raw)
 
 def binding(index,run,head):
@@ -32,15 +36,17 @@ def validate(report,expected):
     campaign.checked(report.get('navigation')==proof,'NAV_WITNESS')
     core={k:v for k,v in report.items() if k!='navigation'}
     store._validate_report(core,expected,campaign.PROFILE['product'])
+    metrics=core['metrics']
+    campaign.checked(0<metrics['first-contentful-paint']<=metrics['largest-contentful-paint'],'PAINT_METRICS')
 
 def official_rows(blob,meta,expected):
     # Caller pins the externally verified signed checkout and independently retrieved metadata.
     h=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     parent=subprocess.check_output(['git','show','-s','--format=%P','HEAD'],cwd=ROOT,text=True).strip()
-    campaign.checked(meta==expected and meta.get('sha')==h and parent==release.PARENT,'NAV_HEAD')
+    campaign.checked(meta==expected and meta.get('sha')==h==ARCHIVE_HEAD and parent==ARCHIVE_PARENT,'NAV_HEAD')
     gates=meta.get('gates')
-    campaign.checked(gates in (['closed4','physical196','jit','pilot','publish'],
-                               ['closed4','physical196','jit','pilot-failed','publish']),'NAV_GATES')
+    campaign.checked(gates in (['closed4','physicalFive','jit','pilot','publish'],
+                               ['closed4','physicalFive','jit','pilot-failed','publish']),'NAV_GATES')
     standard={**meta,'gates':gates[:1]+gates[2:]}
-    return store._official_rows(blob,standard,dict(standard),{NAMESPACE:(release.BRANCH,release.PARENT,(196,))},
+    return store._official_rows(blob,standard,dict(standard),{NAMESPACE:(ARCHIVE_BRANCH,ARCHIVE_PARENT,ARCHIVE_SELECTION)},
                                 SERIES,binding,validate)
