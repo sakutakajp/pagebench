@@ -1,0 +1,65 @@
+name: Diagnose the synthetic manuscript counter once
+on:
+  push:
+    branches: [diag/reading197-synthetic-only-once-20261208-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    if: >-
+      github.repository == 'sakutakajp/pagebench' &&
+      github.repository_id == '1461221435' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diag/reading197-synthetic-only-once-20261208-v1' &&
+      github.event.created == true && github.event.deleted == false &&
+      github.event.forced == false && github.run_attempt == 1 &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+      github.event.head_commit.message == 'diagnostic: bind synthetic-only reading197 once 20261208'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+
+      - name: Verify launch wrapper and select the fixed diagnostic commit
+        shell: bash
+        run: |
+          set -eu
+          payload=f4cacaf166cadfdf97dc5a7c8e6576a4bc9dce6d
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$payload"
+          test "$(git show -s --format=%P "$payload")" = 486e670cd799de8487b024dc08eae5886a9d06d2
+          test "$(git diff --no-renames --name-status "$payload" HEAD)" = $'A\t.github/workflows/reading197-synthetic-only-once.yml'
+          git checkout --quiet --detach "$payload"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.19.0'
+          architecture: x64
+          check-latest: false
+          token: ''
+          cache: ''
+
+      - name: Prepare fixed public dependencies
+        shell: bash
+        run: |
+          set -eu
+          node -e "if (process.version !== 'v22.19.0' || process.platform !== 'linux' || process.arch !== 'x64') process.exit(1)"
+          echo '1c9c76a9dbc1c70925b8e6ba3ba8a9dad575a0b6d6a37f9e43d8c307da0a9751  tools/lighthouse-once/package-lock.json' | sha256sum --check --status
+          /usr/bin/env -i PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/timeout 240 /usr/bin/python3 -IB tools/signed-stable/setup.py
+          cd tools/lighthouse-once
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf -- "$temp_home"' EXIT
+          /usr/bin/env -i HOME="$temp_home" PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" npm ci --globalconfig=/dev/null --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null 2>&1
+
+      - name: Run 196 controls and 197 visible in a private network namespace
+        shell: bash
+        run: |
+          set -eu
+          /usr/bin/env -i PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/python3 -IB tools/reading197-synthetic/isolate.py
