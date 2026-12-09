@@ -73,11 +73,11 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=4,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=5,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
                       display_title='Pagebench 181 '+self.note['head'],created_at=stamp(now-10))
-        self.priors=[dict(self.row,id=run,head_sha=head,head_branch=p.PRIOR_PREFIX+head,
-                          run_number=number,status='completed',conclusion='failure') for run,head,number in p.PRIOR_RUNS]
+        self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
+                          run_number=number,status='completed',conclusion='failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
         self.rows[f'actions/runs/{self.run}']=self.row
         self.rows[f'actions/workflows/{p.WORKFLOW}']=dict(id=p.WORKFLOW,path=p.PATH,state='active')
@@ -85,8 +85,10 @@ class Fixture:
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
+        self.rows['git/matching-refs/heads/'+p.OLD[0]] += [
+            dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==p.BRANCH_PREFIX]
         self.rows['git/matching-refs/heads/'+p.LEGACY]=[
-            dict(ref='refs/heads/'+p.PRIOR_PREFIX+head,object=dict(type='commit',sha=head)) for _,head,_ in p.PRIOR_RUNS]
+            dict(ref='refs/heads/'+p.PRIOR_PREFIX+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==p.PRIOR_PREFIX]
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
         selected=[self.row] if started else []
         self.rows['actions/runs?created=%3E%3D'+p.START+'&per_page=100']=dict(total_count=len(runs+selected),workflow_runs=runs+selected)
@@ -185,7 +187,7 @@ class Checks(unittest.TestCase):
         self.assertNotEqual(push(self.a.note['ref']),0)
 
     def test_origin_request_rerun_or_different_page(self):
-        for change in ({'run_number':1},{'run_number':2},{'run_number':3},{'run_attempt':2},{'id':1},{'head_sha':'1'*40},{'head_branch':'fork'},
+        for change in ({'run_number':1},{'run_number':2},{'run_number':3},{'run_number':4},{'run_attempt':2},{'id':1},{'head_sha':'1'*40},{'head_branch':'fork'},
                        {'triggering_actor':{'id':987}},{'event':'workflow_dispatch'},{'status':'completed'},{'display_title':'other'}):
             with patch.dict(self.a.row,change),self.assertRaises(ValueError):self.step('prepare')
         for change in ({'GITHUB_REF':'refs/heads/main'},{'GITHUB_EVENT_NAME':'pull_request'},{'PB_HOSTED':'self-hosted'}):
@@ -259,7 +261,7 @@ class Checks(unittest.TestCase):
 
     def test_independent_receipt(self):
         source.activate()
-        self.addCleanup(cmd,['git','restore','--staged','--worktree','tools/sitemap-series'],Path.cwd())
+        self.addCleanup(cmd,['git','restore','--staged','--worktree','tools/sitemap-series','tools/quoted-source/burst.py'],Path.cwd())
         sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
         import resume_controls as fixtures
         with patch.object(fixtures,'HEAD',self.a.head):

@@ -25,11 +25,12 @@ PRIOR_PREFIX = LEGACY+'/fixed-'
 OLD = ('diag/sitemap-ja-random-dice-181-once-20261209',LEGACY,'control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
-# Most recent first, including both terminal, unscored measurements.
+# Most recent first, all terminal, unscored attempts.
 PRIOR_RUNS = (
-    (48261100287,'b7c8083bbe4f2566a5166e7bfe7f4da794dcdf76',3),
-    (48259076767,'5b36e90b7d4ffea4496d948d2adb50ee911fb646',2),
-    (48254992302,'32ef4a461b862930a2cf31feb3913807e04c8d61',1),
+    (48263463328,'e677a4062470dd5f2cf166cc7cb05c34b6982492',4,BRANCH_PREFIX),
+    (48261100287,'b7c8083bbe4f2566a5166e7bfe7f4da794dcdf76',3,PRIOR_PREFIX),
+    (48259076767,'5b36e90b7d4ffea4496d948d2adb50ee911fb646',2,PRIOR_PREFIX),
+    (48254992302,'32ef4a461b862930a2cf31feb3913807e04c8d61',1,PRIOR_PREFIX),
 )
 EXPIRY = '2026-12-10T00:00:00Z'
 START = '2026-12-01T13:58:52Z'
@@ -90,25 +91,25 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==50 and all(r in SPENT for r,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==51 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
     require((wf['id'],wf['path'],wf['state'])==(WORKFLOW,PATH,'active'),'WORKFLOW')
     lane=api('actions/workflows/'+str(WORKFLOW)+'/runs?per_page=100')
-    for prior_id,prior_head,number in PRIOR_RUNS:
+    for prior_id,prior_head,number,prefix in PRIOR_RUNS:
         prior=api(f'actions/runs/{prior_id}')
         require(prior['id']==prior_id and prior['workflow_id']==WORKFLOW and prior['path']==PATH and
                 repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==prior_head and
-                prior['head_branch']==PRIOR_PREFIX+prior_head and prior['event']=='push' and
+                prior['head_branch']==prefix+prior_head and prior['event']=='push' and
                 prior['run_attempt']==1 and prior['run_number']==number and prior['status']=='completed' and
                 prior['conclusion']=='failure','PRIOR_RUN')
-    ids=([run] if run is not None else [])+[prior_id for prior_id,_,_ in PRIOR_RUNS]
+    ids=([run] if run is not None else [])+[prior_id for prior_id,_,_,_ in PRIOR_RUNS]
     require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
 
 
 def reservation(head):
-    require(all(head!=previous for _,previous,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
+    require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
                 page=181,plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
 
@@ -116,10 +117,10 @@ def reservation(head):
 def check_refs(api,note,*,published):
     rows=api('git/matching-refs/heads/'+OLD[0])
     old=api('git/matching-refs/heads/'+LEGACY)
-    known={'refs/heads/'+PRIOR_PREFIX+h:h for _,h,_ in PRIOR_RUNS}
+    known={'refs/heads/'+prefix+h:h for _,h,_,prefix in PRIOR_RUNS if prefix==PRIOR_PREFIX}
     require(len(old)==len(known) and all(r['object']['type']=='commit' for r in old) and
             {r['ref']:r['object']['sha'] for r in old}==known,'PRIOR_REFS')
-    expected={}
+    expected={'refs/heads/'+prefix+h:h for _,h,_,prefix in PRIOR_RUNS if prefix==BRANCH_PREFIX}
     if published:
         expected[note['ref']]=note['head']
     require(len(rows)==len(expected) and all(r['object']['type']=='commit' for r in rows) and
@@ -132,7 +133,7 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==4 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==5 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
             and row['display_title']=='Pagebench 181 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')

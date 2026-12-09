@@ -8,7 +8,8 @@ HERE = Path(__file__).resolve().parent
 BASE = '486e670cd799de8487b024dc08eae5886a9d06d2'
 PAYLOAD = '1e3db9c98112dbbdd020dbeef95f2df0bea03cd3'
 TREE = '13a1198f9fd8de274d9dacf8b1e37b2c5b98b3a0'
-ACTIVE_TREE = '2547aa0c636440ce9d85f18044c42d350b9464b5'
+PRIOR_TREE = '2547aa0c636440ce9d85f18044c42d350b9464b5'
+ACTIVE_TREE = 'fe936cab319e92ba77ce4919dfba10b1db673b4c'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -42,6 +43,8 @@ def restore():
 def activate():
     source_check(False)
     git('apply', '--index', '-', data=(HERE / 'worker.patch').read_bytes())
+    require(git('write-tree') == PRIOR_TREE, 'PRIOR_WORKER')
+    git('apply', '--index', '-', data=(HERE / 'closed-queue.patch').read_bytes())
     source_check(True)
 
 

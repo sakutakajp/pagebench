@@ -1,0 +1,177 @@
+diff --git a/tools/quoted-source/burst.py b/tools/quoted-source/burst.py
+index b63ec3bfdeb6d4bfbe41e3d1414d0463e0a1813e..f1f7cdc26cccbe7bf4a826703b7ab99ca2f9a27e 100644
+--- a/tools/quoted-source/burst.py
++++ b/tools/quoted-source/burst.py
+@@ -21,6 +21,11 @@ class BurstMeasure(Measure):
+ 
+ class QueueMeasure(BurstMeasure):
+     """Only a definite negative visual observation can be carried to teardown."""
++    def phase(self, name):
++        super().phase(name)
++        if name == 'DISPOSE' and '_queueExit' in self.r:
++            self.r['_queueExit'].start(getattr(self.child, 'args', None))
++
+     def visible_result(self,value):
+         require(type(value) is bool,'VISIBLE')
+         self.tally['queueVisual']={'rendered':value}
+diff --git a/tools/sitemap-series/closed_queue_exit.py b/tools/sitemap-series/closed_queue_exit.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5ff30fd933f44a356a0577e7a9eb04655696ff7
+--- /dev/null
++++ b/tools/sitemap-series/closed_queue_exit.py
+@@ -0,0 +1,120 @@
++"""Passive service evidence for the closed queue. Never an admission or exit predicate."""
++from pathlib import Path
++import re
++import subprocess
++import threading
++import time
++
++from unit_observer import ENV, FIELDS, UNIT, project
++
++IDENTITY = ('Id', 'RootDirectory', 'InvocationID')
++QUERY = ('/usr/bin/systemctl', '--system', '--no-pager', 'show', '--all',
++         '--property=' + ','.join((*IDENTITY, *FIELDS)), UNIT)
++
++
++class QueueExit:
++    def __init__(self, service):
++        self.service = service
++        self.args = None
++        self.root = None
++        self.invocation = None
++        self.stop = threading.Event()
++        self.thread = None
++        self.read = 'UNOBSERVED'
++        self.terminal = None
++        self.failure = None
++        self.last_result = None
++
++    def start(self, args):
++        try:
++            key = '--property=RootDirectory='
++            roots = [arg[len(key):] for arg in args if arg.startswith(key)]
++            if (len(roots) != 1 or not re.fullmatch(r'/tmp/pb-private-root-[a-z0-9_]{8}/tree', roots[0])
++                    or self.service.UNIT != UNIT or args != self.service.unit_args(Path(roots[0]))):
++                self.read = 'IDENTITY_MISMATCH'
++                return
++            self.args = args
++            self.root = roots[0]
++            self.thread = threading.Thread(target=self.sample, daemon=True)
++            self.thread.start()
++        except Exception:
++            self.read = 'UNAVAILABLE'
++
++    def observe(self, rc, body):
++        if len(body) > 2048:
++            return 'MALFORMED'
++        data = {}
++        for line in body.splitlines():
++            name, sep, value = line.partition(b'=')
++            if not sep or not line.isascii() or name in data:
++                return 'MALFORMED'
++            data[name] = value
++        if rc in (0, 4) and data.get(b'LoadState') == b'not-found':
++            return 'COLLECTED'
++        if rc or set(data) != {f.encode() for f in (*IDENTITY, *FIELDS)}:
++            return 'UNAVAILABLE'
++        invocation = data[b'InvocationID']
++        if (data[b'Id'] != UNIT.encode() or data[b'RootDirectory'] != self.root.encode()
++                or not re.fullmatch(b'[a-f0-9]{32}', invocation) or invocation == b'0'*32
++                or self.invocation not in (None, invocation)):
++            return 'IDENTITY_MISMATCH'
++        self.invocation = invocation
++        snap = project(rc, b'\n'.join(f.encode()+b'='+data[f.encode()] for f in FIELDS))
++        if snap['read'] != 'LOADED':
++            return 'UNAVAILABLE'
++        self.last_result = snap['result']
++        if snap['mainCode'] in ('EXITED', 'KILLED', 'DUMPED') and snap['mainStatus'] is not None:
++            self.terminal = snap
++        if snap['result'] not in ('OTHER', 'success'):
++            self.failure = snap['result']
++        return 'LOADED'
++
++    def sample(self):
++        deadline = time.monotonic() + 8
++        try:
++            for _ in range(64):
++                if self.stop.is_set():
++                    return
++                if time.monotonic() >= deadline:
++                    break
++                try:
++                    reply = subprocess.run(QUERY, env=ENV, cwd='/', stdin=subprocess.DEVNULL,
++                                           stderr=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=.5)
++                    self.read = self.observe(reply.returncode, reply.stdout)
++                except subprocess.TimeoutExpired:
++                    self.read = 'QUERY_TIMEOUT'
++                    return
++                if self.read != 'LOADED' or self.stop.wait(.05):
++                    return
++            self.read = 'TIME_BOUND'
++        except Exception:
++            self.read = 'UNAVAILABLE'
++
++    def finish(self, wait, timed_out):
++        self.stop.set()
++        if self.thread and self.thread.is_alive():
++            self.thread.join(timeout=.7)
++        busy = self.thread and self.thread.is_alive()
++        terminal = {} if busy else self.terminal or {}
++        wait_known = type(wait) is int and -64 <= wait <= 255
++        return dict(observation='TIME_BOUND' if busy else self.read,
++                    result=terminal.get('result', 'UNOBSERVED'),
++                    lastLoadedResult='UNOBSERVED' if busy or not self.last_result else self.last_result,
++                    failureResult='UNOBSERVED' if busy or not self.failure else self.failure,
++                    mainCode=terminal.get('mainCode', 'UNOBSERVED'), mainStatus=terminal.get('mainStatus'),
++                    waitCode=('WAIT_TIMEOUT' if timed_out else 'WAIT_UNOBSERVED' if not wait_known else
++                              'WAIT_ZERO' if wait == 0 else 'WAIT_SIGNAL' if wait < 0 else 'WAIT_NONZERO'),
++                    waitStatus=wait if wait_known else None)
++
++
++def closed_queue(gate, service, binary, row, witness):
++    watch = row['_queueExit'] = QueueExit(service)
++    timed_out = False
++    try:
++        return gate(service, binary, row, witness)
++    except subprocess.TimeoutExpired as exc:
++        timed_out = watch.args is not None and exc.cmd is watch.args and exc.timeout == 65
++        raise
++    finally:
++        row.pop('_queueExit', None)
++        row['closedQueueExit'] = watch.finish(row.get('managerWaitStatus'), timed_out)
+diff --git a/tools/sitemap-series/native_closed.py b/tools/sitemap-series/native_closed.py
+index 85dc26d175f5e15fdaab44665cbac262421ff50a..0c3c84a516abafd3ac64ed0838aacaf353966ca8 100644
+--- a/tools/sitemap-series/native_closed.py
++++ b/tools/sitemap-series/native_closed.py
+@@ -29,6 +29,15 @@ from module_page import ModulePage, ModuleFixture, module_gate, module_receipt,
+ 
+ from fourth import Fourth, Staged, fourth_gate
+ 
++from closed_queue_exit import closed_queue
++
++
++def dispatch(*args):
++    if len(args) == 4 and args[-1] == 'OTHER_FETCH':
++        return closed_queue(module_gate, *args)
++    return fourth_gate(*args) if args[-1] is Fourth else module_gate(*args)
++
++
+ def main():
+     service = producer.service
+     from signed_runtime import configure
+@@ -39,11 +48,13 @@ def main():
+     ModulePage.broker_class = ModuleLive
+     producer.LocalMeasure = Staged
+     producer.PercentFixture = Fourth
+-    producer.native_gate = lambda *a: fourth_gate(*a) if a[-1] is Fourth else module_gate(*a)
++    producer.native_gate = dispatch
+     from terminal import AUDIT_LABELS
+     producer.STOPS = producer.STOPS | AUDIT_LABELS
+     def receipt(row,status):
+         public=module_receipt(row,status)
++        if 'closedQueueExit' in row:
++            public['closedQueueExit'] = row['closedQueueExit']
+         if (t:=row.get('producer') or {}).get('rumTerminal') is not None:
+             public['rumTerminal']=t['rumTerminal']
+         if (row.get('producer') or {}).get('largeParentFixture') is True:
