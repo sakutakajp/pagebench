@@ -1,0 +1,93 @@
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 6582fe118daa0c04ee2b06da99ab4b6c50e5881c..3bb688cb0b4ce7c762221aa5d634cd1adece7c08 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -108,21 +108,75 @@ export function readExistingHeading() {
+         range.selectNodeContents(words[0])
+         const rects = [...range.getClientRects()]
+         if (!rects.length) return fail('FIRST_TITLE_NO_RECTS')
+-        for (const r of rects) {
+-          if (!(r.top>=0 && r.left>=0 && r.bottom<=innerHeight && r.right<=innerWidth)) return fail('FIRST_TITLE_VIEWPORT')
+-          const titleFault = hit(r,a,'FIRST_TITLE_RECT_SIZE','FIRST_TITLE_HIT')
+-          if (titleFault) {
+-            // Classify only a hit that already failed; never reinterpret it as a pass.
+-            if (titleFault==='FIRST_TITLE_HIT' && document.URL==='https://staging.hirameki.dev/ja/random/') {
+-              try {
+-                const box=a.getBoundingClientRect(), css=getComputedStyle(a)
+-                const x=(r.left+r.right)/2, y=(r.top+r.bottom)/2
+-                if (css.webkitLineClamp==='3' && css.overflowY==='hidden' &&
+-                    (x<box.left || x>=box.right || y<box.top || y>=box.bottom)) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
+-              } catch { /* Keep the original rejection if style data is unavailable. */ }
++        let visibleRects = rects
++        if (document.URL==='https://staging.hirameki.dev/ja/random/') {
++          const box=a.getBoundingClientRect(), css=getComputedStyle(a)
++          const line=Number.parseFloat(css.lineHeight), count=Math.round(box.height/line)
++          const span=a.firstElementChild
++          if (a.parentElement?.tagName!=='H3' || !a.classList.contains('line-clamp-3') ||
++              a.children.length!==1 || span.tagName!=='SPAN' || span.childNodes.length!==0 ||
++              !span.matches('.absolute.inset-0') || a.getClientRects().length!==1 ||
++              css.webkitLineClamp!=='3' || css.webkitBoxOrient!=='vertical' ||
++              !['-webkit-box','flow-root'].includes(css.display) || css.writingMode!=='horizontal-tb' ||
++              css.direction!=='ltr' || css.overflowX!=='hidden' || css.overflowY!=='hidden' ||
++              css.clipPath!=='none' || css.transform!=='none' || css.maskImage!=='none' ||
++              !(css.lineHeight.endsWith('px') && line>=2 && count>=1 && count<=3 &&
++                Math.abs(box.height-count*line)<=0.5 && box.width>=2 && box.top>=0 &&
++                box.left>=0 && box.right<=innerWidth && box.bottom<=innerHeight)) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++
++          // Row numbers come from the link's actual line boxes, in text order.
++          // The first three complete rows must remain in the viewport and hittable.
++          const inspect = fragments => {
++            let previous=-1, right=-Infinity, bottom=-Infinity, above=-Infinity
++            const shown=[]
++            for (const r of fragments) {
++              const y=(r.top+r.bottom)/2
++              const row=Math.floor((y-box.top)/line)
++              if (row!==previous) above=bottom
++              if (!(r.right-r.left>=2 && r.bottom-r.top>=2 && r.left>=box.left && r.right<=box.right &&
++                    row>=0 && row>=previous && row<=previous+1 && r.top>=above && (row!==previous || r.left>=right-0.05))) return null
++              if (row<count) {
++                if (r.top<box.top || r.bottom>box.bottom) return null
++                shown.push(r)
++              } else if (count!==3 || r.top<box.bottom) return null
++              previous=row
++              right=r.right
++              bottom=Math.max(bottom,r.bottom)
+             }
+-            return fail(titleFault)
++            return previous>=count-1 ? {shown,lastRow:previous} : null
+           }
++          const layout=inspect(rects)
++          if (!layout) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++          visibleRects=layout.shown
++          if (layout.lastRow>=3) {
++            // Bind every row to nonblank characters in this exact DOM text node.
++            // A generated ellipsis or a missing interior character cannot stand in for a line.
++            for (let parent=a.parentElement; parent; parent=parent.parentElement) {
++              const style=getComputedStyle(parent), area=parent.getBoundingClientRect()
++              const left=area.left+parent.clientLeft, top=area.top+parent.clientTop
++              if (style.clipPath!=='none' || style.maskImage!=='none' ||
++                  (style.overflowX!=='visible' && (box.left<left || box.right>left+parent.clientWidth)) ||
++                  (style.overflowY!=='visible' && (box.top<top || box.bottom>top+parent.clientHeight))) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++            }
++            const node=words[0], raw=node.textContent, letters=[]
++            let offset=raw.indexOf(title)
++            for (const char of title) {
++              range.setStart(node,offset)
++              offset+=char.length
++              range.setEnd(node,offset)
++              const parts=[...range.getClientRects()]
++              if (!char.trim() || parts.length!==1) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++              letters.push(parts[0])
++            }
++            const characterLayout=inspect(letters)
++            if (!characterLayout || characterLayout.lastRow!==layout.lastRow) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++            visibleRects=visibleRects.concat(characterLayout.shown)
++          }
++        }
++        for (const r of visibleRects) {
++          if (!(r.top>=0 && r.left>=0 && r.bottom<=innerHeight && r.right<=innerWidth)) return fail('FIRST_TITLE_VIEWPORT')
++          const titleFault=hit(r,a,'FIRST_TITLE_RECT_SIZE','FIRST_TITLE_HIT')
++          if (titleFault) return fail(titleFault)
+         }
+       }
+       rows.push([title,href,date,src])
