@@ -1,8 +1,8 @@
 name: Pagebench campaign
-run-name: Pagebench 181 ${{ github.sha }}
+run-name: Pagebench 180 ${{ github.sha }}
 on:
   push:
-    branches: ['diag/sitemap-ja-random-dice-181-once-20261209/fixed-*']
+    branches: ['diag/sitemap-ja-random-coin-180-once-20261209/fixed-*']
 permissions: {}
 concurrency:
   group: pagebench-staging-sitemap-series
@@ -12,11 +12,11 @@ jobs:
     if: >-
       github.repository_id == '1461221435' && github.event.repository.id == 1461221435 &&
       github.event_name == 'push' && github.event.sender.id == 316584704 &&
-      github.ref == format('refs/heads/diag/sitemap-ja-random-dice-181-once-20261209/fixed-{0}', github.sha) &&
+      github.ref == format('refs/heads/diag/sitemap-ja-random-coin-180-once-20261209/fixed-{0}', github.sha) &&
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 5 && github.run_attempt == 1
+      github.run_number == 6 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -36,14 +36,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PB_HOSTED: ${{ runner.environment }}
         working-directory: control
-        run: /usr/bin/python3 -IB tools/review181/gate.py prepare
+        run: /usr/bin/python3 -IB tools/review180/gate.py prepare
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 486e670cd799de8487b024dc08eae5886a9d06d2
           path: worker
           persist-credentials: false
       - name: Restore the reviewed worker payload
-        run: /usr/bin/python3 -IB ../control/tools/review181/source.py restore
+        run: /usr/bin/python3 -IB ../control/tools/review180/source.py restore
       - name: Prepare signed fixed browser outside the measurement root
         shell: bash
         run: |
@@ -136,7 +136,9 @@ jobs:
           node --test tools/template-edge/index.test.mjs tools/template-edge/module.test.mjs
           node --test tools/loading-lifetime/jit.test.mjs tools/ja-font-roles/joined.test.mjs tools/rum-closed/inspector.test.mjs tools/inspector-terminal/terminal.test.mjs
       - name: Attach the reviewed admission check
-        run: /usr/bin/python3 -IB ../control/tools/review181/source.py activate
+        run: /usr/bin/python3 -IB ../control/tools/review180/source.py activate
+      - name: Coin initial display controls
+        run: node --test tools/sitemap-series/review/180-witness.test.mjs
       - id: native
         name: Native closed proof
         env:
@@ -147,7 +149,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -IB ../control/tools/review181/gate.py admit
+        run: /usr/bin/python3 -IB ../control/tools/review180/gate.py admit
       - id: pilot
         name: Measure the exact staging shard sequentially
         env:

@@ -1,0 +1,119 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index a7843d82fd070da5825aa90e2fac5f1a32b38c01..0a4d9e8e4653ad3521f637bc1a078ba90c1d229c 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==181 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==180 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 942fe5eef9abd1fd2468d5e1f86e5cdbc9080b15..7a466ed891eecc25b55c1371812294b31d02c165 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(181,)
++SELECTION=(180,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+@@ -84,10 +84,10 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-random-dice-181-once-20261209/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-random-coin-180-once-20261209/fixed-'):
+         import sys
+-        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review181'))
+-        from local181 import admit_child
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review180'))
++        from local180 import admit_child
+         service.admission = admit_child
+         return
+     def admission():
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 00a0ceb5371fe3efec4f4a3405d75b446329ea5a..25468bafc7e3bd0704810b45d01cf06b71afb74b 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{180:{'tool':'COIN_TWO_SIDES_START'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/review/180-witness.test.mjs b/tools/sitemap-series/review/180-witness.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..216c4014020798ff1390c1c1751f0532da3c383f
+--- /dev/null
++++ b/tools/sitemap-series/review/180-witness.test.mjs
+@@ -0,0 +1,60 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import {createHash} from 'node:crypto'
++import {readFileSync} from 'node:fs'
++import {runInNewContext} from 'node:vm'
++import {selectPage} from '../target.mjs'
++import {verifyPresentation} from '../presentation.mjs'
++import {classify} from '../runtime/operations.mjs'
++const page=selectPage(180), title='コイントスツール'
++const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
++const body=read('../witness.mjs').split('export function readExistingHeading()')[1]
++const hash=b=>createHash('sha256').update(b).digest('hex')
++const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height})
++const stable={opacity:'1',filter:'none',clipPath:'none',maskImage:'none',pointerEvents:'auto',visibility:'visible',display:'block'}
++function proof(fault) {
++  function node(tag,r,parent=null) {
++    const n={tagName:tag,parentElement:parent,children:[],childNodes:[],isConnected:true,css:{...stable},innerText:'',
++      closest:()=>null,matches:()=>false,checkVisibility:()=>true,getClientRects:()=>[r],getBoundingClientRect:()=>r,
++      contains(other){for(let a=other;a;a=a.parentElement)if(a===this)return true;return false}}
++    if(parent)parent.children.push(n)
++    return n
++  }
++  const main=node('MAIN',rect(0,0,412,823)),article=node('DIV',rect(0,0,400,760),main)
++  const h=node('H1',rect(15,12,160,32),main);h.innerText=title;h.closest=()=>main
++  const panel=node('DIV',rect(25,90,350,525),article);article.matches=x=>x==='.not-prose'
++  const wheel=node('UL',rect(50,120,308,308),panel);wheel.css.overflow='hidden';wheel.css.animationName='none';wheel.classList=[]
++  wheel.closest=s=>s==='.not-prose'?panel:(fault==='popup'?{}:null)
++  const cells=[node('LI',rect(50,351,308,77),wheel),node('LI',rect(50,120,308,77),wheel)]
++  const button=node('BUTTON',rect(74,500,260,50),panel);button.innerText='Start';button.matches=()=>fault==='disabled'
++  const overlay=node('DIV',rect(180,157,45,45),main)
++  if(fault==='transparent-cover')overlay.css.pointerEvents='none'
++  main.querySelectorAll=()=>fault==='skeleton'?[]:[wheel]
++  panel.querySelectorAll=()=>fault==='no-start'?[]:[button];panel.querySelector=()=>null
++  wheel.children=cells.slice()
++  if(fault==='one-side')wheel.children.pop()
++  const doc={URL:page.url,body:{offsetWidth:412},documentElement:{lang:'ja'},visibilityState:'visible',
++    fonts:Object.assign(new Set(),{status:'loaded'}),
++    querySelectorAll:s=>s==='h1'?[h]:[main,h,panel,wheel,...cells,button,overlay],
++    elementFromPoint(x,y){if(y>450)return fault==='covered-control'?overlay:button
++      if(y<260)return fault==='covered-side'?overlay:cells[1];return cells[0]}}
++  const css=(el,pseudo)=>{
++    if(!pseudo)return el.css
++    if(pseudo==='::before')return {...stable,borderTopColor:el===cells[0]?'rgb(249, 115, 22)':'rgb(16, 185, 129)',borderTopStyle:'solid',borderTopWidth:'77px'}
++    return {...stable,boxSizing:'border-box',width:'300px',position:'absolute',transform:'none',color:'rgb(255, 255, 255)',webkitTextFillColor:'rgb(255, 255, 255)',fontSize:'40px',lineHeight:'40px',textAlign:'center',paddingTop:'40px',content:el===cells[0]?'"表"':fault==='duplicate'?'"表"':fault==='unhydrated'?'counter(number)':'"裏"'}
++  }
++  if(fault==='invisible')panel.css.opacity='0'
++  if(fault==='wrong-start')button.innerText='Stop'
++  const existingDocument=runInNewContext('(function()'+body+')()',{document:doc,innerWidth:412,innerHeight:823,getComputedStyle:css})
++  const bytes=Buffer.from('<!doctype html><html lang="ja"><main><h1>'+title+'</h1></main></html>')
++  return verifyPresentation({originalHTML:bytes.toString('base64'),operations:[{network:'doc',url:page.url,type:'Document',method:'GET',mime:'text/html',bytes:bytes.length}],
++    brokerDeliveries:[{id:'doc',reply:true,ack:true,response:true,terminal:true,disposed:true,documentBodyDigest:hash(bytes)}],log:[],existingDocument,
++    headingGlyphs:[{isCustomFont:false,postScriptName:'NotoSansJP-Regular',glyphCount:8}]},page)
++}
++test('normal wheel receipt',()=>assert.equal(proof('ok').tool,'COIN_TWO_SIDES_START'))
++for(const fault of ['skeleton','popup','one-side','duplicate','covered-side','covered-control','transparent-cover','no-start','disabled','wrong-start','unhydrated','invisible']){
++  test('refuse '+fault,()=>assert.throws(()=>proof(fault),/RENDER_WITNESS/))
++}
++for(const [url,type,method] of [['/api/log/','Fetch','POST'],['/ja/random/dice/','Document','GET'],['https://example.invalid/ui.js','Script','GET']]){
++  test('broker refusal '+url,()=>assert.throws(()=>classify({request:{url:new URL(url,page.url).href,method,headers:{}}},type,page),/METHOD|NAVIGATION|ORIGIN/))
++}

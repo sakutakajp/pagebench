@@ -1,0 +1,107 @@
+diff --git a/tools/sitemap-series/html.mjs b/tools/sitemap-series/html.mjs
+index ffeeb15741ba832886950d8aadfe368a88eb4b60..32c2591b005f8f85241c99d90ad2f80c0a3a853e 100644
+--- a/tools/sitemap-series/html.mjs
++++ b/tools/sitemap-series/html.mjs
+@@ -65,7 +65,7 @@ export function renderProof(page,html,dom,platformFonts) {
+   const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+   need(dom.calculator === calculator,'RENDER_WITNESS');
+   if (calculator) proof.calculator = calculator;
+-  const tool = {194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
++  const tool = {194:'PASSWORD_INITIAL_GENERATED',180:'COIN_TWO_SIDES_START',181:'DICE_INITIAL_ONE'}[page.index];
+   need(dom.tool===tool,'RENDER_WITNESS');
+   if (tool) proof.tool=tool;
+   return proof;
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index 2094fc1f28cc3215ecefa7926af4fb7daff83694..6addff37260a7a2f57838d7f9c32d376d602b4b8 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -48,6 +48,8 @@ def _validate_report(r,b,product):
+         witness['calculator'] = calculators[b['index']]
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 194:
+         witness['tool'] = 'PASSWORD_INITIAL_GENERATED'
++    if product == 'Chrome/158.0.8127.107' and b['index'] == 180:
++        witness['tool'] = 'COIN_TWO_SIDES_START'
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 181:
+         witness['tool'] = 'DICE_INITIAL_ONE'
+     directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 53c2b229438458ee50d70553ac40c0b5d4d1fb9e..b8eeb084288ace76c4eb2dfb2acdffd4dda0316f 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -52,6 +52,76 @@ export function readExistingHeading() {
+     proof.tool = 'PASSWORD_INITIAL_GENERATED'
+     return proof
+   }
++  if (document.URL === 'https://staging.hirameki.dev/ja/random/coin-toss/') {
++    const fail = {state:'TOOL'}
++    const one = (root, selector) => {
++      const matches = root?.querySelectorAll(selector)
++      return matches?.length === 1 ? matches[0] : null
++    }
++    const main = h.closest('main#main-content')
++    const wheel = one(main, '.prose .not-prose > .not-prose .over-three-wheel-frame > ul#roulette-two___app---roulette')
++    const panel = wheel?.closest('.not-prose')
++    const button = one(panel, ':scope > div .mx-auto.w-72.text-center > button')
++    const excluded = '[hidden],[inert],[aria-hidden="true"],[role="dialog"],dialog'
++    const visible = el => el?.isConnected && !el.closest(excluded) &&
++      el.checkVisibility({opacityProperty:true,visibilityProperty:true}) && el.getClientRects().length > 0
++    if (!main || !visible(wheel) || !visible(button) || button.matches(':disabled,[aria-disabled="true"]') ||
++        button.innerText.trim() !== 'Start' ||
++        wheel.classList.length || wheel.children.length !== 2 || !panel.parentElement.matches('.not-prose') ||
++        !main.contains(panel) || panel.querySelector('.text-4xl.font-bold')) return fail
++
++    const root = wheel.getBoundingClientRect(), size = Math.min(308,document.body.offsetWidth-84)
++    const close = (a,b) => Math.abs(a-b) <= 1
++    const onScreen = r => r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 &&
++      r.right <= innerWidth && r.bottom <= innerHeight
++    if (!onScreen(root) || !close(root.width,size) || !close(root.height,size) || size < 240 ||
++        getComputedStyle(wheel).overflow !== 'hidden' || getComputedStyle(wheel).animationName !== 'none') return fail
++    // Hit tests cover painted labels and the control. Pointer-transparent overlays
++    // are skipped by elementFromPoint; conservatively reject their intersecting boxes too.
++    const elements = document.querySelectorAll('*')
++    if (elements.length > 6000) return fail
++    const transparentOverlays = []
++    for (const el of elements) {
++      const css = getComputedStyle(el)
++      if (css.pointerEvents === 'none' && el.checkVisibility({opacityProperty:true,visibilityProperty:true})) {
++        for (const r of el.getClientRects()) transparentOverlays.push([el,r])
++        if (transparentOverlays.length > 1024) return fail
++      }
++    }
++    const clear = (el,x,y) => el.contains(document.elementFromPoint(x,y)) &&
++      !transparentOverlays.some(([other,r])=>!other.contains(el) &&
++        x>=r.left && x<=r.right && y>=r.top && y<=r.bottom)
++    for (const target of [wheel,button,...wheel.children]) {
++      for (let node=target;node;node=node.parentElement) {
++        const css=getComputedStyle(node)
++        if (css.opacity !== '1' || css.filter !== 'none' || css.clipPath !== 'none' || css.maskImage !== 'none') return fail
++      }
++    }
++    const labels = ['"表"','"裏"'], colors = ['rgb(249, 115, 22)','rgb(16, 185, 129)']
++    for (const [i,li] of Array.from(wheel.children).entries()) {
++      if (li.tagName !== 'LI' || li.childNodes.length || !visible(li)) return fail
++      const label = getComputedStyle(li,'::after'), fill = getComputedStyle(li,'::before')
++      const shown = css => css.display !== 'none' && css.visibility === 'visible' && css.opacity === '1' &&
++        css.clipPath === 'none' && css.filter === 'none'
++      if (!shown(label) || !shown(fill) || label.boxSizing !== 'border-box' || label.width !== '300px' ||
++          label.position !== 'absolute' || label.transform !== 'none' || label.content !== labels[i] || label.color !== 'rgb(255, 255, 255)' ||
++          label.webkitTextFillColor !== 'rgb(255, 255, 255)' || label.fontSize !== '40px' || label.lineHeight !== '40px' ||
++          label.paddingTop !== '40px' || label.textAlign !== 'center' || fill.borderTopColor !== colors[i] ||
++          fill.borderTopStyle !== 'solid' || !close(parseFloat(fill.borderTopWidth),size/4)) return fail
++      const r = li.getBoundingClientRect()
++      if (!close(r.width,size) || !close(r.height,size/4) || !close(r.left,root.left) ||
++          !close(r.top,i===0 ? root.bottom-size/4 : root.top)) return fail
++      const x = i===0 ? root.right-150 : root.left+150
++      const y = i===0 ? root.bottom-60 : root.top+60
++      for (const dx of [-14,0,14]) for (const dy of [-14,0,14]) if (!clear(li,x+dx,y+dy)) return fail
++    }
++    const b = button.getBoundingClientRect()
++    if (!onScreen(b) || b.top < root.bottom || b.width < 40 || b.height < 16 ||
++        getComputedStyle(button).pointerEvents === 'none') return fail
++    for (const dx of [-12,0,12]) if (!clear(button,(b.left+b.right)/2+dx,(b.top+b.bottom)/2)) return fail
++    proof.tool = 'COIN_TWO_SIDES_START'
++    return proof
++  }
+   if (document.URL==='https://staging.hirameki.dev/ja/random/dice/') {
+     const fail={state:'TOOL'}
+     const main=h.closest('main#main-content')

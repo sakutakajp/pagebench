@@ -1,0 +1,63 @@
+"""Reconstruct the reviewed source tree in a disposable checkout. No Git network calls."""
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+BASE = '486e670cd799de8487b024dc08eae5886a9d06d2'
+PAYLOAD = '1e3db9c98112dbbdd020dbeef95f2df0bea03cd3'
+TREE = '13a1198f9fd8de274d9dacf8b1e37b2c5b98b3a0'
+PRIOR_TREE = '2547aa0c636440ce9d85f18044c42d350b9464b5'
+QUEUE_TREE = 'fe936cab319e92ba77ce4919dfba10b1db673b4c'
+WITNESS_TREE = '288d0171de2b6d20062c24f767cfeb299e9600b4'
+ACTIVE_TREE = 'a3be5911a488221eb19cd069784bf47082d6abde'
+PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def git(*argv, data=None):
+    return subprocess.check_output(['git', *argv], input=data, stderr=subprocess.DEVNULL).decode().strip()
+
+
+def source_check(active):
+    require(git('rev-parse', 'HEAD') == PAYLOAD, 'PAYLOAD')
+    require(git('write-tree') == (ACTIVE_TREE if active else TREE), 'SOURCE_TREE')
+    require(not git('diff', '--name-only') and not git('ls-files', '--others', '--exclude-standard'), 'SOURCE_DIRTY')
+
+
+def restore():
+    require(git('rev-parse', 'HEAD') == BASE and not git('status', '--porcelain'), 'SOURCE_BASE')
+    patch = (HERE.parent / 'review179' / 'payload.patch').read_bytes()
+    require(hashlib.sha256(patch).hexdigest() == PATCH, 'PAYLOAD_PATCH')
+    git('apply', '--index', '--whitespace=nowarn', '-', data=patch)
+    require(git('write-tree') == TREE, 'PAYLOAD_TREE')
+    oid = git('hash-object', '-w', '-t', 'commit', '--stdin', data=(HERE.parent / 'review179' / 'payload.commit').read_bytes())
+    require(oid == PAYLOAD and git('show', '-s', '--format=%P', oid) == BASE, 'PAYLOAD_COMMIT')
+    git('checkout', '--detach', oid)
+    source_check(False)
+
+
+def activate():
+    source_check(False)
+    git('apply', '--index', '-', data=(HERE.parent / 'review181' / 'worker.patch').read_bytes())
+    require(git('write-tree') == PRIOR_TREE, 'PRIOR_WORKER')
+    git('apply', '--index', '-', data=(HERE.parent / 'review181' / 'closed-queue.patch').read_bytes())
+    require(git('write-tree') == QUEUE_TREE, 'CLOSED_QUEUE_TREE')
+    git('apply', '--index', '-', data=(HERE / 'coin-180.patch').read_bytes())
+    require(git('write-tree') == WITNESS_TREE, 'COIN_WITNESS_TREE')
+    git('apply', '--index', '-', data=(HERE / 'bind.patch').read_bytes())
+    source_check(True)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['restore']:
+        restore()
+    elif sys.argv[1:] == ['activate']:
+        activate()
+    else:
+        sys.exit(2)
