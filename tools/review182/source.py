@@ -10,7 +10,9 @@ PAYLOAD = '1e3db9c98112dbbdd020dbeef95f2df0bea03cd3'
 TREE = '13a1198f9fd8de274d9dacf8b1e37b2c5b98b3a0'
 PRIOR_TREE = '2547aa0c636440ce9d85f18044c42d350b9464b5'
 QUEUE_TREE = 'fe936cab319e92ba77ce4919dfba10b1db673b4c'
-ACTIVE_TREE = '291aef6f12c6f8336fd7d51421157ea4906ed15c'
+BASE_182 = '291aef6f12c6f8336fd7d51421157ea4906ed15c'
+OBSERVED_TREE = '75fbe9470b4b761804c74969771a655a93f7ac91'
+ACTIVE_TREE = 'ea2e928f7c8ea52fef55adb69d9306dd7bc3e7eb'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -47,7 +49,13 @@ def activate():
     require(git('write-tree') == PRIOR_TREE, 'PRIOR_WORKER')
     git('apply', '--index', '-', data=(HERE.parent / 'review181' / 'closed-queue.patch').read_bytes())
     require(git('write-tree') == QUEUE_TREE, 'CLOSED_QUEUE_TREE')
-    git('apply', '--index', '-', data=(HERE / 'regexp-182.patch').read_bytes())
+    git('apply', '--index', '-', data=(HERE.parent / 'review182' / 'regexp-182.patch').read_bytes())
+    require(git('write-tree') == BASE_182, 'BASE_182')
+    patch = (HERE.parent / 'closed-exit-once' / 'observations.patch').read_bytes()
+    require(hashlib.sha256(patch).hexdigest() == 'bfebd0bd143165f854959cd0217fe2e5525a9eaa1c053bef862fce60d3eca0be', 'OBSERVATIONS_PATCH')
+    git('apply', '--index', '-', data=patch)
+    require(git('write-tree') == OBSERVED_TREE, 'OBSERVED_TREE')
+    git('apply', '--index', '-', data=(HERE / 'observed-ref.patch').read_bytes())
     source_check(True)
 
 

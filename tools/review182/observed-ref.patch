@@ -1,0 +1,13 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 98eaaa4cbc0adb5539e24892cf551471151aa199..a00180c419601d5313d59d22c599f281f7833a29 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-once-20261209/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-observed-once-20261209/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child

@@ -24,11 +24,15 @@ LEGACY = 'diag/sitemap-ja-random-directory-179-once-20261209'
 PRIOR_PREFIX = LEGACY+'/fixed-'
 DICE = 'diag/sitemap-ja-random-dice-181-once-20261209'
 COIN = 'diag/sitemap-ja-random-coin-180-once-20261209'
-OLD = ('diag/sitemap-ja-regexp-182-once-20261209',COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+REGEXP = 'diag/sitemap-ja-regexp-182-once-20261209'
+DIAGNOSTIC = 'diag/closed-native-exits-once-20261209'
+OLD = ('diag/sitemap-ja-regexp-182-observed-once-20261209',DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
-# Most recent first, all terminal, unscored attempts.
+# Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48278909343,'d7539641e736d6fb623ea9e0205c88d278f6146c',8,DIAGNOSTIC+'/fixed-'),
+    (48275517629,'0e618c15d873d58cc3a1bd1f8b20e2fe292e95b2',7,REGEXP+'/fixed-'),
     (48270755304,'bd8e13fabcc95b84b780dc743ae38139e9cc9a64',6,COIN+'/fixed-'),
     (48266483568,'b884c065d76c2d765f7d8c05e5ecf94e7da3b211',5,DICE+'/fixed-'),
     (48263463328,'e677a4062470dd5f2cf166cc7cb05c34b6982492',4,DICE+'/fixed-'),
@@ -95,7 +99,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==53 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==55 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -107,7 +111,7 @@ def allocation(api, run=None):
                 repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==prior_head and
                 prior['head_branch']==prefix+prior_head and prior['event']=='push' and
                 prior['run_attempt']==1 and prior['run_number']==number and prior['status']=='completed' and
-                prior['conclusion']==('success' if prior_id==48266483568 else 'failure'),'PRIOR_RUN')
+                prior['conclusion']==('success' if prior_id in (48266483568,48278909343) else 'failure'),'PRIOR_RUN')
     ids=([run] if run is not None else [])+[prior_id for prior_id,_,_,_ in PRIOR_RUNS]
     require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
 
@@ -119,7 +123,7 @@ def reservation(head):
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],COIN,DICE,LEGACY):
+    for branch in (OLD[0],DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -134,7 +138,7 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==7 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==9 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
             and row['display_title']=='Pagebench 182 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')

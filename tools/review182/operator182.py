@@ -34,6 +34,8 @@ def preflight(api,head,now):
     require(now<note['until'] and api('git/ref/heads/main')['object']['sha']==BASE,'BASE_OR_EXPIRY')
     check_refs(api,note,published=False)
     allocation(api)
+    prior=api('actions/runs?head_sha='+head+'&per_page=100')
+    require(prior['total_count']==0 and prior['workflow_runs']==[],'HEAD_ALREADY_RUN')
     return note
 
 
