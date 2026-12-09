@@ -1,7 +1,7 @@
 name: Diagnose the synthetic manuscript counter once
 on:
   push:
-    branches: [diag/reading197-synthetic-only-once-20261208-v1]
+    branches: [diag/reading197-synthetic-startup-once-20261209-v2]
 
 permissions:
   contents: read
@@ -12,12 +12,12 @@ jobs:
       github.repository == 'sakutakajp/pagebench' &&
       github.repository_id == '1461221435' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/reading197-synthetic-only-once-20261208-v1' &&
+      github.ref == 'refs/heads/diag/reading197-synthetic-startup-once-20261209-v2' &&
       github.event.created == true && github.event.deleted == false &&
       github.event.forced == false && github.run_attempt == 1 &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'diagnostic: bind synthetic-only reading197 once 20261208'
+      github.event.head_commit.message == 'diagnostic: bind synthetic startup reading197 once 20261209'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,11 +31,11 @@ jobs:
         shell: bash
         run: |
           set -eu
-          payload=f4cacaf166cadfdf97dc5a7c8e6576a4bc9dce6d
+          payload=83604a632bd7da9ba216cba231ab4737c4187723
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git show -s --format=%P HEAD)" = "$payload"
-          test "$(git show -s --format=%P "$payload")" = 486e670cd799de8487b024dc08eae5886a9d06d2
-          test "$(git diff --no-renames --name-status "$payload" HEAD)" = $'A\t.github/workflows/reading197-synthetic-only-once.yml'
+          test "$(git show -s --format=%P "$payload")" = c4fc8d6a5243442e617727de3d0ab79fdd9699ea
+          test "$(git diff --no-renames --name-status "$payload" HEAD)" = $'M\t.github/workflows/reading197-synthetic-only-once.yml'
           git checkout --quiet --detach "$payload"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
