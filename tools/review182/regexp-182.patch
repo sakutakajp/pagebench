@@ -1,0 +1,349 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index a7843d82fd070da5825aa90e2fac5f1a32b38c01..7d02d077dd8c3b2daf62fb88c8ce04f536ffabf3 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,10 +11,10 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac';
++const entryHash='f515f419be3508b73b92e8bd349b93270802a0cb92bbabf340e9f244888943fb';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==181 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 942fe5eef9abd1fd2468d5e1f86e5cdbc9080b15..98eaaa4cbc0adb5539e24892cf551471151aa199 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(181,)
++SELECTION=(182,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+@@ -84,10 +84,10 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-random-dice-181-once-20261209/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-once-20261209/fixed-'):
+         import sys
+-        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review181'))
+-        from local181 import admit_child
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
++        from local182 import admit_child
+         service.admission = admit_child
+         return
+     def admission():
+diff --git a/tools/sitemap-series/html.mjs b/tools/sitemap-series/html.mjs
+index ffeeb15741ba832886950d8aadfe368a88eb4b60..8c4bbe4be5a6b2e20484cf64d6865b8c9715fe7e 100644
+--- a/tools/sitemap-series/html.mjs
++++ b/tools/sitemap-series/html.mjs
+@@ -65,7 +65,7 @@ export function renderProof(page,html,dom,platformFonts) {
+   const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+   need(dom.calculator === calculator,'RENDER_WITNESS');
+   if (calculator) proof.calculator = calculator;
+-  const tool = {194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
++  const tool = {182:'REGEXP_INITIAL_TWO_MATCHES',194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
+   need(dom.tool===tool,'RENDER_WITNESS');
+   if (tool) proof.tool=tool;
+   return proof;
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 9fd10ef2b533d5ce99fa0140785d71d32966dfe4..2f6efa929559bb308761f4baba3c39c23e11201d 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -128,11 +128,16 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         script=(HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
+         v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':'(function()'+script+')()','timeout':2000,
+             'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
++        if INDEX==182:
++            from regexp_observation import observed
++            self.r['regexpObservation']=observed(v,DOC)
+         require('exceptionDetails' not in v,'RENDER_WITNESS')
+         self.presentation=v.get('result',{}).get('value',{})
+         require(self.presentation.get('state')=='READ' and self.presentation.get('documentURL')==DOC,'RENDER_WITNESS')
+         root=self.call('DOM.getDocument',{'depth':0},self.session)['root']['nodeId']
+         node=self.call('DOM.querySelector',{'nodeId':root,'selector':'h1'},self.session)['nodeId']
++        if INDEX==182 and not (type(node) is int and node>0):
++            self.r['regexpObservation']='HEADING_NODE'
+         require(type(node) is int and node>0,'RENDER_WITNESS')
+         self.heading_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':node},self.session)['fonts']
+         require(isinstance(self.heading_glyphs,list) and 0<len(self.heading_glyphs)<=32 and
+diff --git a/tools/sitemap-series/regexp_observation.py b/tools/sitemap-series/regexp_observation.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..aca7db173b8cd4edf04cb90be0415cdd4899649a
+--- /dev/null
++++ b/tools/sitemap-series/regexp_observation.py
+@@ -0,0 +1,40 @@
++"""Enum-only diagnostics. Values never authorize or retry a measurement."""
++TOOL_CODES = frozenset('FIRST_MATCH_PAINT FIRST_MATCH_STYLE INPUT_COUNT INPUT_PAINT INPUT_STATE MATCH_CONTENT OBSERVATION_BOUND PANEL PLAIN_PAINT PLAIN_STYLE RESULT_CONTENT RESULT_COUNT SECOND_MATCH_PAINT SECOND_MATCH_STYLE'.split())
++HEADING = {'COUNT': 'HEADING_COUNT', 'INVISIBLE': 'HEADING_HIDDEN', 'FONT_STATE': 'FONT_STATE',
++           'TEXT_BOUND': 'HEADING_TEXT'}
++PUBLIC = TOOL_CODES | set(HEADING.values()) | {'EVALUATION_EXCEPTION', 'DOCUMENT_BINDING',
++                                                'HEADING_NODE', 'DOM_READ_MATCHED_URL', 'UNOBSERVED'}
++
++
++def fixed(value, allowed):
++    return value if type(value) is str and value in allowed else 'UNOBSERVED'
++
++
++def observed(reply, document):
++    if not isinstance(reply,dict):
++        return 'UNOBSERVED'
++    if 'exceptionDetails' in reply:
++        return 'EVALUATION_EXCEPTION'
++    remote = reply.get('result')
++    dom = remote.get('value') if isinstance(remote,dict) else None
++    if not isinstance(dom,dict):
++        return 'UNOBSERVED'
++    state = dom.get('state')
++    if state == 'TOOL':
++        return fixed(dom.get('regexpReason'),TOOL_CODES)
++    if state == 'READ':
++        return 'DOM_READ_MATCHED_URL' if dom.get('documentURL')==document else 'DOCUMENT_BINDING'
++    return HEADING.get(state,'UNOBSERVED') if type(state) is str else 'UNOBSERVED'
++
++
++def failure_detail(index, label, row):
++    if index==182 and label=='RENDER_WITNESS':
++        return {'regexpObservation':fixed(row.get('regexpObservation'),PUBLIC)}
++    return {}
++
++
++def take_public(index, receipt):
++    value = receipt.pop('regexpObservation',None)
++    if receipt.get('state')=='FAILED':
++        return failure_detail(index,receipt.get('first'),{'regexpObservation':value})
++    return {}
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 00a0ceb5371fe3efec4f4a3405d75b446329ea5a..e536aad5f2244c3b2777bd4a804baae3d6688bfc 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/review/182-witness.test.mjs b/tools/sitemap-series/review/182-witness.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2174a0f792d563862965813868b632bb9dcafaae
+--- /dev/null
++++ b/tools/sitemap-series/review/182-witness.test.mjs
+@@ -0,0 +1,77 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import {createHash} from 'node:crypto'
++import {readExistingHeading} from '../witness.mjs'
++import {selectPage} from '../target.mjs'
++import {classify} from '../runtime/operations.mjs'
++import {verifyPresentation} from '../presentation.mjs'
++import {runInNewContext} from 'node:vm'
++const page=selectPage(182), title='正規表現チェッカー'
++const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height})
++const baseCSS={opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',
++  content:'none',position:'static',backgroundColor:'rgba(0, 0, 0, 0)',backgroundImage:'none',fontSize:'16px',
++  color:'rgb(30, 30, 30)',webkitTextFillColor:'rgb(30, 30, 30)',textIndent:'0px',pointerEvents:'auto'}
++function snapshot(fault) {
++  const elements=[]
++  function node(tag,parent,r) {
++    const n={tagName:tag,parentElement:parent,isConnected:true,box:r,children:[],css:{...baseCSS},
++      getBoundingClientRect(){return this.box},getClientRects(){return [this.box]},closest:()=>null,
++      matches:()=>false,checkVisibility:()=>true,contains(e){for (;e;e=e.parentElement) if(e===this)return true;return false}}
++    elements.push(n)
++    if(parent)parent.children.push(n)
++    return n
++  }
++  const main=node('MAIN',null,rect(0,0,412,823)), h=node('H1',main,rect(4,8,180,32))
++  h.innerText=title;h.closest=()=>main
++  const panel=node('DIV',main,rect(8,55,390,550)), output=node('DIV',panel,rect(20,470,250,32))
++  const fields=['[a-z]+','g','Hello World'].map((value,i)=>Object.assign(node(i===2?'TEXTAREA':'INPUT',panel,rect(20,80+i*95,260,i===2?120:32)),
++    {value,type:'text',rows:5,placeholder:['例: [a-z]+','例: gmi',''][i],scrollTop:0,scrollLeft:0,scrollWidth:260,clientWidth:260}))
++  const spans=['H','ello',' W','orld'].map((value,i)=>{
++    const s=node('SPAN',output,rect(25+[0,9,45,63][i],475,value.length*9,20))
++    const child={nodeType:3,textContent:value,owner:s}
++    s.childNodes=[child];s.firstChild=child
++    s.classList={contains:c=>c==='text-yellow-400' && i%2===1}
++    if(i%2===1)s.css.color=s.css.webkitTextFillColor='rgb(250, 204, 21)'
++    return s
++  })
++  const overlay=node('DIV',main,rect(340,600,20,30))
++  main.querySelectorAll=()=>fault==='heading-only'?[]:[panel]
++  panel.querySelectorAll=q=>q==='.output'?(fault==='no-output'?[]:[output]):fault==='skeleton'?[]:fields
++  Object.defineProperty(output,'textContent',{get:()=>output.children.map(x=>x.firstChild.textContent).join('')})
++  if(fault==='missing')output.children.pop()
++  if(fault==='wrong-match')spans[1].classList.contains=()=>false
++  if(fault==='wrong-text')spans[3].firstChild.textContent='orld!'
++  if(fault==='shifted-match'){spans[0].firstChild.textContent='He';spans[1].firstChild.textContent='llo'}
++  if(fault==='wrong-input')fields[1].value='i'
++  if(fault==='covered-input')overlay.box=fields[0].box
++  if(fault==='covered-first')overlay.box=spans[1].box
++  if(fault==='covered-second')overlay.box=spans[3].box
++  if(fault==='transparent-overlay'){overlay.box=spans[3].box;overlay.css.pointerEvents='none'}
++  if(fault==='hidden')spans[1].checkVisibility=()=>false
++  if(fault==='plain-ink')spans[1].css.color=spans[1].css.webkitTextFillColor=baseCSS.color
++  if(fault==='same-backdrop')spans[3].css.backgroundColor=spans[3].css.color
++  if(fault==='below')spans[3].box=rect(63,830,36,20)
++  const doc={URL:page.url,documentElement:{lang:'ja'},visibilityState:'visible',fonts:Object.assign(new Set(),{status:'loaded'}),
++    querySelectorAll:q=>q==='h1'?[h]:elements,
++    elementFromPoint:(x,y)=>elements.findLast(e=>e.css.pointerEvents!=='none' && x>=e.box.left && x<e.box.right && y>=e.box.top && y<e.box.bottom),
++    createRange:()=>({setStart(t,i){this.t=t;this.i=i},setEnd(){},getClientRects(){const r=this.t.owner.box;return [rect(r.left+9*this.i,r.top,9,r.height)]}})}
++  return runInNewContext('('+readExistingHeading.toString()+')()',{document:doc,innerWidth:412,innerHeight:823,getComputedStyle:e=>e.css})
++}
++function receipt(dom) {
++  const raw=Buffer.from('<!doctype html><html lang="ja"><main><h1>'+title+'</h1></main></html>')
++  return verifyPresentation({originalHTML:raw.toString('base64'),operations:[{network:'doc',url:page.url,type:'Document',method:'GET',mime:'text/html',bytes:raw.length}],
++    brokerDeliveries:[{id:'doc',reply:true,ack:true,response:true,terminal:true,disposed:true,documentBodyDigest:createHash('sha256').update(raw).digest('hex')}],
++    log:[],existingDocument:dom,headingGlyphs:[{isCustomFont:false,postScriptName:'NotoSansJP-Regular',glyphCount:8}]},page)
++}
++test('initial controls and both painted matches through receipt',()=>assert.equal(receipt(snapshot()).tool,'REGEXP_INITIAL_TWO_MATCHES'))
++for(const [fault,code] of Object.entries({'heading-only':'PANEL',skeleton:'INPUT_COUNT','no-output':'RESULT_COUNT',missing:'RESULT_CONTENT',
++  'wrong-match':'MATCH_CONTENT','shifted-match':'MATCH_CONTENT','wrong-text':'RESULT_CONTENT','wrong-input':'INPUT_STATE','covered-input':'INPUT_PAINT',
++  'covered-first':'FIRST_MATCH_PAINT','covered-second':'SECOND_MATCH_PAINT','transparent-overlay':'SECOND_MATCH_PAINT',
++  hidden:'FIRST_MATCH_STYLE','plain-ink':'FIRST_MATCH_STYLE','same-backdrop':'SECOND_MATCH_STYLE',below:'SECOND_MATCH_PAINT'})){
++  test(fault,()=>{const result=snapshot(fault);assert.deepEqual({...result},{state:'TOOL',regexpReason:code});assert.throws(()=>receipt(result),/RENDER_WITNESS/)})
++}
++test('fixed URL rejects escaped newline and POST',()=>{
++  const check=(url,method,type)=>classify({request:{url,method,headers:{}}},type,page)
++  assert.throws(()=>check('https://image.hirameki.dev/example%0Acover.webp','GET','Image'),/SCOPE/)
++  assert.throws(()=>check(page.url,'POST','Fetch'),/METHOD/)
++})
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 9122d794c95a861c65480e4c1e7d93962a11e1a4..3a0feba6262919acb6f4c3710c442f92ff56a62e 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -174,7 +174,8 @@ def command_page(index,mode):
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)
+-        return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
++        from regexp_observation import failure_detail
++        return dict(**failure_detail(index,label,row),index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
+               retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
+               projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
+ 
+@@ -203,7 +204,9 @@ def pilot():
+             receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
+             from unit_evidence import public, verified_wait
+             unit=public(receipt.pop('unitEvidence',None))
+-            print(json.dumps(dict(index=index,unitEvidence=unit),separators=(',',':')),flush=True)
++            from regexp_observation import take_public
++            detail=take_public(index,receipt)
++            print(json.dumps(dict(index=index,unitEvidence=unit,**detail),separators=(',',':')),flush=True)
+             if receipt.get('clean') is True:
+                 c.checked(verified_wait(unit),'CHILD_REPORT')
+             if receipt.get('state')!='SCORED_AWAITING_OFFICIAL':
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index 2094fc1f28cc3215ecefa7926af4fb7daff83694..23bf7d00bffa1cb3d91d48c53bdc4bf5b322376a 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -48,6 +48,8 @@ def _validate_report(r,b,product):
+         witness['calculator'] = calculators[b['index']]
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 194:
+         witness['tool'] = 'PASSWORD_INITIAL_GENERATED'
++    if product == 'Chrome/158.0.8127.107' and b['index'] == 182:
++        witness['tool'] = 'REGEXP_INITIAL_TWO_MATCHES'
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 181:
+         witness['tool'] = 'DICE_INITIAL_ONE'
+     directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 53c2b229438458ee50d70553ac40c0b5d4d1fb9e..273e6e78e0277c39f666c7fdcd8ddb836d58d1ce 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -16,6 +16,86 @@ export function readExistingHeading() {
+   if (text.length === 0 || text.length > 256) return {state: 'TEXT_BOUND'}
+   // Only the controller sees this bounded text. Hash/compare in memory and persist the digest alone.
+   const proof = {state:'READ',fontsSettled:true,text,lang:document.documentElement.lang,documentURL:document.URL}
++  if (document.URL === 'https://staging.hirameki.dev/ja/regexp/') {
++    const fail = regexpReason => ({state:'TOOL',regexpReason})
++    const main = h.closest('main#main-content')
++    const panels = main?.querySelectorAll('.prose div.p-4.border.rounded-xl.bg-surfaceContainer')
++    if (panels?.length !== 1) return fail('PANEL')
++    const panel = panels[0]
++    const fields = [...panel.querySelectorAll('input,textarea')]
++    if (fields.length !== 3) return fail('INPUT_COUNT')
++    const values = ['[a-z]+','g','Hello World']
++    const placeholders = ['例: [a-z]+','例: gmi']
++    for (const [i, field] of fields.entries()) {
++      if ((i < 2 ? field.tagName !== 'INPUT' || field.type !== 'text' || field.placeholder !== placeholders[i] :
++          field.tagName !== 'TEXTAREA' || field.rows !== 5) || field.value !== values[i] ||
++          field.matches(':disabled,[readonly],[aria-disabled="true"]')) return fail('INPUT_STATE')
++    }
++    const outputs = panel.querySelectorAll('.output')
++    if (outputs.length !== 1) return fail('RESULT_COUNT')
++    const output = outputs[0], spans = [...output.children], expected = ['H','ello',' W','orld']
++    if (output.textContent !== values[2] || spans.length !== 4) return fail('RESULT_CONTENT')
++    const nodes = document.querySelectorAll('*')
++    if (nodes.length > 6000) return fail('OBSERVATION_BOUND')
++    const overlays = []
++    for (const el of nodes) {
++      if (getComputedStyle(el).pointerEvents === 'none' && el.checkVisibility({opacityProperty:true,visibilityProperty:true})) {
++        for (const box of el.getClientRects()) overlays.push([el,box])
++      }
++    }
++    const hit = (el,r) => {
++      if (!(r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)) return false
++      if (overlays.some(([overlay,b])=>!el.contains(overlay) && !overlay.contains(el) &&
++          b.right>r.left && b.left<r.right && b.top<r.bottom && b.bottom>r.top)) return false
++      return [0.05,0.5,0.95].every(x=>[0.1,0.5,0.9].every(y=>
++        el.contains(document.elementFromPoint(r.left+r.width*x,r.top+r.height*y))))
++    }
++    const visible = el => {
++      if (!el.isConnected || el.closest('[hidden],[inert],[aria-hidden="true"],dialog,[role="dialog"]') ||
++          !el.checkVisibility({opacityProperty:true,visibilityProperty:true})) return false
++      const ink=getComputedStyle(el).color
++      let backdrop=null
++      for (let a=el;a;a=a.parentElement) {
++        const css=getComputedStyle(a)
++        if (backdrop===null && css.backgroundColor!=='rgba(0, 0, 0, 0)' && css.backgroundColor!=='transparent') backdrop=css.backgroundColor
++        if (css.backgroundImage!=='none' || ['::before','::after'].some(p=>{
++          const decoration=getComputedStyle(a,p)
++          return !['normal','none'].includes(decoration.content) && ['absolute','fixed','sticky'].includes(decoration.position)
++        })) return false
++        if (css.opacity!=='1' || css.filter!=='none' || css.clipPath!=='none' || css.maskImage!=='none' ||
++            css.transform!=='none' || css.mixBlendMode!=='normal') return false
++      }
++      const s=getComputedStyle(el)
++      return ink!==(backdrop??'rgb(255, 255, 255)') && parseFloat(s.fontSize)>0 && s.color===s.webkitTextFillColor &&
++        !/transparent|rgba\(|\//.test(s.color) && !s.color.endsWith(' 0)')
++    }
++    for (const field of fields) {
++      const css=getComputedStyle(field)
++      if (!visible(field) || parseFloat(css.textIndent)!==0 || field.scrollLeft!==0 || field.scrollTop!==0 ||
++          field.scrollWidth>field.clientWidth+1 || css.color===css.backgroundColor ||
++          !hit(field,field.getBoundingClientRect())) return fail('INPUT_PAINT')
++    }
++    const yellow = new Set(['rgb(250, 204, 21)','oklch(0.852 0.199 91.936)'])
++    for (const [i,span] of spans.entries()) {
++      const matched=i===1 || i===3
++      if (span.tagName!=='SPAN' || span.childNodes.length!==1 || span.firstChild.nodeType!==3 ||
++          span.firstChild.textContent!==expected[i] || span.classList.contains('text-yellow-400')!==matched)
++        return fail('MATCH_CONTENT')
++      const ink=getComputedStyle(span).color
++      if (!visible(span) || yellow.has(ink)!==matched || (matched && getComputedStyle(output).color===ink))
++        return fail(i===1?'FIRST_MATCH_STYLE':i===3?'SECOND_MATCH_STYLE':'PLAIN_STYLE')
++      const range=document.createRange()
++      for (let j=0;j<expected[i].length;j++) {
++        if (expected[i][j]===' ') continue
++        range.setStart(span.firstChild,j)
++        range.setEnd(span.firstChild,j+1)
++        const boxes=range.getClientRects()
++        if (boxes.length!==1 || !hit(span,boxes[0])) return fail(i===1?'FIRST_MATCH_PAINT':i===3?'SECOND_MATCH_PAINT':'PLAIN_PAINT')
++      }
++    }
++    proof.tool='REGEXP_INITIAL_TWO_MATCHES'
++    return proof
++  }
+   if (document.URL === 'https://staging.hirameki.dev/ja/security/password-generator/') {
+     const fail = {state:'TOOL'}
+     const main = h.closest('main#main-content')
