@@ -1,0 +1,284 @@
+"""Closed integration tests. Only local Git objects, fixture metadata and a sealed broker."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
+import gate
+import local179
+import operator179
+import policy as p
+import receive179
+import source
+
+
+def stamp(n):
+    return datetime.fromtimestamp(n,timezone.utc).isoformat().replace('+00:00','Z')
+
+
+def cmd(args,where,**kw):
+    return subprocess.check_output(args,cwd=where,stderr=subprocess.PIPE,**kw)
+
+
+def bootstrap(payload_repo):
+    with TemporaryDirectory() as tmp:
+        home=Path(tmp)
+        control=home/'control'
+        worker=home/'worker'
+        operator=HERE.parents[1]
+        cmd(['git','clone','--quiet','--shared',str(operator),str(control)],home)
+        reviewed=cmd(['git','rev-parse','HEAD'],control,text=True).strip()
+        cmd(['git','init','--quiet',str(worker)],home)
+        cmd(['git','fetch','--quiet','--no-tags','--depth=1',str(payload_repo),source.BASE],worker)
+        cmd(['git','checkout','--quiet','--detach',source.BASE],worker)
+        assert cmd(['git','rev-parse','--is-shallow-repository'],worker,text=True).strip()=='true'
+        source_file=str(control/'tools/review179/source.py')
+        cmd([sys.executable,'-IB',source_file,'restore'],worker)
+        modules=payload_repo/'tools/lighthouse-once/node_modules'
+        if not modules.is_dir():
+            raise ValueError('LOCAL_FIXED_DEPENDENCIES_REQUIRED')
+        dest=worker/'tools/lighthouse-once/node_modules'
+        dest.mkdir()
+        cmd(['cp','-as',str(modules)+'/.',str(dest)],worker)
+        return subprocess.run([sys.executable,'-IB',str(control/'tools/review179/test_review179.py'),'--fixture'],
+                              cwd=worker).returncode
+
+
+class Fixture:
+    def __init__(self,now,head,pr_head):
+        self.now=now
+        self.run=1234567
+        self.head=head
+        self.pr=23
+        self.job=2727
+        self.art=2323
+        self.sent=0
+        self.fail=False
+        self.rows={}
+        repo=dict(id=p.REPO_ID,full_name=p.REPO)
+        self.note=p.reservation(head)
+        self.branch=p.BRANCH_PREFIX+head
+        self.rows['git/ref/heads/main']=dict(ref='refs/heads/main',object=dict(type='commit',sha=p.BASE))
+        for name in p.OLD:self.rows['git/ref/heads/'+name]=None
+        for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','heads/control/sitemap-campaign-v1'):
+            self.rows['git/matching-refs/'+prefix]=[]
+        self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=1,
+                      actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
+                      display_title='Pagebench 179 '+self.note['head'],created_at=stamp(now-10))
+        self.rows[f'actions/runs/{self.run}']=self.row
+        self.rows[f'actions/workflows/{p.WORKFLOW}']=dict(id=p.WORKFLOW,path=p.PATH,state='active')
+        self.active(False)
+
+    def active(self,started):
+        self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
+        runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
+        selected=[self.row] if started else []
+        self.rows['actions/runs?created=%3E%3D'+p.START+'&per_page=100']=dict(total_count=len(runs+selected),workflow_runs=runs+selected)
+        self.rows[f'actions/workflows/{p.WORKFLOW}/runs?per_page=100']=dict(total_count=len(selected),workflow_runs=selected)
+
+    def __call__(self,key):
+        return self.rows[key]
+
+    def push(self,note):
+        assert note==self.note
+        self.sent+=1
+        if self.fail:raise TimeoutError()
+
+
+class Checks(unittest.TestCase):
+    def setUp(self):
+        self.tmp=TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d=Path(self.tmp.name)
+        self.now=int(time.time())
+        head=cmd(['git','rev-parse','HEAD'],HERE,text=True).strip()
+        pr_head=None
+        self.a=Fixture(self.now,head,pr_head)
+        self.env=dict(PATH=os.environ['PATH'],LANG='C',RUNNER_TEMP=str(self.d),GITHUB_RUN_ID=str(self.a.run),
+            GITHUB_SHA=head,GITHUB_REPOSITORY=p.REPO,GITHUB_REF=self.a.note['ref'],GITHUB_EVENT_NAME='push',
+            GITHUB_RUN_ATTEMPT='1',GITHUB_ACTIONS='true',GITHUB_JOB='staging',PB_HOSTED='github-hosted',RUNNER_OS='Linux',
+            RUNNER_ARCH='X64',GITHUB_EVENT_PATH=str(self.d/'event'),GITHUB_REF_PROTECTED='true',
+            GITHUB_WORKFLOW_SHA=head,GITHUB_WORKFLOW_REF=p.REPO+'/'+p.PATH+'@'+self.a.note['ref'])
+        self.event=dict(ref=self.a.note['ref'],repository=dict(id=p.REPO_ID,full_name=p.REPO,default_branch='main'),
+                        sender={'id':p.OWNER},created=True,deleted=False,forced=False,before='0'*40,after=head,head_commit={'id':head})
+        (self.d/'event').write_bytes(p.canonical(self.event))
+        self.a.active(True)
+
+    def step(self,mode):
+        gate.stage(self.a,self.env,mode,self.now)
+
+    def test_worker_and_sealed_native_page_entry(self):
+        source.source_check(False)
+        source.activate()
+        self.addCleanup(cmd,['git','restore','--staged','--worktree','tools/sitemap-series/campaign.py'],Path.cwd())
+        self.step('prepare')
+        with self.assertRaises(FileExistsError):self.step('prepare')
+        # The real pilot CLI must hold before it can create leases or open the broker.
+        before=subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--pilot'],
+                              env=self.env,capture_output=True,timeout=10)
+        self.assertNotEqual(before.returncode,0)
+        self.assertFalse(list(self.d.rglob('lease-*')))
+        with self.assertRaises(FileNotFoundError):self.step('admit')
+        folder=self.d/f'pagebench-staging-{self.a.run}'
+        folder.mkdir()
+        proof=dict(run=str(self.a.run),head=self.a.head,attempt=1,job='staging',closed=True,profile=p.SERIES,
+                   product='Chrome/158.0.8127.107',binary=p.BINARY,pairWitness='OTHER_FETCH',
+                   inlineControl='CLOSED_JA_FONT_ROLES_AND_ENDPOINT')
+        (folder/'closed.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError,'NATIVE_CLOSED'):self.step('admit')
+        (folder/'closed.json').write_bytes(p.canonical(proof))
+        with patch.dict(self.a.rows,{'git/ref/heads/'+p.OLD[0]:{'ref':'unexpected'}}),self.assertRaisesRegex(ValueError,'OLD_REF'):
+            self.step('admit')
+        self.step('admit')
+        with self.assertRaises(FileExistsError):self.step('admit')
+        sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
+        import campaign
+        (folder/'consumed').write_text('1')
+        (folder/'lease-179').write_bytes(p.canonical(dict(binding=campaign.signed_binding(179,str(self.a.run),self.a.head),
+                                                          issued=self.now,closed=True,jit=True)))
+        def page(i,extra=None):
+            env=dict(self.env,PB_SEALED_OWNER_CHECK='1',**(extra or {}))
+            return subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(i)],
+                                  env=env,capture_output=True,timeout=12)
+        self.assertNotEqual(page(178).returncode,0)
+        self.assertNotEqual(page(179,{'GH_TOKEN':'fixture'}).returncode,0)
+        actual=page(179)
+        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=179,sealed=True,operations=0)))
+        self.assertNotEqual(page(179).returncode,0)
+
+    def test_exact_push_and_reserved_ref(self):
+        key='git/matching-refs/heads/'+p.OLD[0]
+        for rows in ([],[dict(ref='refs/heads/main',object=dict(type='commit',sha=self.a.head))],
+                     self.a.rows[key]*2,[dict(ref=self.a.note['ref'],object=dict(type='tag',sha=self.a.head))]):
+            with patch.dict(self.a.rows,{key:rows}),self.assertRaises(ValueError):self.step('prepare')
+        for changes in ({'forced':True},{'created':False},{'deleted':True},{'before':self.a.head},
+                        {'after':'0'*40},{'sender':{'id':0}}):
+            with patch.dict(self.event,changes):
+                (self.d/'event').write_bytes(p.canonical(self.event))
+                with self.assertRaises(ValueError):self.step('prepare')
+
+    def test_remote_git_ref_exclusion(self):
+        remote=self.d/'remote.git'
+        cmd(['git','init','--bare','-q',str(remote)],self.d)
+        old='refs/heads/'+p.OLD[0]
+        def push(ref):return subprocess.run(['git','push','--quiet',str(remote),self.a.head+':'+ref],cwd=HERE,capture_output=True).returncode
+        self.assertEqual(push(self.a.note['ref']),0)
+        self.assertNotEqual(push(old),0)
+        cmd(['git','--git-dir',str(remote),'update-ref','-d',self.a.note['ref']],self.d)
+        self.assertEqual(push(old),0)
+        self.assertNotEqual(push(self.a.note['ref']),0)
+
+    def test_origin_request_rerun_or_different_page(self):
+        for change in ({'run_number':2},{'run_attempt':2},{'id':1},{'head_sha':'1'*40},{'head_branch':'fork'},
+                       {'triggering_actor':{'id':987}},{'event':'workflow_dispatch'},{'status':'completed'},{'display_title':'other'}):
+            with patch.dict(self.a.row,change),self.assertRaises(ValueError):self.step('prepare')
+        for change in ({'GITHUB_REF':'refs/heads/main'},{'GITHUB_EVENT_NAME':'pull_request'},{'PB_HOSTED':'self-hosted'}):
+            with patch.dict(self.env,change),self.assertRaises(ValueError):self.step('prepare')
+        self.event['ref']='refs/heads/other'
+        (self.d/'event').write_bytes(p.canonical(self.event))
+        with self.assertRaises(ValueError):self.step('prepare')
+
+    def test_legacy_or_uncertain_allocation(self):
+        for name in p.OLD:
+            with patch.dict(self.a.rows,{'git/ref/heads/'+name:{}}),self.assertRaisesRegex(ValueError,'OLD_REF'):self.step('prepare')
+        for k in list(self.a.rows):
+            if k.startswith(('git/matching-refs/heads/claims/','git/matching-refs/tags/pagebench-claims/')):
+                with patch.dict(self.a.rows,{k:[{}]}),self.assertRaisesRegex(ValueError,'OLD_RESERVATION'):self.step('prepare')
+        history=self.a.rows['actions/runs?created=%3E%3D'+p.START+'&per_page=100']
+        for change in ({'total_count':100},{'workflow_runs':[]}):
+            with patch.dict(history,change),self.assertRaises(ValueError):self.step('prepare')
+
+    def test_single_send_in_race(self):
+        self.a.active(False)
+        def submit(i):
+            try:
+                operator179.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+                return 1
+            except FileExistsError:return 0
+        with ThreadPoolExecutor(4) as pool:self.assertEqual(sum(pool.map(submit,range(8))),1)
+        self.assertEqual(self.a.sent,1)
+
+    def test_uncertain_send_is_never_repeated(self):
+        self.a.active(False);self.a.fail=True
+        with self.assertRaises(TimeoutError):operator179.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+        with self.assertRaises(FileExistsError):operator179.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+        self.assertEqual(self.a.sent,1)
+
+    def test_resolution_never_resends(self):
+        a=self.a
+        k=f'actions/workflows/{p.WORKFLOW}/runs?event=push&head_sha='+a.head+'&per_page=100'
+        a.rows[k]=dict(total_count=1,workflow_runs=[a.row])
+        self.assertEqual(operator179.resolve(a,a.note,self.now)['run'],a.run)
+        for rows in ([],[a.row,a.row]):
+            with patch.dict(a.rows,{k:dict(total_count=len(rows),workflow_runs=rows)}),self.assertRaises(ValueError):
+                operator179.resolve(a,a.note,self.now)
+        self.assertEqual(a.sent,0)
+
+    def test_source_integrity_and_workflow_selection(self):
+        f=Path('tools/sitemap-series/runner.py')
+        original=f.read_bytes()
+        try:
+            f.write_bytes(original+b'\n')
+            with self.assertRaisesRegex(ValueError,'SOURCE_DIRTY'):source.source_check(False)
+        finally:f.write_bytes(original)
+        projection=(HERE.parents[1]/p.PATH).read_text()
+        old=Path('.github/workflows/sitemap-bound-pilot-once-20261201.yml').read_text()
+        controls='      - name: Prepare signed fixed browser'
+        self.assertEqual(projection.split(controls)[1].split('      - name: Attach the reviewed admission')[0],
+                         old.split(controls)[1].split('      - id: native')[0].replace(
+                            'working-directory: tools/lighthouse-once','working-directory: worker/tools/lighthouse-once'))
+        self.assertEqual(projection.split('on:\n',1)[1].split('permissions:',1)[0],
+                         "  push:\n    branches: ['"+p.BRANCH_PREFIX+"*']\n")
+        self.assertNotIn('secrets.',projection)
+        self.assertEqual(projection.count('persist-credentials: false'),2)
+
+    def test_independent_receipt(self):
+        sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
+        import resume_controls as fixtures
+        with patch.object(fixtures,'HEAD',self.a.head):
+            blob,_=fixtures.archive(['SCORED_AWAITING_OFFICIAL'])
+        self.a.row.update(status='completed',conclusion='success')
+        job=dict(id=self.a.job,head_sha=self.a.head,run_id=self.a.run,run_attempt=1,name='staging',conclusion='success',
+                 status='completed',steps=[dict(name=n,conclusion='success') for n in receive179.GATES])
+        a=dict(id=self.a.art,name=receive179.NAMESPACE,expired=False,size_in_bytes=len(blob),
+               digest='sha256:'+hashlib.sha256(blob).hexdigest(),workflow_run=dict(id=self.a.run,head_sha=self.a.head,
+               repository_id=p.REPO_ID,head_repository_id=p.REPO_ID,head_branch=self.a.branch))
+        self.a.rows[f'actions/runs/{self.a.run}/attempts/1/jobs?per_page=100']=dict(total_count=1,jobs=[job])
+        self.a.rows[f'actions/runs/{self.a.run}/artifacts?per_page=100']=dict(total_count=1,artifacts=[a])
+        def receive(data):
+            return receive179.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now)
+        record=receive(blob)
+        self.assertEqual(record[:4],(p.PLAN,179,str(self.a.run),1))
+        import sqlite3
+        import signed_store
+        db_path=self.d/'synthetic.sqlite'
+        import contextlib
+        with contextlib.closing(sqlite3.connect(db_path)) as writer, writer:
+            writer.execute(signed_store.DDL)
+            signed_store.record(writer,record)
+        with contextlib.closing(sqlite3.connect(db_path.as_uri()+'?mode=ro',uri=True)) as reader:
+            self.assertEqual(reader.execute(signed_store.ROW_READ,record[:2]).fetchall(),[record])
+        with self.assertRaises(ValueError):receive(blob+b'changed')
+        for changed in ({'run_attempt':2},{'conclusion':'failure'},{'steps':job['steps'][1:]}):
+            with patch.dict(job,changed),self.assertRaises(ValueError):receive(blob)
+        for changed in ({'expired':True},{'id':3},{'digest':'sha256:'+'0'*64}):
+            with patch.dict(a,changed),self.assertRaises(ValueError):receive(blob)
+
+
+if __name__=='__main__':
+    if sys.argv[1:]==['--fixture']:
+        unittest.main(argv=[sys.argv[0]],verbosity=2)
+    elif len(sys.argv)==2:
+        sys.exit(bootstrap(Path(sys.argv[1]).resolve()))
+    else:sys.exit('Supply an existing local payload checkout with fixed dependencies.')

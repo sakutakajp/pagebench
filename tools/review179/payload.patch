@@ -1,0 +1,613 @@
+diff --git a/.github/workflows/sitemap-bound-pilot-once-20261201.yml b/.github/workflows/sitemap-bound-pilot-once-20261201.yml
+index 72f5528deca025b99d769b283c9abdf094947879..3d49f2982b97d3587365c2ecf96986e630638360 100644
+--- a/.github/workflows/sitemap-bound-pilot-once-20261201.yml
++++ b/.github/workflows/sitemap-bound-pilot-once-20261201.yml
+@@ -1,7 +1,7 @@
+-name: Read the performance of manuscript counter 197
++name: Measure the frozen Japanese random directory once
+ on:
+   push:
+-    branches: [diag/sitemap-reading197-once-20261204]
++    branches: [diag/sitemap-ja-random-directory-179-once-20261209]
+ permissions:
+   contents: read
+   actions: read
+@@ -11,24 +11,30 @@ concurrency:
+ jobs:
+   staging:
+     if: >-
+-      github.repository == 'sakutakajp/pagebench' &&
+-      github.event.repository.id == 1461221435 && github.event_name == 'push' &&
+-      github.ref == 'refs/heads/diag/sitemap-reading197-once-20261204' &&
++      github.repository == 'sakutakajp/pagebench' && github.repository_id == '1461221435' && github.event.repository.id == 1461221435 &&
++      github.event_name == 'push' &&
++      github.ref == 'refs/heads/diag/sitemap-ja-random-directory-179-once-20261209' &&
+       github.run_attempt == 1 && github.event.created == true &&
+       github.event.forced == false && github.event.deleted == false &&
+       github.event.before == '0000000000000000000000000000000000000000' &&
+       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
+-      github.event.head_commit.message == 'measurement: bind sitemap-reading197-once-20261204'
++      github.event.head_commit.message == 'measurement: bind sitemap-ja-random-directory-179-once-20261209'
+     runs-on: ubuntu-24.04
+     timeout-minutes: 32
+     steps:
+       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+         with:
+           ref: ${{ github.sha }}
+-          fetch-depth: 7
++          fetch-depth: 2
+           persist-credentials: false
+-      - name: Verify signed reading candidate
+-        run: git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/tools/navigation-performance/reading197.signers" verify-commit HEAD
++      - name: Verify signed member 179 release against the pinned parent
++        shell: bash
++        run: |
++          set -eu
++          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
++          test "$(git show -s --format=%P HEAD)" = 486e670cd799de8487b024dc08eae5886a9d06d2
++          git diff --quiet 486e670cd799de8487b024dc08eae5886a9d06d2 HEAD -- tools/navigation-performance/reading197.signers
++          git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$PWD/tools/navigation-performance/reading197.signers" verify-commit HEAD
+       - name: Prepare signed fixed browser outside the measurement root
+         shell: bash
+         run: |
+@@ -105,12 +111,8 @@ jobs:
+           /usr/bin/python3 -I -B tools/ja-font-roles/style_controls.py
+           node --test tools/ja-font-roles/content.test.mjs
+           /usr/bin/python3 -I -B tools/ja-font-roles/content_controls.py
+-          # Its real-owner control requires the original signed launch identity.
+-          prior="$(mktemp -d)"
+-          git worktree add --detach "$prior" 94364a91659ed7bf1ef10a83fe11381cb1732b5f
+-          trap 'git worktree remove --force "$prior"' EXIT
+-          cp -a --reflink=auto tools/lighthouse-once/node_modules "$prior/tools/lighthouse-once/"
+-          (cd "$prior" && /usr/bin/python3 -I -B tools/sitemap-series/controls.py)
++          node --test tools/sitemap-series/review/179-preflight.test.mjs
++          /usr/bin/python3 -I -B tools/sitemap-series/controls.py
+           /usr/bin/python3 -I -B tools/sitemap-series/refusal_controls.py
+           /usr/bin/python3 -I -B tools/sitemap-series/pair_scope_controls.py
+           /usr/bin/python3 -I -B tools/sitemap-series/resume_controls.py
+@@ -124,40 +126,27 @@ jobs:
+           /usr/bin/python3 -I -B tools/inspector-terminal/terminal_controls.py
+           node --test tools/template-edge/index.test.mjs tools/template-edge/module.test.mjs
+           node --test tools/loading-lifetime/jit.test.mjs tools/ja-font-roles/joined.test.mjs tools/rum-closed/inspector.test.mjs tools/inspector-terminal/terminal.test.mjs
+-      - name: Navigation profile controls
+-        run: |
+-          node --test tools/navigation-performance/jit.test.mjs tools/navigation-performance/fixture.test.mjs tools/navigation-performance/ordinary-test.mjs
+-          /usr/bin/python3 -IB tools/navigation-performance/tests/test_report.py
+-          /usr/bin/python3 -IB tools/navigation-performance/tests/reading197.py
+-          /usr/bin/python3 -IB tools/navigation-performance/tests/receipt197.py
+-          /usr/bin/python3 -IB tools/navigation-performance/tests/admission.py
+       - id: native
+         name: Native closed proof
+         env:
+           PB_HOSTED: ${{ runner.environment }}
+-        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --closed
+-      - id: physical
+-        name: Closed initial viewport in isolated Chrome
+-        env:
+-          PB_HOSTED: ${{ runner.environment }}
+-        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --physical
++        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --closed
+       - id: jit
+         name: Verify unique current run
+         env:
+           GITHUB_TOKEN: ${{ github.token }}
+-        run: node tools/navigation-performance/jit.mjs
++        run: node tools/sitemap-series/jit.mjs
+       - id: pilot
+-        name: Read only index 197
++        name: Measure the exact staging shard sequentially
+         env:
+           PB_HOSTED: ${{ runner.environment }}
+-        run: /usr/bin/python3 -I -B tools/navigation-performance/entry.py --pilot
+-      - id: publish
+-        name: Publish the sealed index 197 reading
+-        if: ${{ success() && steps.native.outcome == 'success' && steps.physical.outcome == 'success' && steps.jit.outcome == 'success' && steps.pilot.outcome == 'success' }}
++        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot
++      - name: Publish bounded pilot coverage and individual sealed reports
++        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
+         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+-          name: pagebench-staging-sitemap-reading197-v1
+-          path: ${{ runner.temp }}/pagebench-reading197-v1-${{ github.run_id }}/reports/197-reading.json
++          name: pagebench-staging-sitemap-ja-stable107-v2
++          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
+           if-no-files-found: error
+           retention-days: 7
+           overwrite: false
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index b60213fbf23fc589fcebe68022792a0596847033..fb211cebc9a71bbb85a4a3dd3c25423584fe3ec0 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    ![48,194].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==179 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index d552a92c02c36eaacbc3520948aa1e31b242b44f..299d9c85d5469522fa41e11e88981229dc411f0d 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,11 +10,11 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(48,194)
+-PARENT='ed075230fe7ce166675f1aa7241e598a448772e5'
+-BRANCH='diag/sitemap-ja-local-tools-once-20261202'
++SELECTION=(179,)
++PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
++BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+-SUBJECT='measurement: bind sitemap-ja-local-tools-once-20261202'
++SUBJECT='measurement: bind sitemap-ja-random-directory-179-once-20261209'
+ PLAN='5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
+ MANIFEST='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9'
+ XML='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51'
+@@ -107,13 +107,12 @@ def install_launch_check(service):
+             'tools/sitemap-series/jit.mjs',
+             'tools/sitemap-series/jit.test.mjs',
+             'tools/sitemap-series/plans/ja-history.json',
+-            'tools/sitemap-series/evidence/shard-017-readback.json',
+-            'tools/sitemap-series/html.mjs',
+             'tools/sitemap-series/resume.py',
+             'tools/sitemap-series/resume_controls.py',
++            'tools/sitemap-series/review/179-cards.json',
++            'tools/sitemap-series/review/179-preflight.test.mjs',
+             'tools/sitemap-series/store.py',
+             'tools/sitemap-series/witness.mjs',
+-            'tools/sitemap-series/witness.test.mjs',
+         )
+         # These three parent pins must be present and unchanged on this branch.
+         inherited = (
+diff --git a/tools/sitemap-series/controls.py b/tools/sitemap-series/controls.py
+index 7ffba38cf4aa8eb016c4dea6b9062f0af1af5885..ed819aca7fdb11f976b9c540cb3ad3b2e07aa6ad 100644
+--- a/tools/sitemap-series/controls.py
++++ b/tools/sitemap-series/controls.py
+@@ -24,7 +24,7 @@ class Entry(unittest.TestCase):
+         for ix in c.SELECTION:
+             result=subprocess.check_output(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',str(ix)])
+             self.assertEqual(json.loads(result),dict(integration='EXACT_DOCUMENT_BOUND',index=ix))
+-        for v in ('163','176','201','193','207','179','8','166','170','196','195','52','164','205','9','0','1','3','4','51','42','01','213','2','-1','https://hirameki.dev'):
++        for v in ('163','176','201','193','207','48','194','8','166','170','196','195','52','164','205','9','0','1','3','4','51','42','01','213','2','-1','https://hirameki.dev'):
+             self.assertNotEqual(subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--inspect-page',v],capture_output=True).returncode,0)
+ 
+     def test_sealed_owner(self):
+diff --git a/tools/sitemap-series/directory.mjs b/tools/sitemap-series/directory.mjs
+index 7c506139692b4af6e44f116f133df59dd80a4ce2..aba5c9b16c57c3aad973e603270edb90aeaa1d72 100644
+--- a/tools/sitemap-series/directory.mjs
++++ b/tools/sitemap-series/directory.mjs
+@@ -15,6 +15,13 @@ const directories = {
+       ["8進数変換ツール","/ja/math/octal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"],
+       ["60進数変換ツール","/ja/math/sexagesimal/","2025/09/06","/illustrations/tools/radix.svg","2025/09/06"]
+     ]},
++  179: {label:'RANDOM_DIRECTORY_CARDS', byUpdated:true,
++    cards:[
++      ["じゃんけん【無料・Web】コンピュータとグー・チョキ・パーで対戦", "/ja/random/janken/", "2026/07/17", "/illustrations/tools/janken.svg", "2026/07/17"],
++      ["乱数メーカー【無料・Web】最小〜最大の範囲でランダムな数を生成", "/ja/random/random-number/", "2026/07/17", "/illustrations/tools/random-number.svg", "2026/07/17"],
++      ["コイントスツール", "/ja/random/coin-toss/", "2026/07/09", "/illustrations/tools/coin.svg", "2026/07/09"],
++      ["サイコロを振るツール", "/ja/random/dice/", "2026/07/09", "/illustrations/tools/dice.svg", "2026/07/09"]
++    ]},
+   176: {label:'NETWORK_IP_CARDS', image:'/illustrations/tools/network.svg', tiedPair:true,
+     cards:[['IPアドレス確認 IPv4','/ja/network/my-ipv4/','2025/08/27'],
+            ['IPアドレス確認 IPv6','/ja/network/my-ipv6/','2025/08/27']]},
+@@ -75,7 +82,8 @@ export function directoryProof(page, bytes, live, input) {
+       attr(link,'href')===href && attr(link,'aria-label')===title);
+     requireCard(JSON.stringify(live[i])===JSON.stringify([title,href,date,image]));
+   });
+-  const url=new URL(spec.image,page.url).href;
++  // The random directory can have two different first images on the same update date.
++  const url=new URL(spec.image ?? cards[0][3],page.url).href;
+   const ops=input.operations.filter(o=>o.url===url && o.type==='Image');
+   requireCard(ops.length===1 && ops[0].method==='GET' && ops[0].mime==='image/svg+xml' && ops[0].bytes>0);
+   const id=ops[0].network, receipts=input.brokerDeliveries.filter(d=>d.id===id);
+diff --git a/tools/sitemap-series/directory.test.mjs b/tools/sitemap-series/directory.test.mjs
+index fb25d52bb3ac30b987cca92baf59853b529a74c6..40b0d6c141166fedae454f598a5dffaadbcfc25a 100644
+--- a/tools/sitemap-series/directory.test.mjs
++++ b/tools/sitemap-series/directory.test.mjs
+@@ -17,7 +17,35 @@ const math=[
+  ["8進数変換ツール","math/octal","2025/09/06","radix"],
+  ["60進数変換ツール","math/sexagesimal","2025/09/06","radix"]
+ ]
++const random=[
++  [
++    "じゃんけん【無料・Web】コンピュータとグー・チョキ・パーで対戦",
++    "random/janken",
++    "2026/07/17",
++    "janken"
++  ],
++  [
++    "乱数メーカー【無料・Web】最小〜最大の範囲でランダムな数を生成",
++    "random/random-number",
++    "2026/07/17",
++    "random-number"
++  ],
++  [
++    "コイントスツール",
++    "random/coin-toss",
++    "2026/07/09",
++    "coin"
++  ],
++  [
++    "サイコロを振るツール",
++    "random/dice",
++    "2026/07/09",
++    "dice"
++  ]
++]
+ const cases=[
++ [179,'ランダム','RANDOM_DIRECTORY_CARDS','janken',random],
++ [179,'ランダム','RANDOM_DIRECTORY_CARDS','random-number',[random[1],random[0],random[3],random[2]],'reversed'],
+  [48,'画像編集','IMAGE_EDITOR_TEXT_CARD','image-text',[['画像文字入れツール','image-editor/text','2025/03/20']]],
+  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',math],
+  [163,'数学','MATH_RADIX_DIRECTORY_CARDS','radix',[...math.slice(0,2),...math.slice(2).reverse()],'reversed'],
+diff --git a/tools/sitemap-series/jit.mjs b/tools/sitemap-series/jit.mjs
+index 1a3d76f7d40c8f095c005c7e67a9f188dff14d42..345011e76889bd49cd0885c4898ea3f748bc1753 100644
+--- a/tools/sitemap-series/jit.mjs
++++ b/tools/sitemap-series/jit.mjs
+@@ -4,7 +4,7 @@ import {takeApiReader} from '../passive-html-beacon-auth/credential.mjs';
+ import {readFileSync,writeFileSync} from 'node:fs';
+ import {join} from 'node:path';
+ import {pathToFileURL} from 'node:url';
+-const repo='sakutakajp/pagebench', branch='diag/sitemap-ja-local-tools-once-20261202';
++const repo='sakutakajp/pagebench', branch='diag/sitemap-ja-random-directory-179-once-20261209';
+ const workflow='.github/workflows/sitemap-bound-pilot-once-20261201.yml';
+ const check=(v,code)=>{if(!v)throw Error(code)};
+ export async function jit(env,transport=globalThis.fetch){
+diff --git a/tools/sitemap-series/jit.test.mjs b/tools/sitemap-series/jit.test.mjs
+index 5d416d726447898421ca93159adb59a1a8a3b64a..5f4bbc42fa9166dc63ae9ea12f300fe640b1e6ec 100644
+--- a/tools/sitemap-series/jit.test.mjs
++++ b/tools/sitemap-series/jit.test.mjs
+@@ -7,7 +7,7 @@ import {jit} from './jit.mjs';
+ test('one exact metadata GET, dummy credential only, closed/JIT/scope binding',async t=>{
+  for(const mode of ['ok','wrong-product','wrong-binary','wrong-profile','old-series','rect-only','slot93','missing-inline','old-witness','no-witness','no-token','no-closed','missing-row','wrong-sha','duplicate','wrong-branch','403','429','oversize','attempt-two','other-job']){
+   await t.test(mode,async()=>{
+-   const tmp=await mkdtemp(join(tmpdir(),'pb74-jit-')),repo='sakutakajp/pagebench',sha='a'.repeat(40),run='123',branch='diag/sitemap-ja-local-tools-once-20261202';
++   const tmp=await mkdtemp(join(tmpdir(),'pb74-jit-')),repo='sakutakajp/pagebench',sha='a'.repeat(40),run='123',branch='diag/sitemap-ja-random-directory-179-once-20261209';
+    const env={RUNNER_TEMP:tmp,GITHUB_REPOSITORY:repo,GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/'+branch,
+     GITHUB_JOB:mode==='other-job'?'wrong':'staging',GITHUB_RUN_ATTEMPT:mode==='attempt-two'?'2':'1',GITHUB_SHA:sha,GITHUB_RUN_ID:run};
+    if(mode!=='no-token')env.GITHUB_TOKEN='dummy';
+diff --git a/tools/sitemap-series/pins.json b/tools/sitemap-series/pins.json
+index 01ddd06c8727928dfbe734a138657423ed71cccb..5790d2ac2b571bc06bb8352e21e23367ef2faad3 100644
+--- a/tools/sitemap-series/pins.json
++++ b/tools/sitemap-series/pins.json
+@@ -1,5 +1,5 @@
+ {
+-  ".github/workflows/sitemap-bound-pilot-once-20261201.yml": "17a87c2294791c8e0ea9e89338184555e36464ce9f6ee98b18db460cf2a42093",
++  ".github/workflows/sitemap-bound-pilot-once-20261201.yml": "38715f7444aab28a1476a367b0c1fdeee7c531a29f04ba4f7ffd0efbf533a194",
+   "tools/foreign-event/controls.py": "689a9591e8941146b600920871ed8c9cb0f5e3dd01d8168f3768cf734756995d",
+   "tools/ja-font-roles/audit.mjs": "47c3127ab484af7daaf3eb8a65cc173ff3e6aba31e0ca9368beec3d01cf44969",
+   "tools/loading-lifetime/closed_producer.py": "10c523c9550e21c7b1edfcc414ce3693944359ea1438b368cea245a2f9030381",
+@@ -22,14 +22,14 @@
+   "tools/single-page-audit/single.py": "90269b707acd21c488d07ac2b60dc846fc8b5b21d362a2a239825c43c240998a",
+   "tools/sitemap-series/REVIEW.md": "b183cce528a6301fcc9763c8adb3846033768267f14734d0435d9e2dcb51b15f",
+   "tools/sitemap-series/audit.py": "d02633d77e524d5e8e9a11845bd4475c16c9b06ba9300ce35a501e7f1a7db8ac",
+-  "tools/sitemap-series/broker.mjs": "0ff39f3eb647d99a759eba815f89d7732f7d3192e01c738d5cda337b355290ed",
+-  "tools/sitemap-series/campaign.py": "2019a2da3cbec2e1daa3e62ecf4acced6fcc725a8b92e473c29a416a5741510d",
++  "tools/sitemap-series/broker.mjs": "75dfaf5eb2c446b1b06a04793fc85113c0f39d9eac0401e6476dbb07cf3b097f",
++  "tools/sitemap-series/campaign.py": "c5c3e17ac80a74bb75e7c27398f5a1272e604b52c7f8c8b429be9e10a09e9edc",
+   "tools/sitemap-series/checkpoint.py": "3aa4b193577b49be76360df3d25e2096e754287b528770cb48b022ad22645082",
+   "tools/sitemap-series/compile_plan.py": "7b89714f5c88b5b4eb40aeb7dac00304aa92b764448bc7f14af18a82e6a4534e",
+-  "tools/sitemap-series/controls.py": "62d709fb457109d9d1b76479e2bb1982433ba857deba2f043fb95e519c48a951",
++  "tools/sitemap-series/controls.py": "5cf76df37a7d734f0414101b61e4dda712003d1fac7f1e2baae46c26a7a893c8",
+   "tools/sitemap-series/coordinator.py": "fd26a659b1b0be524b8ada3ddd72b2835858f6dd0ea8eefa48ee440b9d2b30cc",
+-  "tools/sitemap-series/directory.mjs": "a4bc545a5317f4243c9ac1f7f37d36313177ed4f87b1b64335df0cab9872cb1d",
+-  "tools/sitemap-series/directory.test.mjs": "4ae49a7e7ab08d122bbc45d10657c0c5462ea3ac7fd2ccdec47410b902229ae4",
++  "tools/sitemap-series/directory.mjs": "c4b2a397903de926a08bdf13d873755c2d448066587047a180e39bc0cf5f35ef",
++  "tools/sitemap-series/directory.test.mjs": "f72ce8b3096102b0915a0f9116cd3c9cd7faf7a5487c8c456170ceea25bc854e",
+   "tools/sitemap-series/draft_shard.py": "0d01ba471ccf632e116bbbac2d4f68204be028eb544a2bc13ee1b2c0ebc54a3d",
+   "tools/sitemap-series/evidence/shard-015-readback.json": "a3c9a65d4864c615580b5c2dcf13d2083a42a9a65142667acfe0a029432810ee",
+   "tools/sitemap-series/evidence/shard-016-readback.json": "8e6a28d7ecd086cb15cf87c3040bf0c99a91173579fa267d758eb97b349f6f68",
+@@ -37,8 +37,8 @@
+   "tools/sitemap-series/evidence/sitemap.xml": "5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51",
+   "tools/sitemap-series/headings.py": "7d976bde6b5c187b3ededefe06400b4718076cb023ab2f97814f4ae0f07c126b",
+   "tools/sitemap-series/html.mjs": "8180cbca967580c85e012ba1170abcfb4b11e1c6e68f9318ed3a5e73ca6db8d8",
+-  "tools/sitemap-series/jit.mjs": "703eee4c9a27d701315d33f308f78330c033650fd5770369564c1515478c6fc2",
+-  "tools/sitemap-series/jit.test.mjs": "a24b1a7caacb13c7a60dd27b9d2f9e3e4fbaa2c65241d35a814dc0f09b6382f6",
++  "tools/sitemap-series/jit.mjs": "47adc75f49d721a5da29d76468e02ea57a4f81f68d7c420fa2c6369a5d57a5b7",
++  "tools/sitemap-series/jit.test.mjs": "4dd6f44d5bfcbbb4e1acaa46eae16f6603e7a7b35dbeed792ed88bc083abf418",
+   "tools/sitemap-series/ledger.py": "518e8c38a3a13bb8a315a82bb4f12b88d7df4e5525361e7854a79bb1ba555745",
+   "tools/sitemap-series/ledger.sql": "c89c07e6f03b75176caa5e7a1cf0bbfebfc389323627d2c19fbccb0a843a4016",
+   "tools/sitemap-series/lifecycle_controls.py": "710e06771d6defad361feb61c647be1579673540a2e9966e618f701932461a4a",
+@@ -60,13 +60,15 @@
+   "tools/sitemap-series/pilot_review.py": "abc61f5c391306f281060cbbae613632085bd868c8626a13b3617ec9a74bbb61",
+   "tools/sitemap-series/plans/exact.json": "e370bd00501174ae50d0d9fa7f18b5a7ba0c7649c731dc7424cc7c025b2886a5",
+   "tools/sitemap-series/plans/headings.json": "ad0d042df225bd24527f78c56379d04e37dd9055397314f403b8504d3d4fbf17",
+-  "tools/sitemap-series/plans/ja-history.json": "e1819cf4829c5720aaf7d47c85d7246c2fa56c74f1a7f306b84a94e4b0d4dd8a",
++  "tools/sitemap-series/plans/ja-history.json": "f21784994079b5a375550e5f21c2dabfdf1da0466b10c6d9469ed2f4d77b9f76",
+   "tools/sitemap-series/plans/proposed.json": "5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600",
+   "tools/sitemap-series/presentation.mjs": "f2ec399a2524ae88d63e63e4ae15bd5be77a7c3125df5e0196f37511a01b6fed",
+   "tools/sitemap-series/refusal_controls.py": "955a8c41b76c351fa21d30a93ffb4a700459aa6d846ea3d9d1503c96777d3ec6",
+-  "tools/sitemap-series/resume.py": "23197a9619f156dfc4ea9791280c1b9f0e858a681c3bb0bc5cf601a5ca2acb96",
+-  "tools/sitemap-series/resume_controls.py": "fd66e093a02ff6f71fd1982308814bf029ccf040ac3ecbb314cd47a319688c4a",
++  "tools/sitemap-series/resume.py": "9237cfd604cf4b62749262065f2f4f277610321850313fb762e4acccd8723c34",
++  "tools/sitemap-series/resume_controls.py": "dc9a4cbc1d3947a1ae360a946723fdfbc037754dbb8ffb7e4730137658fa5b7c",
+   "tools/sitemap-series/review.py": "bba0c35abd5b9959dc94cfc060aecc9eb07a009edfc6da8a77b1063f689ebc52",
++  "tools/sitemap-series/review/179-cards.json": "032ff6bb7835bcb9d0aabc77c0fe67bf638c06c06e13fcfe0219927668558998",
++  "tools/sitemap-series/review/179-preflight.test.mjs": "f2e5c2b2dde0f0c98d9795c54e8ba53d13cbe7733dd967c453f18979dd7d5c01",
+   "tools/sitemap-series/runner.py": "01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac",
+   "tools/sitemap-series/runtime/audit.mjs": "49b7fbb2306b3c8e2acbc1bdbdf5fa586ce9dd0802bea033de6813eb2b5762b2",
+   "tools/sitemap-series/runtime/channel.mjs": "b25848311d7ba423eaef5fa98cb90af61d7e3015fb955cd00cf943451747f330",
+@@ -87,11 +89,11 @@
+   "tools/sitemap-series/signed_runtime.py": "c5e3d2b864b4e4173ede4f9e5fceee21de1a6c2521e30595427f26be24edff7d",
+   "tools/sitemap-series/signed_store.py": "a7dcd4c56af0124f9cc14c9afd78762c26e15c8de175754973b65801da3a04e3",
+   "tools/sitemap-series/sources.json": "0aa6499565f44f9936628f2ac39bbdcd8878888dfbde8bcd1f9dc69c9a67f326",
+-  "tools/sitemap-series/store.py": "aefe6d450544463fdce7b445e395525fc7685c36acf5d725ff96afd733e5271b",
++  "tools/sitemap-series/store.py": "8aed4daacb743a572e933d0092f16172e4377e6c2163201104a7c0c68f630e1d",
+   "tools/sitemap-series/target.mjs": "8b3265a9caae4e74ef0e991096ab45f985eb2d1dddef9fb23c16dcf5294b4ea0",
+   "tools/sitemap-series/test_series.py": "a6dbe1e12683dac5b1057c0219b2e6d5f828ba430ba432afa7e703ef3a285caa",
+   "tools/sitemap-series/unit_controls.py": "bd871ae54c734ee96af85e17a423b8150a736244a634b08cf0e5e8b30dd8fdd0",
+   "tools/sitemap-series/unit_evidence.py": "924f6358818f22441b9048e4ca0295e4109cb2300d206a49fcb7b81c7269d93d",
+-  "tools/sitemap-series/witness.mjs": "7b3db1101cc4d392a41e1c9a0501cfabf2dae50bacf21d40b8a9a755f3d976ac",
++  "tools/sitemap-series/witness.mjs": "523a6226f8d006e52214b5c359e58174755a9fc0615b0eab87182fe54e12b42c",
+   "tools/sitemap-series/witness.test.mjs": "4138cebff6c337d0cc9dc1d56a70e810726ae9e4545129aaaf79504b2954246a"
+ }
+diff --git a/tools/sitemap-series/plans/ja-history.json b/tools/sitemap-series/plans/ja-history.json
+index d3ff7662a68d4d485dcd394b62ef2a58bcfff3cd..c2822f018a5cbc0aa96ae3a2ecb7119969cad3c6 100644
+--- a/tools/sitemap-series/plans/ja-history.json
++++ b/tools/sitemap-series/plans/ja-history.json
+@@ -603,6 +603,19 @@
+       "states": [
+         "STORED_READBACK"
+       ]
++    },
++    "46903800008": {
++      "archive": "0166fdc95aed48ab22651ae1cc09d534b751c44dfbcd85fe14438afc29c1c154",
++      "head": "94364a91659ed7bf1ef10a83fe11381cb1732b5f",
++      "kind": "JA_BATCH",
++      "selection": [
++        48,
++        194
++      ],
++      "states": [
++        "STORED_READBACK",
++        "STORED_READBACK"
++      ]
+     }
+   }
+ }
+diff --git a/tools/sitemap-series/resume.py b/tools/sitemap-series/resume.py
+index 3416162af0b5241bcbf2bcc14f3638b67cbbc0f1..a023bbb2d6d0301199d40618e737df2d55301cb4 100644
+--- a/tools/sitemap-series/resume.py
++++ b/tools/sitemap-series/resume.py
+@@ -6,7 +6,7 @@ from zipfile import ZipFile
+ 
+ from campaign import MAX_RUNS, PLAN, SELECTION, checked, pinned, target
+ 
+-HISTORY_PIN = 'e1819cf4829c5720aaf7d47c85d7246c2fa56c74f1a7f306b84a94e4b0d4dd8a'
++HISTORY_PIN = 'f21784994079b5a375550e5f21c2dabfdf1da0466b10c6d9469ed2f4d77b9f76'
+ AUTHORIZED_RUNS = MAX_RUNS
+ SCORED = {'OFFICIALLY_VERIFIED', 'STORED_READBACK'}
+ OBSERVED = SCORED | {'FAILED', 'REDIRECT_ONLY', 'UNCERTAIN'}
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index de97bbc32acc5726681670145005facfe777f724..518602c57374291387d443528aa97c7b6f9a6e29 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'}}[ix]),
++                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+@@ -78,7 +78,7 @@ class Resume(unittest.TestCase):
+         prev=s['runs']['46802329681']
+         self.assertEqual(prev['states'],['STORED_READBACK']*6+['FAILED']+['UNATTEMPTED']*8)
+         remaining,seen,_=resume.summary(s)
+-        self.assertEqual(remaining,71)
++        self.assertEqual(remaining,70)
+         for run in ('46848516675', '46854839752'):
+             closed = s['runs'][run]
+             self.assertEqual(closed['states'], ['UNATTEMPTED']*2)
+@@ -103,7 +103,7 @@ class Resume(unittest.TestCase):
+         self.assertEqual(shard006['archive'],'dce6212f9100a23c21146befdaa00b6da44d0585ec7c1fada4373df5eb315511')
+         self.assertEqual(shard006['states'],['STORED_READBACK']*15)
+         self.assertEqual(shard006['selection'],[113,114,115,116,117,118,119,120,122,123,124,125,126,128,129])
+-        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),123)
++        self.assertEqual(sum(r['states'].count('STORED_READBACK') for r in s['runs'].values()),125)
+         shard007=s['runs']['46827235164']
+         self.assertEqual(shard007['archive'],'a4a6b30cc0bd2263941d35f58b1a73da961c158ce4f2180070f6bfaf851bdfbe')
+         self.assertEqual(shard007['states'],['STORED_READBACK']*12+['FAILED','UNATTEMPTED','UNATTEMPTED'])
+@@ -130,14 +130,16 @@ class Resume(unittest.TestCase):
+         self.assertEqual(s['runs'][receipt['run']],{k:receipt[k] for k in ('head','archive','kind','selection','states')})
+         self.assertEqual((receipt['job'],receipt['artifact'],receipt['scores'],receipt['selection'],receipt['states']),
+                          ('143513888254','15615275223',[69],[163],['STORED_READBACK']))
+-        self.assertEqual(c.SELECTION,(48,194))
++        self.assertEqual(c.SELECTION,(179,))
++        self.assertEqual(s['runs']['46903800008']['selection'], [48,194])
++        self.assertEqual(s['runs']['46903800008']['states'], ['STORED_READBACK']*2)
+         self.assertEqual(shard008['selection'][4:],shard009['selection'])
+         self.assertNotIn(127,c.SELECTION)
+         self.assertNotIn(189,c.SELECTION)
+         scored={i for row in s['runs'].values() for i,v in zip(row['selection'],row['states']) if v in resume.SCORED}
+-        self.assertEqual(len(scored),123)
++        self.assertEqual(len(scored),125)
+         self.assertEqual(seen-scored,{1,4,147,151,205})
+-        self.assertEqual(213-len(seen),85)
++        self.assertEqual(213-len(seen),83)
+         self.assertFalse(set(c.SELECTION)&seen)
+         for prior in ((170,), (166,), (166,170)):
+             with self.assertRaises(ValueError):resume.select(s,prior,RUN)
+@@ -148,7 +150,7 @@ class Resume(unittest.TestCase):
+         self.assertEqual(s['runs']['46662189646']['states'][0],'STORED_READBACK')
+         self.assertEqual(s['runs']['46793332333']['states'], ['STORED_READBACK']*3)
+         self.assertEqual([c.target(i)['sourceCandidates'][0]['blob'] for i in c.SELECTION],
+-                         ['b774d76d48a865a55b38672cc47019e583cda318','213beddfe8263e1aedb3f523bef94aa3ee8d1965'])
++                         ['df739ace0b4485a8291c76c1bcd94bf21f1878f5'])
+         self.assertIsNone(store.RELEASE)
+ 
+     def test_unique_charge_and_independent_full_archive(self):
+diff --git a/tools/sitemap-series/review/179-cards.json b/tools/sitemap-series/review/179-cards.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c52c9fbb62ec2b455bca092f90fe0deace0747c
+--- /dev/null
++++ b/tools/sitemap-series/review/179-cards.json
+@@ -0,0 +1,50 @@
++[
++  {
++    "slug": "janken",
++    "title": "じゃんけん【無料・Web】コンピュータとグー・チョキ・パーで対戦",
++    "createDate": "2026/07/17",
++    "updated": "2026/07/17",
++    "recommend": "true",
++    "path": "frontend/hirameki-dev/content/ja/random/janken.md",
++    "blob": "846fbbb507cb838081caafed11c412b9a5afd0f0",
++    "art": "janken",
++    "image": "/illustrations/tools/janken.svg",
++    "svg_blob": "958464dcb6420b7dd5baaa1131e9e181f992950d"
++  },
++  {
++    "slug": "random-number",
++    "title": "乱数メーカー【無料・Web】最小〜最大の範囲でランダムな数を生成",
++    "createDate": "2026/07/17",
++    "updated": "2026/07/17",
++    "recommend": "true",
++    "path": "frontend/hirameki-dev/content/ja/random/random-number.md",
++    "blob": "06559746035c241c357d2e3610ada77c552e13b0",
++    "art": "random-number",
++    "image": "/illustrations/tools/random-number.svg",
++    "svg_blob": "e0da231626a20a0e93bdaf9d103dfe2c38c3a542"
++  },
++  {
++    "slug": "coin-toss",
++    "title": "コイントスツール",
++    "createDate": "2026/07/09",
++    "updated": "2026/07/09",
++    "recommend": "true",
++    "path": "frontend/hirameki-dev/content/ja/random/coin-toss.md",
++    "blob": "1bfa84723aba3cf291716d99bd3c8287a88090ca",
++    "art": "coin",
++    "image": "/illustrations/tools/coin.svg",
++    "svg_blob": "39e29ab0fa4a643fd9c54bb09c0316ba0654c6ae"
++  },
++  {
++    "slug": "dice",
++    "title": "サイコロを振るツール",
++    "createDate": "2026/07/09",
++    "updated": "2026/07/09",
++    "recommend": "true",
++    "path": "frontend/hirameki-dev/content/ja/random/dice.md",
++    "blob": "182b5907b517d7acc0f56526e3d30b7fcc27ea34",
++    "art": "dice",
++    "image": "/illustrations/tools/dice.svg",
++    "svg_blob": "a6d973c7e5f6f0834028914de8fed938a9fad0b1"
++  }
++]
+diff --git a/tools/sitemap-series/review/179-preflight.test.mjs b/tools/sitemap-series/review/179-preflight.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b0b1d775336eaa1e85dbbd913b186c1cfcb0d6b
+--- /dev/null
++++ b/tools/sitemap-series/review/179-preflight.test.mjs
+@@ -0,0 +1,82 @@
++import assert from 'node:assert/strict';
++import {createHash} from 'node:crypto';
++import {readFileSync} from 'node:fs';
++import test from 'node:test';
++import {selectPage} from '../target.mjs';
++import {classify, verifyMime} from '../runtime/operations.mjs';
++import {verifyPresentation} from '../presentation.mjs';
++
++const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
++const cards = read('./179-cards.json').map(c => [c.title, '/ja/random/'+c.slug+'/', c.createDate, c.image]);
++const page = selectPage(179);
++const encode = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
++const request = (raw, type, target=page, headers={}) =>
++  classify({request:{url:new URL(raw, target.url).href, method:'GET', headers}}, type, target);
++const hash = b => createHash('sha256').update(b).digest('hex');
++
++test('179 local image and asset requests, metadata and conditional denials', () => {
++  for(const c of cards) {
++    assert.equal(request(c[3],'Image'),'STATIC');
++    assert.throws(()=>request(c[3].replace('.svg','%0A.svg'),'Image'),/SCOPE/);
++    assert.throws(()=>request(c[1],'Document'),/NAVIGATION/);
++  }
++  assert.equal(request('/ひらめき開発.webp','Image'),'STATIC');
++  assert.equal(request('/_nuxt/example.js','Script'),'NUXT_STATIC');
++  assert.equal(request('/_nuxt/example.woff2','Font'),'FONT');
++  const query = params => {
++    const u = new URL('/api/_content/query/fixture.json',page.url);
++    u.searchParams.set('_params', JSON.stringify(params));
++    return request(u.href,'Fetch');
++  };
++  assert.equal(query({first:true,where:[{_path:'/ja/random'}],sort:[{_stem:1,$numeric:true}]}),'PUBLIC_ROUTE_METADATA');
++  for(const recommend of [true,false]) {
++    const p={where:[{category:'random',_partial:false,recommend}],sort:[{updated:-1}]};
++    if(recommend)p.without=['body'];
++    assert.throws(()=>query(p),/SCOPE/);
++  }
++  assert.throws(()=>request('https://hirameki.dev/ja/random/','Document'),/ORIGIN|NAVIGATION/);
++  assert.throws(()=>request('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js','Script'),/ORIGIN/);
++  assert.throws(()=>request(cards[0][3],'Image',page,{Cookie:'fixture'}),/CREDENTIAL/);
++});
++
++function packet(rows) {
++  const art=rows.map(([title,href,date,src])=>'<article><a aria-label="'+encode(title)+'" href="'+href+'"><img loading="lazy" src="'+src+'"></a><h3><a href="'+href+'">'+encode(title)+'</a></h3><time datetime="'+date+'">'+date+'</time></article>').join('');
++  const bytes=Buffer.from('<html lang="ja"><main id="main-content"><h1>ランダム</h1>'+art+'</main></html>');
++  const ok={reply:true,ack:true,response:true,terminal:true,disposed:true};
++  const operations=[{network:'doc',type:'Document',url:page.url,method:'GET',mime:'text/html',bytes:bytes.length}];
++  const brokerDeliveries=[{...ok,id:'doc',documentBodyDigest:hash(bytes)}];
++  const log=[];
++  for(const [i,row] of rows.entries()) {
++    const url=new URL(row[3],page.url).href;
++    const op={network:String(i),type:'Image',url,method:'GET',mime:'image/svg+xml',bytes:100};
++    verifyMime(op,op.mime);
++    operations.push(op);brokerDeliveries.push({...ok,id:String(i)});
++    log.push({method:'Network.responseReceived',params:{requestId:String(i),type:'Image',response:{url,status:200,mimeType:op.mime}}});
++  }
++  return {originalHTML:bytes.toString('base64'),operations,brokerDeliveries,log,
++    existingDocument:{state:'READ',fontsSettled:true,text:'ランダム',lang:'ja',documentURL:page.url,directory:rows},
++    headingGlyphs:[{glyphCount:4,isCustomFont:false,postScriptName:'Fixture'}]};
++}
++
++test('179 full presentation at both tied positions and both older positions',()=>{
++  for(const latest of [[0,1],[1,0]])for(const older of [[2,3],[3,2]]) {
++    const rows=[...latest,...older].map(i=>cards[i]);
++    assert.equal(verifyPresentation(packet(rows),page).directory,'RANDOM_DIRECTORY_CARDS');
++    const minusAck=packet(rows);
++    minusAck.brokerDeliveries[1].ack=false;
++    assert.throws(()=>verifyPresentation(minusAck,page),/RENDER_WITNESS/);
++  }
++  for(const rows of [cards.slice(1),[cards[0],cards[0],cards[2],cards[3]],[cards[2],cards[1],cards[0],cards[3]]])
++    assert.throws(()=>verifyPresentation(packet(rows),page),/RENDER_WITNESS/);
++  for(const [reason, alter] of [
++    ['DOCUMENT_DELIVERY',p=>{p.brokerDeliveries[0].documentBodyDigest='0'.repeat(64)}],
++    ['RENDER_GLYPHS',p=>{p.headingGlyphs[0].glyphCount=0}],
++    ['RENDER_WITNESS',p=>{delete p.existingDocument.directory}],
++    ['RENDER_WITNESS',p=>{p.existingDocument.text='x'}],
++    ['RENDER_WITNESS',p=>{p.log[0].params.response.status=404}],
++    ['RENDER_WITNESS',p=>{p.operations[1].mime='text/html'}],
++  ]){
++    const p=packet(cards);alter(p);
++    assert.throws(()=>verifyPresentation(p,page),new RegExp(reason));
++  }
++});
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index e5d2aa2b9ad67697c4fe96ae61ab2e9d6b535960..cccb61acd3ec047d89a73ab60e05b36da7c690f6 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -48,7 +48,7 @@ def _validate_report(r,b,product):
+         witness['calculator'] = calculators[b['index']]
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 194:
+         witness['tool'] = 'PASSWORD_INITIAL_GENERATED'
+-    directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
++    directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
+         witness['directory'] = directories[b['index']]
+     checked(r['presentation']==witness,'WITNESS')
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index c6815510aeaa55961c4ecac62308fd4dbf1a5ec3..40044d8bed982c1412fded9ed1796e55f32db036 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -57,6 +57,7 @@ export function readExistingHeading() {
+     'https://staging.hirameki.dev/ja/security/':1,
+     'https://staging.hirameki.dev/ja/math/':8,
+     'https://staging.hirameki.dev/ja/network/':2,
++    'https://staging.hirameki.dev/ja/random/':4,
+     'https://staging.hirameki.dev/ja/text/':2,
+     'https://staging.hirameki.dev/ja/unicode/':2,
+   }[document.URL]

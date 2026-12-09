@@ -1,0 +1,15 @@
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,6 +84,12 @@
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-random-directory-179-once-20261209/fixed-'):
++        import sys
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review179'))
++        from local179 import admit_child
++        service.admission = admit_child
++        return
+     def admission():
+         event = Path(os.environ["GITHUB_EVENT_PATH"])
+         git = service.git

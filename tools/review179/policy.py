@@ -1,0 +1,123 @@
+"""Read-only evidence shared by the launcher, hosted worker and independent receiver."""
+from datetime import datetime
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.error import HTTPError
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from source import require
+
+REPO = 'sakutakajp/pagebench'
+REPO_ID = 1461221435
+OWNER = 316584704
+WORKFLOW = 446474736
+PATH = '.github/workflows/pagebench-campaign-v1.yml'
+BASE = '6f7d2b3bc7f257062de84055b20606a528554b57'
+SERIES = 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2'
+PLAN = '5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
+BINARY = 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5'
+OLD = ('diag/sitemap-ja-random-directory-179-once-20261209','control/sitemap-179-github-once-v1',
+       'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
+BRANCH_PREFIX = OLD[0]+'/fixed-'
+EXPIRY = '2026-12-10T00:00:00Z'
+START = '2026-12-01T13:58:52Z'
+SPENT = frozenset(json.loads((HERE/'consumed.json').read_bytes()))
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+
+
+def positive(n):
+    return type(n) is int and 0 < n < 10**16
+
+
+def instant(value):
+    d = datetime.fromisoformat(value.replace('Z','+00:00'))
+    require(d.utcoffset() is not None, 'TIMESTAMP')
+    return d.timestamp()
+
+
+def repo(row):
+    return row.get('id') == REPO_ID and row.get('full_name') == REPO
+
+
+class Redirect(HTTPRedirectHandler):
+    def redirect_request(self,*args):
+        raise ValueError('REDIRECT')
+
+
+class GitHub:
+    def __init__(self,token):
+        require(bool(token),'NO_CREDENTIAL')
+        self.token = token
+        self.http = build_opener(Redirect())
+
+    def __call__(self,path):
+        require(path and not path.startswith('/') and '..' not in path,'API_PATH')
+        url = 'https://api.github.com/repos/'+REPO+'/'+path
+        req = Request(url, headers={'Authorization':'Bearer '+self.token,
+            'X-GitHub-Api-Version':'2026-03-10','Accept':'application/vnd.github+json'})
+        try:
+            with self.http.open(req,timeout=12) as res:
+                require(res.status==200 and res.geturl()==url and 'rel="next"' not in res.headers.get('Link',''),'API_PAGE')
+                data=res.read(4_000_001)
+                require(len(data)<=4_000_000,'API_SIZE')
+                return json.loads(data)
+        except HTTPError as err:
+            if err.code==404 and path in ['git/ref/heads/'+name for name in OLD]:
+                return None
+            raise
+
+
+def allocation(api, run=None):
+    for name in OLD:
+        require(api('git/ref/heads/'+name) is None,'OLD_REF')
+    for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first'):
+        require(api('git/matching-refs/'+prefix)==[],'OLD_RESERVATION')
+    history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
+    rows=history['workflow_runs']
+    expected=SPENT if run is None else SPENT|{run}
+    require(len(SPENT)==47 and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+            and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
+            (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
+    wf=api('actions/workflows/'+str(WORKFLOW))
+    require((wf['id'],wf['path'],wf['state'])==(WORKFLOW,PATH,'active'),'WORKFLOW')
+    lane=api('actions/workflows/'+str(WORKFLOW)+'/runs?per_page=100')
+    ids=[] if run is None else [run]
+    require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
+
+
+def reservation(head):
+    require(re.fullmatch('[a-f0-9]{40}',head),'HEAD')
+    return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
+                page=179,plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+
+
+def check_refs(api,note,*,published):
+    rows=api('git/matching-refs/heads/'+OLD[0])
+    if not published:
+        require(rows==[],'ALREADY_RESERVED')
+    else:
+        require(len(rows)==1 and rows[0]['ref']==note['ref'] and
+                rows[0]['object']['type']=='commit' and rows[0]['object']['sha']==note['head'],'RESERVED_REF')
+    require(api('git/matching-refs/heads/control/sitemap-campaign-v1')==[],'OTHER_CONTROLLER')
+
+
+def official(api,run,note,now,finished=False,allow_queued=False):
+    require(positive(run),'RUN_ID')
+    row=api(f'actions/runs/{run}')
+    require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
+            row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==row['run_attempt']==1 and
+            row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
+            and row['display_title']=='Pagebench 179 '+note['head'] and
+            row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
+    start=instant(row['created_at'])
+    require(instant(START)<=start<=now and start<note['until'] and
+            (finished or now<start+3600),'RUN_TIME')
+    return row
