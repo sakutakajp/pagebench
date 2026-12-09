@@ -1,15 +1,19 @@
 // Private synthetic worker. All browser commands use a pipe. No score or receipt is produced.
-import {readFileSync, readlinkSync} from 'node:fs';
+import {readFileSync, readlinkSync, writeSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {profile, settingsDigest} from '../sitemap-series/runtime/audit.mjs';
 import {prepare, sequence, takeResponse, verdict} from './fixtures.mjs';
 
+import {observedLaunch} from './launch.mjs';
+
 const requireLH = createRequire(new URL('../lighthouse-once/package.json', import.meta.url));
 const {launch} = await import(pathToFileURL(requireLH.resolve('puppeteer-core')));
 const stops = new Set(['BOUNDARY', 'PROFILE', 'BROWSER', 'SANDBOX', 'SCOPE', 'DELIVERY',
-  'NAVIGATION', 'TRACE', 'MODULE', 'WORLD', 'FRAME_BINDING']);
+  'NAVIGATION', 'TRACE', 'MODULE', 'WORLD', 'FRAME_BINDING', 'CHROME_LAUNCH_UNCONFIRMED',
+  'CHROME_SPAWN', 'CHROME_EXIT_BEFORE_READY', 'CDP_STARTUP_AFTER_SPAWN', 'CDP_VERSION',
+  'SANDBOX_PROOF', 'CDP_SETUP', 'CDP_CLOSE']);
 function check(value, reason) {
   if (!value) throw Error(reason);
 }
@@ -110,38 +114,52 @@ async function capture(page, index, name) {
 }
 
 async function physical(index, name) {
-  const sandboxProof = readFileSync('/app/sandbox-expression', 'utf8');
-  const browser = await launch({executablePath:'/opt/google/chrome/chrome', pipe:true, defaultViewport:null,
+  let sandboxProof;
+  try { sandboxProof = readFileSync('/app/sandbox-expression', 'utf8'); }
+  catch { throw Error('SANDBOX_PROOF'); }
+  const browser = await observedLaunch(launch, {executablePath:'/opt/google/chrome/chrome', pipe:true, defaultViewport:null,
     ignoreDefaultArgs:true, protocolTimeout:20000, timeout:20000, dumpio:false,
     env:{HOME:'/tmp', TMPDIR:'/tmp', LANG:'C.UTF-8', PATH:'/nonexistent'},
     args:['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
           '--disable-background-networking', 'about:blank']});
+  let stage = 'CDP_VERSION';
+  let failure;
   try {
     check(await browser.version() === 'Chrome/158.0.8127.107', 'BROWSER');
+    stage = 'SANDBOX_PROOF';
     const initial = (await browser.pages())[0];
     await initial.goto('chrome://sandbox/');
     check(await initial.evaluate(sandboxProof), 'SANDBOX');
+    stage = 'CDP_SETUP';
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await initial.close();
+    stage = 'UNKNOWN';
     return await capture(page, index, name);
+  } catch (err) {
+    failure = Error(stops.has(err.message) ? err.message : stage);
+    throw failure;
   } finally {
-    await browser.close();
+    try { await browser.close(); }
+    catch { if (!failure) throw Error('CDP_CLOSE'); }
   }
 }
 
-try {
-  boundary();
+export async function run() {
+  try { boundary(); }
+  catch (err) {
+    const reason = err.message === 'PROFILE' ? 'PROFILE' : 'BOUNDARY';
+    writeSync(1, 'SYNTHETIC STOP ' + reason + '\n');
+    process.exitCode = 1;
+    return;
+  }
   for (const [index, name] of sequence) {
     const label = 'SYNTHETIC_' + index + ' ' + name;
-    console.log(label + ' START');
+    writeSync(1, label + ' START\n');
     let result;
     try { result = await physical(index, name); }
     catch (err) { result = stops.has(err.message) ? err.message : 'UNKNOWN'; }
-    console.log(label + (result === 'PASS' ? ' PASS' : ' STOP ' + result));
+    writeSync(1, label + (result === 'PASS' ? ' PASS' : ' STOP ' + result) + '\n');
     if (result !== 'PASS') { process.exitCode = 1; break; }
   }
-} catch {
-  console.log('SYNTHETIC STOP BOUNDARY');
-  process.exitCode = 1;
 }

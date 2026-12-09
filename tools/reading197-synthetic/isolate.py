@@ -14,6 +14,8 @@ CASES = [(196, name) for name in ('visible', 'inertCopy', 'blank', 'error', 'obs
 CASES.append((197, 'visible'))
 REASONS = set(('BOUNDARY PROFILE BROWSER SANDBOX SCOPE DELIVERY NAVIGATION TRACE MODULE WORLD FRAME_BINDING '
                'VERDICT_MISMATCH LAST_FRAME_REJECTED DOM_UNCONFIRMED UNKNOWN EXPECTED_REJECTION PAINT').split())
+REASONS.update({'CHROME_LAUNCH_UNCONFIRMED', 'CHROME_SPAWN', 'CHROME_EXIT_BEFORE_READY',
+                'CDP_STARTUP_AFTER_SPAWN', 'CDP_VERSION', 'SANDBOX_PROOF', 'CDP_SETUP', 'CDP_CLOSE'})
 REASONS.update('FRAME_UNCONFIRMED ' + code for code in (
     'TRACE_EVENTS NAV_MISSING NAV_COUNT NAV_TIME NAV_REPLACED VIEW_CROPS NO_SCREENSHOT SCREENSHOT_METADATA '
     'STREAM_ID STREAM_CHANGED FCP_WINDOW LATE_RENDER SNAPSHOT_MISSING SNAPSHOT_SIZE SNAPSHOT_ENCODING '
@@ -86,11 +88,32 @@ def command(root):
         'BindReadOnlyPaths=' + ' '.join(BIND),
     ]
     return ['/usr/bin/sudo', '-n', '/usr/bin/systemd-run', '--quiet', '--wait', '--pipe', '--collect', '--setenv=HOME=/tmp', '--setenv=LANG=C.UTF-8',
-            *('--property=' + p for p in properties), '/app/node', '/app/tools/reading197-synthetic/physical.mjs']
+            *('--property=' + p for p in properties), '/app/node', '/app/tools/reading197-synthetic/start.mjs']
 
 
 def report(raw, status):
     lines = raw.splitlines()
+    if not lines:
+        # systemd-run --wait returns service status when available. A number
+        # alone does not prove which program originally issued that status.
+        code = {203:'STATUS_203_EXEC', 210:'STATUS_210_CHROOT', 217:'STATUS_217_USER',
+                225:'STATUS_225_NETWORK', 226:'STATUS_226_NAMESPACE',
+                228:'STATUS_228_SECCOMP', 232:'STATUS_232_ADDRESS_FAMILIES',
+                127:'STATUS_127'}.get(status, 'STATUS_OTHER')
+        print('SYNTHETIC STOP NO_NODE_ENTRY_' + code)
+        return 1
+    if lines.pop(0) != b'SYNTHETIC NODE_ENTRY':
+        print('SYNTHETIC STOP STARTUP_PROTOCOL')
+        return 1
+    print('SYNTHETIC NODE_ENTRY')
+    if not lines:
+        print('SYNTHETIC STOP WORKER_INTERRUPTED')
+        return 1
+    if status and len(lines) == 1:
+        for reason in ('WORKER_INIT', 'BOUNDARY', 'PROFILE'):
+            if lines[0] == ('SYNTHETIC STOP ' + reason).encode():
+                print('SYNTHETIC STOP ' + reason)
+                return 1
     position = 0
     for index, name in CASES:
         label = f'SYNTHETIC_{index} {name} '
@@ -114,26 +137,51 @@ def report(raw, status):
     return 1
 
 
+def restore_directories(root):
+    for path in [root, *root.rglob('*')]:
+        # Host systemd can create mount points owned by a different UID.
+        # Their writable parent suffices to remove empty mount points.
+        if not path.is_symlink() and path.is_dir() and path.stat().st_uid == os.getuid():
+            path.chmod(0o700)
+
+
 def main():
-    temp = Path(os.environ['RUNNER_TEMP'])
-    with tempfile.TemporaryDirectory(dir=temp) as directory:
-        root = Path(directory) / 'root'
-        root.mkdir()
-        try:
-            build(root, temp / 'pb-signed-stable-107', Path(shutil.which('node')).resolve(strict=True))
-            result = subprocess.run(command(root), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, env={'PATH':'/usr/bin:/bin'}, timeout=400)
-            return report(result.stdout, result.returncode)
-        finally:
-            # Restore directory owner-write bits solely on the disposable copy for cleanup.
-            for path in [root, *root.rglob('*')]:
-                if not path.is_symlink() and path.is_dir():
-                    path.chmod(0o700)
+    status = 1
+    stage = 'TEMP_PREPARE'
+    try:
+        temp = Path(os.environ['RUNNER_TEMP'])
+        with tempfile.TemporaryDirectory(dir=temp) as directory:
+            root = Path(directory) / 'root'
+            root.mkdir()
+            try:
+                stage = 'ROOT_BUILD'
+                build(root, temp / 'pb-signed-stable-107', Path(shutil.which('node')).resolve(strict=True))
+                stage = 'UNIT_LAUNCH'
+                result = subprocess.run(command(root), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, env={'PATH':'/usr/bin:/bin'}, timeout=400)
+                stage = 'OUTPUT_PROTOCOL'
+                status = report(result.stdout, result.returncode)
+            except subprocess.TimeoutExpired as exc:
+                if stage == 'UNIT_LAUNCH':
+                    # Only emit the already allowlisted prefix; timeout always fails.
+                    if exc.stdout:
+                        report(exc.stdout, 1)
+                    print('SYNTHETIC STOP UNIT_TIMEOUT')
+                else:
+                    print('SYNTHETIC STOP ' + stage)
+            except Exception:
+                print('SYNTHETIC STOP ' + stage)
+            try:
+                restore_directories(root)
+            except OSError:
+                print('SYNTHETIC STOP ROOT_PERMISSION_CLEANUP')
+                status = 1
+            stage = 'TEMP_CLEANUP'
+    except Exception:
+        print('SYNTHETIC STOP ' + stage)
+        return 1
+    return status
 
 
 if __name__ == '__main__':
-    try:
-        raise SystemExit(main())
-    except Exception:
-        print('SYNTHETIC STOP PREPARATION_OR_RUNTIME')
-        raise SystemExit(1)
+    raise SystemExit(main())
