@@ -1,7 +1,7 @@
 name: Diagnose the synthetic manuscript counter once
 on:
   push:
-    branches: [diag/reading197-synthetic-startup-once-20261209-v2]
+    branches: [diag/reading197-synthetic-mount-once-20261209-v3]
 
 permissions:
   contents: read
@@ -12,12 +12,12 @@ jobs:
       github.repository == 'sakutakajp/pagebench' &&
       github.repository_id == '1461221435' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/diag/reading197-synthetic-startup-once-20261209-v2' &&
+      github.ref == 'refs/heads/diag/reading197-synthetic-mount-once-20261209-v3' &&
       github.event.created == true && github.event.deleted == false &&
       github.event.forced == false && github.run_attempt == 1 &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.event.head_commit.message == 'diagnostic: bind synthetic startup reading197 once 20261209'
+      github.event.head_commit.message == 'diagnostic: bind synthetic mount reading197 once 20261209'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,10 +31,10 @@ jobs:
         shell: bash
         run: |
           set -eu
-          payload=83604a632bd7da9ba216cba231ab4737c4187723
+          payload=a7d42134c21e24d764369b5bf16c31f6fcd615a5
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git show -s --format=%P HEAD)" = "$payload"
-          test "$(git show -s --format=%P "$payload")" = c4fc8d6a5243442e617727de3d0ab79fdd9699ea
+          test "$(git show -s --format=%P "$payload")" = c8f28028f63c399d34e8bf3ac00e1b51cd2585ea
           test "$(git diff --no-renames --name-status "$payload" HEAD)" = $'M\t.github/workflows/reading197-synthetic-only-once.yml'
           git checkout --quiet --detach "$payload"
 
