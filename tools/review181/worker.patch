@@ -1,0 +1,117 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index fb211cebc9a71bbb85a4a3dd3c25423584fe3ec0..a7843d82fd070da5825aa90e2fac5f1a32b38c01 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==179 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==181 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 299d9c85d5469522fa41e11e88981229dc411f0d..942fe5eef9abd1fd2468d5e1f86e5cdbc9080b15 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(179,)
++SELECTION=(181,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+@@ -84,6 +84,12 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-random-dice-181-once-20261209/fixed-'):
++        import sys
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review181'))
++        from local181 import admit_child
++        service.admission = admit_child
++        return
+     def admission():
+         event = Path(os.environ["GITHUB_EVENT_PATH"])
+         git = service.git
+diff --git a/tools/sitemap-series/html.mjs b/tools/sitemap-series/html.mjs
+index 3dc721bf528a5dc407b377fbf5d6a40cc3c65a99..ffeeb15741ba832886950d8aadfe368a88eb4b60 100644
+--- a/tools/sitemap-series/html.mjs
++++ b/tools/sitemap-series/html.mjs
+@@ -65,7 +65,7 @@ export function renderProof(page,html,dom,platformFonts) {
+   const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+   need(dom.calculator === calculator,'RENDER_WITNESS');
+   if (calculator) proof.calculator = calculator;
+-  const tool = page.index===194 ? 'PASSWORD_INITIAL_GENERATED' : undefined;
++  const tool = {194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
+   need(dom.tool===tool,'RENDER_WITNESS');
+   if (tool) proof.tool=tool;
+   return proof;
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 518602c57374291387d443528aa97c7b6f9a6e29..00a0ceb5371fe3efec4f4a3405d75b446329ea5a 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index cccb61acd3ec047d89a73ab60e05b36da7c690f6..2094fc1f28cc3215ecefa7926af4fb7daff83694 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -48,6 +48,8 @@ def _validate_report(r,b,product):
+         witness['calculator'] = calculators[b['index']]
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 194:
+         witness['tool'] = 'PASSWORD_INITIAL_GENERATED'
++    if product == 'Chrome/158.0.8127.107' and b['index'] == 181:
++        witness['tool'] = 'DICE_INITIAL_ONE'
+     directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
+         witness['directory'] = directories[b['index']]
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 40044d8bed982c1412fded9ed1796e55f32db036..53c2b229438458ee50d70553ac40c0b5d4d1fb9e 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -52,6 +52,34 @@ export function readExistingHeading() {
+     proof.tool = 'PASSWORD_INITIAL_GENERATED'
+     return proof
+   }
++  if (document.URL==='https://staging.hirameki.dev/ja/random/dice/') {
++    const fail={state:'TOOL'}
++    const main=h.closest('main#main-content')
++    const scenes=main?.querySelectorAll('.prose .not-prose .dice-scene')
++    if (!scenes || scenes.length!==1) return fail
++    const scene=scenes[0], panel=scene.closest('.not-prose')
++    const cube=scene.firstElementChild, face=cube?.firstElementChild, pip=face?.firstElementChild
++    const visible=node=>node?.isConnected && !node.closest('[hidden],[inert]') &&
++      node.checkVisibility({opacityProperty:true,visibilityProperty:true}) && node.getClientRects().length>0
++    const hit=node=>{
++      if (!visible(node)) return false
++      const r=node.getBoundingClientRect()
++      return r.width>=2 && r.height>=2 && r.top>=0 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
++        node.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2))
++    }
++    if (!panel || !cube?.matches('.dice-cube') || cube.children.length!==6 ||
++        !face?.matches('.dice-face.dice-face-1') || face.children.length!==1 ||
++        !pip?.matches('.dice-pip.dice-pip-center') || !hit(pip) || !hit(face)) return fail
++    const buttons=[...panel.querySelectorAll('button')]
++    if (buttons.length!==3) return fail
++    const [minus,plus,roll]=buttons, count=minus.nextElementSibling
++    if (minus.innerText.trim()!=='−' || !visible(minus) || !minus.disabled ||
++        !count || count.tagName!=='SPAN' || count.innerText.trim()!=='1' || !hit(count) ||
++        count.nextElementSibling!==plus || plus.innerText.trim()!=='+' || plus.disabled || !hit(plus) ||
++        roll.innerText.trim()!=='サイコロを振る' || roll.disabled || !visible(roll)) return fail
++    proof.tool='DICE_INITIAL_ONE'
++    return proof
++  }
+   const directoryCount = {
+     'https://staging.hirameki.dev/ja/image-editor/':1,
+     'https://staging.hirameki.dev/ja/security/':1,
