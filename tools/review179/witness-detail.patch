@@ -1,0 +1,296 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index fb211cebc9a71bbb85a4a3dd3c25423584fe3ec0..eb72be919bb14c0f7653985b0bf796b5f315cc1e 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='01f967e315cd10d221445b1f237c6ed38f66c7d35d3de9953ac967727e30ccac';
++const entryHash='507056cd5d67975654a0c8dbe72e82aafb435597e847f626dc4c3f3c69133452';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+     grant.index!==179 || grant.plan!==planDigest || mode!=='--page' ||
+diff --git a/tools/sitemap-series/directory.mjs b/tools/sitemap-series/directory.mjs
+index aba5c9b16c57c3aad973e603270edb90aeaa1d72..e08a28ac49219cab40306eb1276cf2b0e536419e 100644
+--- a/tools/sitemap-series/directory.mjs
++++ b/tools/sitemap-series/directory.mjs
+@@ -49,12 +49,17 @@ function one(n,tag) {
+ }
+ // htmlProof has already bounded the document, its node count and depth.
+ export function directoryProof(page, bytes, live, input) {
++  const check = (value,reason) => {
++    if (!value && page.index===179) throw Object.assign(Error('RENDER_WITNESS'),{witnessReason:reason});
++    requireCard(value);
++  };
+   const spec=directories[page.index];
+   if (!spec) { requireCard(live===undefined); return; }
+   const main=one(parse5.parse(bytes.toString('utf8')),'main');
+   requireCard(attr(main,'id')==='main-content');
+   const rows=nodes(main,'article');
+-  requireCard(rows.length===spec.cards.length && Array.isArray(live) && live.length===rows.length);
++  check(rows.length===spec.cards.length,'SSR_ROW_COUNT');
++  check(Array.isArray(live) && live.length===rows.length,'RENDERED_ROW_COUNT');
+   let cards=spec.cards;
+   if (spec.tiedPair) {
+     requireCard(cards.length===2);
+@@ -66,7 +71,7 @@ export function directoryProof(page, bytes, live, input) {
+     cards = rows.map((row,i) => {
+       const href = attr(one(one(row,'h3'),'a'),'href');
+       const card = remaining.get(href);
+-      requireCard(card && card[4]===spec.cards[i][4]);
++      check(card && card[4]===spec.cards[i][4],'SSR_ROW_ORDER');
+       remaining.delete(href);
+       return card;
+     });
+@@ -76,20 +81,21 @@ export function directoryProof(page, bytes, live, input) {
+     const [title,href,date,image=spec.image]=cards[i];
+     const heading=one(row,'h3'), a=one(heading,'a'), time=one(row,'time');
+     const img=one(row,'img'), link=img.parentNode;
+-    requireCard(nodes(row,'a').length===2 && link.tagName==='a' && link!==a && a.parentNode===heading &&
++    check(nodes(row,'a').length===2 && link.tagName==='a' && link!==a && a.parentNode===heading &&
+       attr(a,'href')===href && text(a).trim()===title && attr(time,'datetime')===date &&
+       text(time).trim()===date && attr(img,'src')===image && attr(img,'loading')==='lazy' &&
+-      attr(link,'href')===href && attr(link,'aria-label')===title);
+-    requireCard(JSON.stringify(live[i])===JSON.stringify([title,href,date,image]));
++      attr(link,'href')===href && attr(link,'aria-label')===title,'SSR_ROW_FIELDS');
++    check(JSON.stringify(live[i])===JSON.stringify([title,href,date,image]),'SSR_RENDERED_ROW_MISMATCH');
+   });
+   // The random directory can have two different first images on the same update date.
+   const url=new URL(spec.image ?? cards[0][3],page.url).href;
+   const ops=input.operations.filter(o=>o.url===url && o.type==='Image');
+-  requireCard(ops.length===1 && ops[0].method==='GET' && ops[0].mime==='image/svg+xml' && ops[0].bytes>0);
++  check(ops.length===1,'IMAGE_OPERATION_COUNT');
++  check(ops[0].method==='GET' && ops[0].mime==='image/svg+xml' && ops[0].bytes>0,'IMAGE_OPERATION_METADATA');
+   const id=ops[0].network, receipts=input.brokerDeliveries.filter(d=>d.id===id);
+   const responses=input.log.filter(e=>e.method==='Network.responseReceived' && e.params.requestId===id);
+-  requireCard(receipts.length===1 && ['reply','ack','response','terminal','disposed'].every(k=>receipts[0][k]===true) &&
+-    responses.length===1 && responses[0].params.type==='Image' && responses[0].params.response.url===url &&
+-    responses[0].params.response.status===200 && responses[0].params.response.mimeType==='image/svg+xml');
++  check(receipts.length===1 && ['reply','ack','response','terminal','disposed'].every(k=>receipts[0][k]===true),'IMAGE_BROKER_RECEIPT');
++  check(responses.length===1 && responses[0].params.type==='Image' && responses[0].params.response.url===url &&
++    responses[0].params.response.status===200 && responses[0].params.response.mimeType==='image/svg+xml','IMAGE_BROWSER_RESPONSE');
+   return spec.label;
+ }
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index 69aec156362fce9ee482328127825b3c47f04b5d..22927f60669b1d3c1389687866caf0ec84e8fd56 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -9,5 +9,9 @@ try {
+   process.stdout.write(JSON.stringify(result));
+ } catch(e) {
+   const safe=['HTML_LOCALE','HTML_HEADING','HTML_CANONICAL','DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','RENDER_GLYPHS','RENDER_WITNESS','TRACE_BIND','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC','LH_TRACE'];
+-  process.stdout.write(JSON.stringify({fault:safe.includes(e.message)?e.message:'AUDIT_INPUT'}));process.exitCode=1;
++  const out={fault:safe.includes(e.message)?e.message:'AUDIT_INPUT'};
++  const reasons=['SSR_STRUCTURE','SSR_ROW_COUNT','SSR_ROW_ORDER','SSR_ROW_FIELDS','RENDERED_ROW_COUNT',
++    'SSR_RENDERED_ROW_MISMATCH','IMAGE_OPERATION_COUNT','IMAGE_OPERATION_METADATA','IMAGE_BROKER_RECEIPT','IMAGE_BROWSER_RESPONSE'];
++  if(process.argv[2]==='179' && out.fault==='RENDER_WITNESS' && reasons.includes(e.witnessReason)) out.witnessReason=e.witnessReason;
++  process.stdout.write(JSON.stringify(out));process.exitCode=1;
+ }
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 9fd10ef2b533d5ce99fa0140785d71d32966dfe4..bb67ca173391610aea78dcbe0e7caba85be4ed05 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -35,6 +35,25 @@ from owned import ident
+ from runtime import Stop
+ from protocol import Wire
+ 
++WITNESS_CODES = frozenset((
++    'EVALUATION_EXCEPTION', 'COUNT', 'INVISIBLE', 'FONT_STATE', 'TEXT_BOUND',
++    'DOCUMENT_IDENTITY', 'HEADING_NODE', 'CARD_MAIN', 'CARD_COUNT',
++    'CARD_SELECTOR', 'CARD_ELEMENT_VISIBILITY', 'CARD_ELEMENT_NO_RECTS', 'CARD_LINK_COUNT', 'CARD_ATTRIBUTES', 'FIRST_TITLE_TEXT',
++    'FIRST_IMAGE_INCOMPLETE', 'FIRST_IMAGE_NO_INTRINSIC_SIZE', 'FIRST_IMAGE_DIMENSIONS', 'FIRST_IMAGE_SOURCE',
++    'FIRST_IMAGE_VIEWPORT', 'FIRST_IMAGE_HIT', 'FIRST_TITLE_NO_RECTS',
++    'FIRST_TITLE_CLAMP_GEOMETRY', 'FIRST_TITLE_VIEWPORT', 'FIRST_TITLE_RECT_SIZE', 'FIRST_TITLE_HIT',
++))
++
++AUDIT_WITNESS_CODES = frozenset((
++    'SSR_STRUCTURE', 'SSR_ROW_COUNT', 'SSR_ROW_ORDER', 'SSR_ROW_FIELDS', 'RENDERED_ROW_COUNT',
++    'SSR_RENDERED_ROW_MISMATCH','IMAGE_OPERATION_COUNT','IMAGE_OPERATION_METADATA',
++    'IMAGE_BROKER_RECEIPT','IMAGE_BROWSER_RESPONSE',
++))
++
++def witness_reason(value):
++    return value if type(value) is str and value in WITNESS_CODES else 'UNCLASSIFIED'
++
++
+ def audit_artifacts(art, browser_proof):
+     payload=json.dumps({**art, "browserProof": browser_proof},allow_nan=False,separators=(',',':')).encode()
+     require(0<len(payload)<=40*1024*1024,'TRACE_LIMIT')
+@@ -42,7 +61,12 @@ def audit_artifacts(art, browser_proof):
+         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/',timeout=50,close_fds=True)
+     require(0<len(p.stdout)<8192,'AUDITOR')
+     value=json.loads(p.stdout)
+-    if p.returncode:raise Stop(value.get('fault','AUDITOR'))
++    if p.returncode:
++        fault=Stop(value.get('fault','AUDITOR'))
++        detail=value.get('witnessReason')
++        if INDEX==179 and str(fault)=='RENDER_WITNESS' and type(detail) is str and detail in AUDIT_WITNESS_CODES:
++            fault.witness_reason=detail
++        raise fault
+     return value
+ 
+ class ScopedBroker(ModuleLive):
+@@ -116,6 +140,11 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         if self.rum is not None:return super().rum_ok()
+         return (self.rumWire=={'events':[]} and self.r['paths']==dict(fixed=0,redacted=0,missing=0) and
+                 self.r['cdp_denied']==0 and not self.refusal_complete and len(self.resources)+len(self.local)<=400)
++    def reject_witness(self, reason):
++        if INDEX == 179:
++            self.r['witnessReason'] = witness_reason(reason)
++        require(False,'RENDER_WITNESS')
++
+     def read_presentation(self):
+         require(self.trace_phase=='SEALED' and self.owner.granted and not self.cut and not self.owner.closing and
+                 self.frame_read(DOC)==(self.frame_key,self.loader),'FRAME')
+@@ -128,12 +157,18 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         script=(HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
+         v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':'(function()'+script+')()','timeout':2000,
+             'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
+-        require('exceptionDetails' not in v,'RENDER_WITNESS')
++        if 'exceptionDetails' in v:
++            self.reject_witness('EVALUATION_EXCEPTION')
+         self.presentation=v.get('result',{}).get('value',{})
+-        require(self.presentation.get('state')=='READ' and self.presentation.get('documentURL')==DOC,'RENDER_WITNESS')
++        state=self.presentation.get('state')
++        if state!='READ':
++            self.reject_witness(self.presentation.get('reason') if state=='DIRECTORY' else state)
++        if self.presentation.get('documentURL')!=DOC:
++            self.reject_witness('DOCUMENT_IDENTITY')
+         root=self.call('DOM.getDocument',{'depth':0},self.session)['root']['nodeId']
+         node=self.call('DOM.querySelector',{'nodeId':root,'selector':'h1'},self.session)['nodeId']
+-        require(type(node) is int and node>0,'RENDER_WITNESS')
++        if not (type(node) is int and node>0):
++            self.reject_witness('HEADING_NODE')
+         self.heading_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':node},self.session)['fonts']
+         require(isinstance(self.heading_glyphs,list) and 0<len(self.heading_glyphs)<=32 and
+                 any(type(f.get('glyphCount')) is int and f['glyphCount']>0 for f in self.heading_glyphs),'RENDER_GLYPHS')
+diff --git a/tools/sitemap-series/presentation.mjs b/tools/sitemap-series/presentation.mjs
+index f57da7a9994fb73511a671ae2c5d20437f292c43..62b5a79b3e36841aae18295a8d0635208ece52aa 100644
+--- a/tools/sitemap-series/presentation.mjs
++++ b/tools/sitemap-series/presentation.mjs
+@@ -34,7 +34,13 @@ export function verifyPresentation(input, page) {
+   }
+   const h=htmlProof(page,bytes);
+   const proof=renderProof(page,h,input.existingDocument,input.headingGlyphs);
+-  const directory=directoryProof(page,bytes,input.existingDocument.directory,input);
++  let directory;
++  try {
++    directory=directoryProof(page,bytes,input.existingDocument.directory,input);
++  } catch (error) {
++    if (page.index===179 && error.message==='RENDER_WITNESS' && !error.witnessReason) error.witnessReason='SSR_STRUCTURE';
++    throw error;
++  }
+   if (directory) proof.directory=directory;
+   return proof;
+ }
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 9122d794c95a861c65480e4c1e7d93962a11e1a4..a4ff1d483acac4c32a2e16d867a8e3a83cf502f5 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -174,9 +174,16 @@ def command_page(index,mode):
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)
+-        return dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
++        outcome=dict(index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
+               retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
+               projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
++        if index==179 and label=='RENDER_WITNESS':
++            if barrier:
++                reason=getattr(exc,'witness_reason',None)
++                outcome['witnessReason']=reason if type(reason) is str and reason in cold.AUDIT_WITNESS_CODES else 'POST_RETIREMENT_AUDIT'
++            else:
++                outcome['witnessReason']=cold.witness_reason(row.get('witnessReason'))
++        return outcome
+ 
+ def pilot():
+     from native_closed import producer
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 40044d8bed982c1412fded9ed1796e55f32db036..6582fe118daa0c04ee2b06da99ab4b6c50e5881c 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -62,42 +62,68 @@ export function readExistingHeading() {
+     'https://staging.hirameki.dev/ja/unicode/':2,
+   }[document.URL]
+   if (directoryCount) {
+-    const fail = {state:'DIRECTORY'}
++    const fail = reason => document.URL === 'https://staging.hirameki.dev/ja/random/'
++      ? {state:'DIRECTORY', reason} : {state:'DIRECTORY'}
+     const main = h.closest('main#main-content')
+-    if (!main || document.querySelectorAll('main').length !== 1) return fail
++    if (!main || document.querySelectorAll('main').length !== 1) return fail('CARD_MAIN')
+     const cards = main.querySelectorAll('article')
+-    if (cards.length !== directoryCount) return fail
+-    const visible = el => el?.isConnected && !el.closest('[hidden],[inert]') &&
+-      el.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+-      el.getClientRects().length > 0
++    if (cards.length !== directoryCount) return fail('CARD_COUNT')
+     const one = (root, selector) => {
+       const nodes = root.querySelectorAll(selector)
+       return nodes.length === 1 ? nodes[0] : null
+     }
+-    const hit = (rect, owner) => {
++    const hit = (rect, owner, outside, covered) => {
+       const l = Math.max(0, rect.left), r = Math.min(innerWidth, rect.right)
+       const t = Math.max(0, rect.top), b = Math.min(innerHeight, rect.bottom)
+-      return r-l >= 2 && b-t >= 2 && owner.contains(document.elementFromPoint((l+r)/2,(t+b)/2))
++      if (!(r-l >= 2 && b-t >= 2)) return outside
++      return owner.contains(document.elementFromPoint((l+r)/2,(t+b)/2)) ? null : covered
+     }
+     const rows = []
+     for (const [i,card] of [...cards].entries()) {
+       const a = one(card,'h3 > a'), time = one(card,'time'), img = one(card,'a[aria-label] > img')
+-      if (![card,a,time,img].every(visible) || card.querySelectorAll('a').length !== 2) return fail
++      for (const el of [card,a,time,img]) {
++        if (!el) return fail('CARD_SELECTOR')
++        if (!el.isConnected || el.closest('[hidden],[inert]') ||
++            !el.checkVisibility({opacityProperty:true,visibilityProperty:true})) return fail('CARD_ELEMENT_VISIBILITY')
++        if (!(el.getClientRects().length>0)) return fail('CARD_ELEMENT_NO_RECTS')
++      }
++      if (card.querySelectorAll('a').length !== 2) return fail('CARD_LINK_COUNT')
+       const link = img.parentElement, title = a.innerText.trim(), date = time.innerText.trim()
+       const href = a.getAttribute('href'), src = img.getAttribute('src')
+       if (!title || title.length>128 || !href || href.length>128 || !src || src.length>128 ||
+           date.length!==10 || time.getAttribute('datetime')!==date || link.getAttribute('href')!==href ||
+-          link.getAttribute('aria-label')!==title || img.getAttribute('loading')!=='lazy') return fail
++          link.getAttribute('aria-label')!==title || img.getAttribute('loading')!=='lazy') return fail('CARD_ATTRIBUTES')
+       if (i===0) {
+         const words = [...a.childNodes].filter(n=>n.nodeType===3 && n.textContent.trim())
+-        if (words.length!==1 || words[0].textContent.trim()!==title || !img.complete ||
+-            img.naturalWidth!==1200 || img.naturalHeight!==500 || img.currentSrc!==location.origin+src ||
+-            !hit(img.getBoundingClientRect(),link)) return fail
++        if (words.length!==1 || words[0].textContent.trim()!==title) return fail('FIRST_TITLE_TEXT')
++        if (!img.complete) return fail('FIRST_IMAGE_INCOMPLETE')
++        const width=img.naturalWidth
++        if (width!==1200) return fail(width===0?'FIRST_IMAGE_NO_INTRINSIC_SIZE':'FIRST_IMAGE_DIMENSIONS')
++        const height=img.naturalHeight
++        if (height!==500) return fail(height===0?'FIRST_IMAGE_NO_INTRINSIC_SIZE':'FIRST_IMAGE_DIMENSIONS')
++        if (img.currentSrc!==location.origin+src) return fail('FIRST_IMAGE_SOURCE')
++        const imageFault = hit(img.getBoundingClientRect(),link,'FIRST_IMAGE_VIEWPORT','FIRST_IMAGE_HIT')
++        if (imageFault) return fail(imageFault)
+         const range = document.createRange()
+         range.selectNodeContents(words[0])
+         const rects = [...range.getClientRects()]
+-        if (!rects.length || !rects.every(r=>r.top>=0 && r.left>=0 && r.bottom<=innerHeight &&
+-            r.right<=innerWidth && hit(r,a))) return fail
++        if (!rects.length) return fail('FIRST_TITLE_NO_RECTS')
++        for (const r of rects) {
++          if (!(r.top>=0 && r.left>=0 && r.bottom<=innerHeight && r.right<=innerWidth)) return fail('FIRST_TITLE_VIEWPORT')
++          const titleFault = hit(r,a,'FIRST_TITLE_RECT_SIZE','FIRST_TITLE_HIT')
++          if (titleFault) {
++            // Classify only a hit that already failed; never reinterpret it as a pass.
++            if (titleFault==='FIRST_TITLE_HIT' && document.URL==='https://staging.hirameki.dev/ja/random/') {
++              try {
++                const box=a.getBoundingClientRect(), css=getComputedStyle(a)
++                const x=(r.left+r.right)/2, y=(r.top+r.bottom)/2
++                if (css.webkitLineClamp==='3' && css.overflowY==='hidden' &&
++                    (x<box.left || x>=box.right || y<box.top || y>=box.bottom)) return fail('FIRST_TITLE_CLAMP_GEOMETRY')
++              } catch { /* Keep the original rejection if style data is unavailable. */ }
++            }
++            return fail(titleFault)
++          }
++        }
+       }
+       rows.push([title,href,date,src])
+     }

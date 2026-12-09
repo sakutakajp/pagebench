@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 BASE = '486e670cd799de8487b024dc08eae5886a9d06d2'
 PAYLOAD = '1e3db9c98112dbbdd020dbeef95f2df0bea03cd3'
 TREE = '13a1198f9fd8de274d9dacf8b1e37b2c5b98b3a0'
-ACTIVE_TREE = '24d2b4208224b15c27eeab0480aa707cead239b9'
+ACTIVE_TREE = '455d6d98ec195abff5843a56200185389e593226'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -42,6 +42,7 @@ def restore():
 def activate():
     source_check(False)
     git('apply', '--index', '-', data=(HERE / 'admission.patch').read_bytes())
+    git('apply', '--index', '-', data=(HERE / 'witness-detail.patch').read_bytes())
     source_check(True)
 
 

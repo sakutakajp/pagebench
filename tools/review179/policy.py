@@ -23,6 +23,8 @@ BINARY = 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5'
 OLD = ('diag/sitemap-ja-random-directory-179-once-20261209','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
+PRIOR_RUN = 48254992302
+PRIOR_HEAD = '32ef4a461b862930a2cf31feb3913807e04c8d61'
 EXPIRY = '2026-12-10T00:00:00Z'
 START = '2026-12-01T13:58:52Z'
 SPENT = frozenset(json.loads((HERE/'consumed.json').read_bytes()))
@@ -82,29 +84,35 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==47 and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==48 and PRIOR_RUN in SPENT and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
     require((wf['id'],wf['path'],wf['state'])==(WORKFLOW,PATH,'active'),'WORKFLOW')
     lane=api('actions/workflows/'+str(WORKFLOW)+'/runs?per_page=100')
-    ids=[] if run is None else [run]
+    prior=api(f'actions/runs/{PRIOR_RUN}')
+    require(prior['id']==PRIOR_RUN and prior['workflow_id']==WORKFLOW and prior['path']==PATH and
+            repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==PRIOR_HEAD and
+            prior['head_branch']==BRANCH_PREFIX+PRIOR_HEAD and prior['event']=='push' and
+            prior['run_attempt']==prior['run_number']==1 and prior['status']=='completed' and
+            prior['conclusion']=='failure','PRIOR_RUN')
+    ids=[PRIOR_RUN] if run is None else [run,PRIOR_RUN]
     require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
 
 
 def reservation(head):
-    require(re.fullmatch('[a-f0-9]{40}',head),'HEAD')
+    require(head!=PRIOR_HEAD and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
                 page=179,plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
 
 
 def check_refs(api,note,*,published):
     rows=api('git/matching-refs/heads/'+OLD[0])
-    if not published:
-        require(rows==[],'ALREADY_RESERVED')
-    else:
-        require(len(rows)==1 and rows[0]['ref']==note['ref'] and
-                rows[0]['object']['type']=='commit' and rows[0]['object']['sha']==note['head'],'RESERVED_REF')
+    expected={'refs/heads/'+BRANCH_PREFIX+PRIOR_HEAD:PRIOR_HEAD}
+    if published:
+        expected[note['ref']]=note['head']
+    require(len(rows)==len(expected) and all(r['object']['type']=='commit' for r in rows) and
+            {r['ref']:r['object']['sha'] for r in rows}==expected,'RESERVED_REF')
     require(api('git/matching-refs/heads/control/sitemap-campaign-v1')==[],'OTHER_CONTROLLER')
 
 
@@ -113,7 +121,7 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==2 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
             and row['display_title']=='Pagebench 179 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')

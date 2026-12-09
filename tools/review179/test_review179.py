@@ -73,19 +73,24 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=1,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=2,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
                       display_title='Pagebench 179 '+self.note['head'],created_at=stamp(now-10))
+        self.prior=dict(self.row,id=p.PRIOR_RUN,head_sha=p.PRIOR_HEAD,head_branch=p.BRANCH_PREFIX+p.PRIOR_HEAD,
+                        run_number=1,status='completed',conclusion='failure')
+        self.rows[f'actions/runs/{p.PRIOR_RUN}']=self.prior
         self.rows[f'actions/runs/{self.run}']=self.row
         self.rows[f'actions/workflows/{p.WORKFLOW}']=dict(id=p.WORKFLOW,path=p.PATH,state='active')
         self.active(False)
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
+        self.rows['git/matching-refs/heads/'+p.OLD[0]].append(
+            dict(ref='refs/heads/'+p.BRANCH_PREFIX+p.PRIOR_HEAD,object=dict(type='commit',sha=p.PRIOR_HEAD)))
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
         selected=[self.row] if started else []
         self.rows['actions/runs?created=%3E%3D'+p.START+'&per_page=100']=dict(total_count=len(runs+selected),workflow_runs=runs+selected)
-        self.rows[f'actions/workflows/{p.WORKFLOW}/runs?per_page=100']=dict(total_count=len(selected),workflow_runs=selected)
+        self.rows[f'actions/workflows/{p.WORKFLOW}/runs?per_page=100']=dict(total_count=len(selected)+1,workflow_runs=selected+[self.prior])
 
     def __call__(self,key):
         return self.rows[key]
@@ -180,7 +185,7 @@ class Checks(unittest.TestCase):
         self.assertNotEqual(push(self.a.note['ref']),0)
 
     def test_origin_request_rerun_or_different_page(self):
-        for change in ({'run_number':2},{'run_attempt':2},{'id':1},{'head_sha':'1'*40},{'head_branch':'fork'},
+        for change in ({'run_number':1},{'run_number':3},{'run_attempt':2},{'id':1},{'head_sha':'1'*40},{'head_branch':'fork'},
                        {'triggering_actor':{'id':987}},{'event':'workflow_dispatch'},{'status':'completed'},{'display_title':'other'}):
             with patch.dict(self.a.row,change),self.assertRaises(ValueError):self.step('prepare')
         for change in ({'GITHUB_REF':'refs/heads/main'},{'GITHUB_EVENT_NAME':'pull_request'},{'PB_HOSTED':'self-hosted'}):
@@ -198,6 +203,14 @@ class Checks(unittest.TestCase):
         history=self.a.rows['actions/runs?created=%3E%3D'+p.START+'&per_page=100']
         for change in ({'total_count':100},{'workflow_runs':[]}):
             with patch.dict(history,change),self.assertRaises(ValueError):self.step('prepare')
+
+    def test_prior_attempt_is_terminal_and_bound(self):
+        for change in ({'head_sha':'0'*40},{'head_branch':'other'},{'status':'in_progress'},
+                       {'conclusion':'success'},{'run_attempt':2},{'id':1}):
+            with patch.dict(self.a.prior,change),self.assertRaisesRegex(ValueError,'PRIOR_RUN'):
+                self.step('prepare')
+        with self.assertRaisesRegex(ValueError,'HEAD'):
+            p.reservation(p.PRIOR_HEAD)
 
     def test_single_send_in_race(self):
         self.a.active(False)
