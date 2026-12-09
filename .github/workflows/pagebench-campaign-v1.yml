@@ -1,0 +1,17 @@
+name: Pagebench campaign
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        required: true
+        type: string
+      request_id:
+        required: true
+        type: string
+permissions: {}
+jobs:
+  registration:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
