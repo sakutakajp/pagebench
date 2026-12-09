@@ -1,0 +1,51 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 98eaaa4cbc0adb5539e24892cf551471151aa199..61bbf7ee0cd816727b83381e357bfb1f09cb9ad6 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,10 +84,10 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-once-20261209/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/closed-native-exits-once-20261209/fixed-'):
+         import sys
+-        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+-        from local182 import admit_child
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'closed-exit-once'))
++        from local_closed import admit_child
+         service.admission = admit_child
+         return
+     def admission():
+diff --git a/tools/sitemap-series/run_closed_only.py b/tools/sitemap-series/run_closed_only.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..11e3e67213aafd2755ad64925d6cff040d056e01
+--- /dev/null
++++ b/tools/sitemap-series/run_closed_only.py
+@@ -0,0 +1,14 @@
++"""Single-purpose hosted diagnostic entry; accept only the native closed sequence."""
++import sys
++from pathlib import Path
++
++if __name__ == '__main__':
++    if sys.argv[1:] != ['--closed']:
++        sys.exit(1)
++    sys.path.insert(0, str(Path(__file__).resolve().parent))
++    from native_closed import main
++    try:
++        sys.exit(main())
++    except Exception:
++        print('{"status":"ENTRY_STOP"}')
++        sys.exit(1)
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 3a0feba6262919acb6f4c3710c442f92ff56a62e..4f053b5b3fb346efb68b6d938ca4544cec7cff8b 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -230,6 +230,8 @@ def pilot():
+ 
+ def main():
+     args=sys.argv[1:]
++    if os.environ.get('GITHUB_REF','').startswith('refs/heads/diag/closed-native-exits-once-20261209/fixed-') and args != ['--closed']:
++        return 1
+     if args==['--closed']:
+         import native_closed
+         return native_closed.main()

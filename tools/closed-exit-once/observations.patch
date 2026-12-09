@@ -1,0 +1,304 @@
+diff --git a/tools/context-retirement/retire.py b/tools/context-retirement/retire.py
+index 112c80eda8998af1a32a2b61644482dd9b56cbd6..d0c78580c58b3ee3ce51f2b67d3b70c496bcc3c3 100644
+--- a/tools/context-retirement/retire.py
++++ b/tools/context-retirement/retire.py
+@@ -54,6 +54,8 @@ class RetiringSingle(TerminalSingle):
+         # Only the fixed root commands below can be sent after this line.
+         a.granted = False
+         self.phase("DISPOSE")
++        if "_closedNativeExit" in self.r:
++            self.r["_closedNativeExit"].start(self.child)
+         reply = self.root_reply("Target.disposeBrowserContext", {"browserContextId": a.context})
+         if reply != {}:
+             self.fail("DISPOSE_REPLY")
+diff --git a/tools/loading-lifetime/closed_producer.py b/tools/loading-lifetime/closed_producer.py
+index 26cd983cd646742bc4aa1781aac61b1ea0dc4086..b264d407e703b1d3f86c5744bcdf1a3fbc2c8e47 100644
+--- a/tools/loading-lifetime/closed_producer.py
++++ b/tools/loading-lifetime/closed_producer.py
+@@ -133,7 +133,7 @@ def fixture_receipt(row,status):
+                 finishVerified=row.get('finishVerified'),managerWaitStatus=row.get('managerWaitStatus'),
+                 unitExit=exit_class if exit_class in unit_exits else 'UNKNOWN')
+ 
+-def main(native_failure=None):
++def main(native_failure=None, native_exits=None):
+     row=None;closed_proof=None;status='UNKNOWN';phase='ADMISSION'
+     first_closed_fault=None;fixtures={}
+     try:
+@@ -142,7 +142,10 @@ def main(native_failure=None):
+         if sys.argv[1]=='--closed':
+             directory.mkdir(mode=0o700);phase='CLOSED_NATIVE';result={}
+             checkpoint = "COLLECT"
+-            closed.collector.collect(result)
++            if native_exits is None:
++                closed.collector.collect(result)
++            else:
++                closed.collector.collect(result, native_exits.exercise)
+             checkpoint = "VALIDATE"
+             valid_closed(result)
+             m=result['measurement'];closed_proof={'rendererSandbox':True,'sameBinary':True,'reads':m['reads'],'acks':m['acks'],
+@@ -235,6 +238,8 @@ def main(native_failure=None):
+             safe['nativeBarrier'] = native_failure(checkpoint, result, BINARY, PRODUCT)
+         except Exception:
+             safe['nativeBarrier'] = {'observation': 'UNAVAILABLE'}
++    if native_exits is not None and native_exits.records:
++        safe['closedNativeExits'] = native_exits.records
+     if closed_proof:safe['closedProof']=closed_proof
+     if fixtures:safe['closedFixtures']=fixtures
+     if first_closed_fault:safe['firstClosedFault']=first_closed_fault
+diff --git a/tools/sitemap-series/closed_queue_exit.py b/tools/sitemap-series/closed_queue_exit.py
+index b5ff30fd933f44a356a0577e7a9eb04655696ff7..4aa19555fca07030fc5893e7babbcd7881d34dc8 100644
+--- a/tools/sitemap-series/closed_queue_exit.py
++++ b/tools/sitemap-series/closed_queue_exit.py
+@@ -118,3 +118,48 @@ def closed_queue(gate, service, binary, row, witness):
+     finally:
+         row.pop('_queueExit', None)
+         row['closedQueueExit'] = watch.finish(row.get('managerWaitStatus'), timed_out)
++
++
++class NativeWait(QueueExit):
++    """Keep the exact systemd-run client observed at post-revocation DISPOSE."""
++    manager = None
++
++    def start(self, manager):
++        try:
++            super().start(manager.args)
++            if self.args is manager.args:
++                self.manager = manager
++        except Exception:
++            self.read = 'UNAVAILABLE'
++
++
++class NativeExits:
++    """Passive evidence for the first two closed units. Keep their lifetimes separate."""
++    def __init__(self):
++        self.records = {}
++
++    def exercise(self, role, service, row):
++        try:
++            watch = NativeWait(service)
++        except Exception:
++            self.records[role] = {'observation': 'UNAVAILABLE'}
++            return service.exercise(row)
++        row['_closedNativeExit'] = watch
++        timed_out = False
++        try:
++            service.exercise(row)
++        except subprocess.TimeoutExpired as exc:
++            timed_out = watch.args is not None and exc.cmd is watch.args and exc.timeout == 65
++            raise
++        finally:
++            row.pop('_closedNativeExit', None)
++            try:
++                rc = watch.manager.returncode if watch.manager is not None else None
++                record = watch.finish(rc, timed_out)
++                shutdown = row.get('shutdown') or {}
++                for src, dest in (('ack', 'closeAck'), ('eof', 'closeEof')):
++                    value = shutdown.get(src)
++                    record[dest] = value if type(value) is bool else None
++                self.records[role] = record
++            except Exception:
++                self.records[role] = {'observation': 'UNAVAILABLE'}
+diff --git a/tools/sitemap-series/native_closed.py b/tools/sitemap-series/native_closed.py
+index 0c3c84a516abafd3ac64ed0838aacaf353966ca8..22d21cb2d90d2a7117fb68396cff8d95889c5114 100644
+--- a/tools/sitemap-series/native_closed.py
++++ b/tools/sitemap-series/native_closed.py
+@@ -29,7 +29,7 @@ from module_page import ModulePage, ModuleFixture, module_gate, module_receipt,
+ 
+ from fourth import Fourth, Staged, fourth_gate
+ 
+-from closed_queue_exit import closed_queue
++from closed_queue_exit import closed_queue, NativeExits
+ 
+ 
+ def dispatch(*args):
+@@ -80,4 +80,4 @@ def main():
+     producer.fixture_receipt = receipt
+     if sys.argv[1:]!=["--closed"]:return 1
+     from native_barrier import diagnose
+-    return producer.main(native_failure=diagnose)
++    return producer.main(native_failure=diagnose, native_exits=NativeExits())
+diff --git a/tools/sitemap-series/review/native-exit-controls.py b/tools/sitemap-series/review/native-exit-controls.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..476bca7ca85a4136da84189ec3e650ef3d977d7b
+--- /dev/null
++++ b/tools/sitemap-series/review/native-exit-controls.py
+@@ -0,0 +1,154 @@
++"""Synthetic service/wire and fixed systemctl responses; no browser, unit or HTTP."""
++from contextlib import ExitStack
++import io
++from pathlib import Path
++import subprocess
++import sys
++import unittest
++from unittest.mock import Mock, patch
++
++HERE = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(HERE))
++import native_barrier_controls as controls
++import closed_queue_exit as q
++import native_closed
++p = native_closed.producer
++collector = p.closed.collector
++svc = p.service
++
++def properties(watch, terminal):
++    code, status, result = terminal
++    values = dict(Id=q.UNIT, RootDirectory=watch.root, InvocationID='b'*32,
++                  LoadState='loaded', ActiveState='deactivating', SubState='stop',
++                  Result=result, ExecMainCode=str(code), ExecMainStatus=str(status))
++    return '\n'.join(k+'='+v for k,v in values.items()).encode()
++
++def play(waits, samples, observed):
++    count = []
++    role = None
++    def child(args,**kwargs):
++        nonlocal role
++        role = ('probe','measurement')[len(count)]
++        count.append(role)
++        rc = waits[role]
++        proc = Mock(args=args,stdin=io.BytesIO(),stdout=io.BytesIO(),returncode=None)
++        def wait(timeout):
++            if rc is None:
++                raise subprocess.TimeoutExpired(args,timeout)
++            proc.returncode = rc
++            return rc
++        proc.wait.side_effect = wait
++        return proc
++    def wire(proc,row,known):
++        role_bits = controls.good()
++        # Leave the collector and the OS wait/cleanup code responsible for these.
++        for key in ('unit_collected','unit_exit','root_removed','inside_boundary','binary'):
++            role_bits.pop(key,None)
++        row.update(role_bits, reads=0 if role=='probe' else 5)
++        row['shutdown']['ack'] = True
++        w=Mock(artifacts={})
++        w.frame.return_value=b'PB1 ISOLATED'
++        w.ended.return_value=True
++        def retire():
++            if '_closedNativeExit' in row: row['_closedNativeExit'].start(proc)
++        w.exercise.side_effect=retire
++        return w
++    def sample(watch):
++        for entry in samples[role]:
++            if entry=='COLLECTED': watch.read=watch.observe(4,b'LoadState=not-found')
++            else: watch.read=watch.observe(0,properties(watch,entry))
++    exits=q.NativeExits()
++    with ExitStack() as stack:
++        for key,value in dict(host=None,absent=True,compile_native=None,boundary_record=(),
++                build=svc.EXPECTED_ELF,catalog={},manager_proof=None,sentinels=controls.contextlib.nullcontext()).items():
++            stack.enter_context(patch.object(svc,key,return_value=value))
++        stack.enter_context(patch.object(subprocess,'Popen',side_effect=child))
++        stack.enter_context(patch.object(collector,'Probe',side_effect=wire))
++        stack.enter_context(patch.object(collector,'Measure',side_effect=wire))
++        stack.enter_context(patch.object(collector,'auditor',return_value={}))
++        stack.enter_context(patch.object(collector,'valid_report',return_value=True))
++        stack.enter_context(patch.object(q.NativeWait,'sample',sample))
++        # Execute the samplers synchronously on fixed responses.
++        stack.enter_context(patch.object(q.threading.Thread,'start',lambda t:t.run()))
++        stack.enter_context(patch.object(controls.diag,'installed_systemd',return_value='OTHER'))
++        entry=lambda:p.main(native_failure=controls.diag.diagnose,native_exits=exits if observed else None)
++        code,out=controls.invoke(entry)
++    return code,out,count
++
++class Cases(unittest.TestCase):
++    def compare(self,probe,measure,terminal,phase,label):
++        waits={'probe':probe,'measurement':measure}
++        samples={'probe':[(1,0,'success')],'measurement':terminal}
++        old=play(waits,samples,False)
++        rc,out,stages=play(waits,samples,True)
++        records=out.pop('closedNativeExits')
++        self.assertEqual((rc,out,stages),old)
++        self.assertEqual((out['phase'],out['status']),(phase,label))
++        self.assertEqual(list(records),stages)
++        return records
++    def test_successful_native_pair_keeps_next_gate(self):
++        rows=self.compare(0,0,[(1,0,'success')],'CLOSED_QUEUE','FIRST_PREFETCH_PROOF')
++        self.assertEqual([(r['waitStatus'],r['mainStatus']) for r in rows.values()],[(0,0),(0,0)])
++    def test_probe_failure_stops_before_measurement(self):
++        rows=self.compare(1,0,[],'CLOSED_NATIVE','PROCESS_BARRIER')
++        self.assertEqual(list(rows),['probe'])
++    def test_client_one_main_one(self):
++        r=self.compare(0,1,[(1,1,'exit-code')],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual((r['mainCode'],r['mainStatus'],r['result'],r['waitStatus']),('EXITED',1,'exit-code',1))
++    def test_client_one_main_zero(self):
++        r=self.compare(0,1,[(1,0,'success')],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual((r['mainStatus'],r['waitStatus']),(0,1))
++        self.assertIs(r['closeAck'],True)
++        self.assertIs(r['closeEof'],True)
++    def test_signal_is_not_exit_value(self):
++        r=self.compare(0,1,[(2,9,'signal')],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual((r['mainCode'],r['mainStatus'],r['waitStatus']),('KILLED',9,1))
++    def test_race_before_terminal(self):
++        r=self.compare(0,1,[(0,0,'success'),'COLLECTED'],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual((r['lastLoadedResult'],r['result'],r['mainStatus'],r['observation']),('success','UNOBSERVED',None,'COLLECTED'))
++    def test_race_after_terminal(self):
++        r=self.compare(0,1,[(1,1,'exit-code'),'COLLECTED'],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual((r['result'],r['mainStatus'],r['observation']),('exit-code',1,'COLLECTED'))
++    def test_timeout_has_no_numeric_wait(self):
++        r=self.compare(0,None,[],'CLOSED_NATIVE','UNKNOWN')['measurement']
++        self.assertEqual((r['waitCode'],r['waitStatus']),('WAIT_TIMEOUT',None))
++    def test_after_revoke_before_first_dispose_command(self):
++        # Use the actual retiring wire for both active collector classes. Stop
++        # at the first root command so no transport or fixture is required.
++        import types
++        owner=types.SimpleNamespace(closing=True,granted=True,creating=False,detached=set(),
++              destroyed=set(),created={'browser','page'},root='browser',page='page',session='s',
++              context='ctx',rows={'browser':'browser','page':'page'},attached={'page':'s'},
++              inspect=lambda info:(info['id'],info['type']))
++        for role,cls in [('PROBE',collector.Probe),('MEASURE',collector.Measure)]:
++            with self.subTest(role=role):
++                case=object.__new__(cls)
++                owner.granted=True
++                case.owner=owner; case.terminal={}
++                case.default='other'; case.session='s'; case.navigation='fixture'
++                case.direct={'browser':dict(id='browser',type='browser',attached=True),
++                             'page':dict(id='page',type='page',attached=True,url='fixture')}
++                case.source=None;case.pending={};case.probe_open=set();case.handles={};case.issued={}
++                case.trace_phase='SEALED'
++                case.r=controls.good();case.child=object()
++                seen=[]
++                watcher=Mock()
++                watcher.start.side_effect=lambda child:seen.append((child is case.child,case.close_phase,owner.granted))
++                case.r['_closedNativeExit']=watcher
++                class FirstRootCommand(Exception): pass
++                case.root_reply=Mock(side_effect=FirstRootCommand())
++                with self.assertRaises(FirstRootCommand):case.retire()
++                self.assertEqual(seen,[(True,'DISPOSE',False)])
++                self.assertEqual(case.root_reply.call_args.args[0],'Target.disposeBrowserContext')
++
++    def test_initialization_error_runs_original_service(self):
++        with patch.object(q,'NativeWait',side_effect=OSError('private')):
++            rows=self.compare(0,1,[],'CLOSED_NATIVE','PROCESS_BARRIER')
++        self.assertEqual(rows['measurement'],{'observation':'UNAVAILABLE'})
++
++    def test_observer_error_does_not_change_gate(self):
++        with patch.object(q.NativeWait,'finish',side_effect=OSError('private')):
++            r=self.compare(0,1,[],'CLOSED_NATIVE','PROCESS_BARRIER')['measurement']
++        self.assertEqual(r,{'observation':'UNAVAILABLE'})
++
++if __name__=='__main__':unittest.main(verbosity=2)
+diff --git a/tools/terminal-drain/entry.py b/tools/terminal-drain/entry.py
+index 9029a7ef61c98dcdbdd1c3285a47286a3bd38f51..afb05fd45f87aa3d6e1656b4702532f76bc221ec 100644
+--- a/tools/terminal-drain/entry.py
++++ b/tools/terminal-drain/entry.py
+@@ -22,7 +22,7 @@ service.UNIT="pagebench-single-page-audit-once.service"
+ service.CG=service.CG.with_name(service.UNIT)
+ LABELS=set("CLOSE_STATE CLOSE_UNSETTLED CLOSE_EVENT IDENTITY ROOT ACTIVE_TARGET CONTEXT TARGET_RIGHTS TAB_ATTACHED PAGE UI_CLASS TARGET_DRIFT TARGET_EVENTS TARGET_LATE EXTRA_TARGET TARGET_DUPLICATE UNPAUSED ATTACH_DRIFT EARLY_DETACH FOREIGN EARLY_DESTROY INVENTORY DIRECT SESSION_SELF COMMAND_OWNER FULFILL_ACK FOREIGN_EVENT NETWORK_OWNER PROBE_NETWORK PREGRANT LOG_LIMIT NETWORK_BIND PAUSE_BIND NETWORK_POLICY EVALUATION FRAME NAVIGATION MOBILE_PROFILE TRACE_LIMIT TRACE_STREAM RENDER FONT COMPLETION ROLE AUDITOR PROCESS_BARRIER REPORT_BOUNDARY TRACE_BIND PAGE_LOCATION AUDIT_INPUT LH_TRACE LH_FRAME NETWORK_UA LH_ENGINE LH_REPORT LH_METRIC".split())|service.STOPS
+ 
+-def collect(result):
++def collect(result, observe_exit=None):
+     data={}
+     for name,wire in (("probe",Probe),("measurement",Measure)):
+         row=result[name]=service.receipt()
+@@ -30,7 +30,10 @@ def collect(result):
+             data["wire"]=wire(*args)
+             return data["wire"]
+         service.Wire=instance
+-        service.exercise(row)
++        if observe_exit is None:
++            service.exercise(row)
++        else:
++            observe_exit(name, service, row)
+         require(row["unit_collected"] and row["root_removed"] and row["unit_exit"]=="CLEAN"
+                 and row["clean_protocol"] and row["inside_boundary"] and row["page_bound"],"PROCESS_BARRIER")
+         if name=="probe":

@@ -1,0 +1,146 @@
+"""Read-only evidence shared by the launcher, hosted worker and independent receiver."""
+from datetime import datetime
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.error import HTTPError
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from source import require
+
+REPO = 'sakutakajp/pagebench'
+REPO_ID = 1461221435
+OWNER = 316584704
+WORKFLOW = 446474736
+PATH = '.github/workflows/pagebench-campaign-v1.yml'
+BASE = '6f7d2b3bc7f257062de84055b20606a528554b57'
+SERIES = 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2'
+PLAN = '5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600'
+BINARY = 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5'
+LEGACY = 'diag/sitemap-ja-random-directory-179-once-20261209'
+PRIOR_PREFIX = LEGACY+'/fixed-'
+DICE = 'diag/sitemap-ja-random-dice-181-once-20261209'
+COIN = 'diag/sitemap-ja-random-coin-180-once-20261209'
+REGEXP = 'diag/sitemap-ja-regexp-182-once-20261209'
+OLD = ('diag/closed-native-exits-once-20261209',REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+       'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
+BRANCH_PREFIX = OLD[0]+'/fixed-'
+# Most recent first, all terminal, unscored attempts.
+PRIOR_RUNS = (
+    (48275517629,'0e618c15d873d58cc3a1bd1f8b20e2fe292e95b2',7,REGEXP+'/fixed-'),
+    (48270755304,'bd8e13fabcc95b84b780dc743ae38139e9cc9a64',6,COIN+'/fixed-'),
+    (48266483568,'b884c065d76c2d765f7d8c05e5ecf94e7da3b211',5,DICE+'/fixed-'),
+    (48263463328,'e677a4062470dd5f2cf166cc7cb05c34b6982492',4,DICE+'/fixed-'),
+    (48261100287,'b7c8083bbe4f2566a5166e7bfe7f4da794dcdf76',3,PRIOR_PREFIX),
+    (48259076767,'5b36e90b7d4ffea4496d948d2adb50ee911fb646',2,PRIOR_PREFIX),
+    (48254992302,'32ef4a461b862930a2cf31feb3913807e04c8d61',1,PRIOR_PREFIX),
+)
+EXPIRY = '2026-12-10T00:00:00Z'
+START = '2026-12-01T13:58:52Z'
+SPENT = frozenset(json.loads((HERE/'consumed.json').read_bytes()))
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+
+
+def positive(n):
+    return type(n) is int and 0 < n < 10**16
+
+
+def instant(value):
+    d = datetime.fromisoformat(value.replace('Z','+00:00'))
+    require(d.utcoffset() is not None, 'TIMESTAMP')
+    return d.timestamp()
+
+
+def repo(row):
+    return row.get('id') == REPO_ID and row.get('full_name') == REPO
+
+
+class Redirect(HTTPRedirectHandler):
+    def redirect_request(self,*args):
+        raise ValueError('REDIRECT')
+
+
+class GitHub:
+    def __init__(self,token):
+        require(bool(token),'NO_CREDENTIAL')
+        self.token = token
+        self.http = build_opener(Redirect())
+
+    def __call__(self,path):
+        require(path and not path.startswith('/') and '..' not in path,'API_PATH')
+        url = 'https://api.github.com/repos/'+REPO+'/'+path
+        req = Request(url, headers={'Authorization':'Bearer '+self.token,
+            'X-GitHub-Api-Version':'2026-03-10','Accept':'application/vnd.github+json'})
+        try:
+            with self.http.open(req,timeout=12) as res:
+                require(res.status==200 and res.geturl()==url and 'rel="next"' not in res.headers.get('Link',''),'API_PAGE')
+                data=res.read(4_000_001)
+                require(len(data)<=4_000_000,'API_SIZE')
+                return json.loads(data)
+        except HTTPError as err:
+            if err.code==404 and path in ['git/ref/heads/'+name for name in OLD]:
+                return None
+            raise
+
+
+def allocation(api, run=None):
+    for name in OLD:
+        require(api('git/ref/heads/'+name) is None,'OLD_REF')
+    for prefix in ('tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first'):
+        require(api('git/matching-refs/'+prefix)==[],'OLD_RESERVATION')
+    history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
+    rows=history['workflow_runs']
+    expected=SPENT if run is None else SPENT|{run}
+    require(len(SPENT)==54 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+            and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
+            (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
+    wf=api('actions/workflows/'+str(WORKFLOW))
+    require((wf['id'],wf['path'],wf['state'])==(WORKFLOW,PATH,'active'),'WORKFLOW')
+    lane=api('actions/workflows/'+str(WORKFLOW)+'/runs?per_page=100')
+    for prior_id,prior_head,number,prefix in PRIOR_RUNS:
+        prior=api(f'actions/runs/{prior_id}')
+        require(prior['id']==prior_id and prior['workflow_id']==WORKFLOW and prior['path']==PATH and
+                repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==prior_head and
+                prior['head_branch']==prefix+prior_head and prior['event']=='push' and
+                prior['run_attempt']==1 and prior['run_number']==number and prior['status']=='completed' and
+                prior['conclusion']==('success' if prior_id==48266483568 else 'failure'),'PRIOR_RUN')
+    ids=([run] if run is not None else [])+[prior_id for prior_id,_,_,_ in PRIOR_RUNS]
+    require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
+
+
+def reservation(head):
+    require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
+    return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
+                mode="CLOSED_ONLY",plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+
+
+def check_refs(api,note,*,published):
+    for branch in (OLD[0],REGEXP,COIN,DICE,LEGACY):
+        rows=api('git/matching-refs/heads/'+branch)
+        known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
+        if branch==OLD[0] and published:
+            known[note['ref']]=note['head']
+        require(len(rows)==len(known) and all(r['object']['type']=='commit' for r in rows) and
+                {r['ref']:r['object']['sha'] for r in rows}==known,'RESERVED_REF')
+    require(api('git/matching-refs/heads/control/sitemap-campaign-v1')==[],'OTHER_CONTROLLER')
+
+
+def official(api,run,note,now,finished=False,allow_queued=False):
+    require(positive(run),'RUN_ID')
+    row=api(f'actions/runs/{run}')
+    require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
+            row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==8 and row['run_attempt']==1 and
+            row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
+            and row['display_title']=='Pagebench closed exits '+note['head'] and
+            row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
+    start=instant(row['created_at'])
+    require(instant(START)<=start<=now and start<note['until'] and
+            (finished or now<start+3600),'RUN_TIME')
+    return row
