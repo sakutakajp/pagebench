@@ -20,6 +20,26 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(args[-2:], ['/app/node', '/app/tools/reading197-synthetic/start.mjs'])
         self.assertFalse(set(isolate.BIND) & {'/', '/run', '/home', '/tmp', '/etc'})
 
+    def test_mount_targets_preexist_and_are_empty(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            isolate.prepare_mount_targets(root)
+            for path in ('home', 'root', 'var/tmp', 'run/host', 'run/systemd/incoming'):
+                target = root / path
+                self.assertFalse(target.is_symlink())
+                self.assertEqual(target.stat().st_uid, os.getuid())
+                self.assertEqual(list(target.iterdir()), [])
+            props = isolate.command(root)
+            self.assertIn('--property=ProtectHome=yes', props)
+            self.assertIn('--property=InaccessiblePaths=+/sys -+/run/systemd/incoming', props)
+
+    def test_mount_target_collision_fails_before_launch(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'home').write_text('fixture')
+            with self.assertRaises(FileExistsError):
+                isolate.prepare_mount_targets(root)
+
     def test_exact_terminal(self):
         lines = [f'SYNTHETIC_{i} {n} {state}' for i,n in isolate.CASES for state in ('START','PASS')]
         full = '\n'.join(['SYNTHETIC NODE_ENTRY', *lines]).encode()

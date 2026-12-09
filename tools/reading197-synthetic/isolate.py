@@ -23,6 +23,14 @@ REASONS.update('FRAME_UNCONFIRMED ' + code for code in (
 BIND = ('/usr/lib', '/usr/share/fonts', '/usr/share/fontconfig', '/etc/fonts', '/var/cache/fontconfig')
 
 
+def prepare_mount_targets(root):
+    # Prepare empty targets while the runner owns the tree, before sealing it.
+    # The incoming mask has an empty target even without a manager-created mount point.
+    for path in (*BIND, '/proc', '/dev', '/tmp', '/sys', '/usr/lib64',
+                 '/home', '/root', '/var/tmp', '/run/host', '/run/systemd/incoming'):
+        (root / path[1:]).mkdir(exist_ok=True, parents=True)
+
+
 def build(root, assets, node):
     app = root / 'app'
     app.mkdir()
@@ -62,8 +70,7 @@ def build(root, assets, node):
             if target.stat().st_size != record['bytes'] or hashlib.file_digest(f, 'sha256').hexdigest() != record['sha256']:
                 raise ValueError('BROWSER_PIN')
         target.chmod(0o555 if name in ('chrome', 'chrome_crashpad_handler') else 0o444)
-    for path in (*BIND, '/proc', '/dev', '/tmp', '/run', '/sys', '/usr/lib64'):
-        (root / path[1:]).mkdir(exist_ok=True, parents=True)
+    prepare_mount_targets(root)
     for lib in ('lib', 'lib64'):
         (root / lib).symlink_to('usr/' + lib)
     # The x86-64 system loader on Ubuntu is under /lib64, usually a symlink into /lib.
