@@ -9,6 +9,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / 'closed-exit-once'))
 from source import require
 
 REPO = 'sakutakajp/pagebench'
@@ -26,11 +27,27 @@ DICE = 'diag/sitemap-ja-random-dice-181-once-20261209'
 COIN = 'diag/sitemap-ja-random-coin-180-once-20261209'
 REGEXP = 'diag/sitemap-ja-regexp-182-once-20261209'
 DIAGNOSTIC = 'diag/closed-native-exits-once-20261209'
-OLD = ('diag/sitemap-ja-regexp-182-observed-once-20261209',DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+OBS_REGEXP = 'diag/sitemap-ja-regexp-182-observed-once-20261209'
+NOTICE = 'diag/closed-notice-200-once-20261209'
+PREVIOUS_198 = 'diag/sitemap-ja-remaining-198-once-20261210'
+PREVIOUS_VIEWPORT = 'diag/sitemap-ja-remaining-198-viewport-once-20261210'
+PREVIOUS_POINT = 'diag/sitemap-ja-remaining-198-point-once-20261210'
+KANA='diag/sitemap-ja-kana-202-once-20261210'
+FIRST_CROP='diag/closed-readability-198-once-20261210'
+PILLOW='diag/closed-readability-198-pillow-once-20261210'
+OLD = ('diag/sitemap-ja-regexp-182-input-paint-once-20261210',PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48529154355,"68cc2795a58044fa9b95a1aa04949e3841100f60",16,PILLOW+"/fixed-"),
+    (48527010084,"49910356039b513f853d6373166bfdb15c3682bb",15,FIRST_CROP+"/fixed-"),
+    (48522489373,"77166cb2c8da82a6cdd179438871b5a4edf0b7f3",14,KANA+"/fixed-"),
+    (48519721499,'3ecd5595c42687499b80450e30562be42347ac26',13,PREVIOUS_POINT+'/fixed-'),
+    (48516510872,'4eb7771d82e99ba316f1719d099acbb948115ce9',12,PREVIOUS_VIEWPORT+'/fixed-'),
+    (48513581965,'074e5192083368a709723b7dade80566b3a983c9',11,PREVIOUS_198+'/fixed-'),
+    (48290955080,'3bc796b971b9d85e84be0f77fd25259df9d828ae',10,NOTICE+'/fixed-'),
+    (48280999021,'e25ccfe73c2a7aeb330ccdd114e76c3f20834a87',9,OBS_REGEXP+'/fixed-'),
     (48278909343,'d7539641e736d6fb623ea9e0205c88d278f6146c',8,DIAGNOSTIC+'/fixed-'),
     (48275517629,'0e618c15d873d58cc3a1bd1f8b20e2fe292e95b2',7,REGEXP+'/fixed-'),
     (48270755304,'bd8e13fabcc95b84b780dc743ae38139e9cc9a64',6,COIN+'/fixed-'),
@@ -40,7 +57,7 @@ PRIOR_RUNS = (
     (48259076767,'5b36e90b7d4ffea4496d948d2adb50ee911fb646',2,PRIOR_PREFIX),
     (48254992302,'32ef4a461b862930a2cf31feb3913807e04c8d61',1,PRIOR_PREFIX),
 )
-EXPIRY = '2026-12-10T00:00:00Z'
+EXPIRY = '2026-12-11T00:00:00Z'
 START = '2026-12-01T13:58:52Z'
 SPENT = frozenset(json.loads((HERE/'consumed.json').read_bytes()))
 
@@ -94,12 +111,12 @@ class GitHub:
 def allocation(api, run=None):
     for name in OLD:
         require(api('git/ref/heads/'+name) is None,'OLD_REF')
-    for prefix in ('tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first'):
+    for prefix in ('tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first'):
         require(api('git/matching-refs/'+prefix)==[],'OLD_RESERVATION')
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==55 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==63 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -111,7 +128,7 @@ def allocation(api, run=None):
                 repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==prior_head and
                 prior['head_branch']==prefix+prior_head and prior['event']=='push' and
                 prior['run_attempt']==1 and prior['run_number']==number and prior['status']=='completed' and
-                prior['conclusion']==('success' if prior_id in (48266483568,48278909343) else 'failure'),'PRIOR_RUN')
+                prior['conclusion']==('success' if prior_id in (48266483568,48278909343,48290955080,48529154355) else 'failure'),'PRIOR_RUN')
     ids=([run] if run is not None else [])+[prior_id for prior_id,_,_,_ in PRIOR_RUNS]
     require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
 
@@ -119,11 +136,11 @@ def allocation(api, run=None):
 def reservation(head):
     require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
-                page=182,plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+                page=182,url='https://staging.hirameki.dev/ja/regexp/',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -138,9 +155,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==9 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==17 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench 182 '+note['head'] and
+            and row['display_title']=='Pagebench 182 input paint '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     start=instant(row['created_at'])
     require(instant(START)<=start<=now and start<note['until'] and

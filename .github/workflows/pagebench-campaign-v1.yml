@@ -1,8 +1,8 @@
 name: Pagebench campaign
-run-name: Pagebench closed readability pillow 198 ${{ github.sha }}
+run-name: Pagebench 182 input paint ${{ github.sha }}
 on:
   push:
-    branches: ['diag/closed-readability-198-pillow-once-20261210/fixed-*']
+    branches: ['diag/sitemap-ja-regexp-182-input-paint-once-20261210/fixed-*']
 permissions: {}
 concurrency:
   group: pagebench-staging-sitemap-series
@@ -12,11 +12,11 @@ jobs:
     if: >-
       github.repository_id == '1461221435' && github.event.repository.id == 1461221435 &&
       github.event_name == 'push' && github.event.sender.id == 316584704 &&
-      github.ref == format('refs/heads/diag/closed-readability-198-pillow-once-20261210/fixed-{0}', github.sha) &&
+      github.ref == format('refs/heads/diag/sitemap-ja-regexp-182-input-paint-once-20261210/fixed-{0}', github.sha) &&
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 16 && github.run_attempt == 1
+      github.run_number == 17 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -36,14 +36,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PB_HOSTED: ${{ runner.environment }}
         working-directory: control
-        run: /usr/bin/python3 -IB tools/closed-readability198/gate.py prepare
+        run: /usr/bin/python3 -IB tools/review182/gate.py prepare
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 486e670cd799de8487b024dc08eae5886a9d06d2
           path: worker
           persist-credentials: false
       - name: Restore the reviewed worker payload
-        run: /usr/bin/python3 -IB ../control/tools/closed-readability198/source.py restore
+        run: /usr/bin/python3 -IB ../control/tools/review182/source.py restore
       - name: Prepare signed fixed browser outside the measurement root
         shell: bash
         run: |
@@ -136,32 +136,33 @@ jobs:
           node --test tools/template-edge/index.test.mjs tools/template-edge/module.test.mjs
           node --test tools/loading-lifetime/jit.test.mjs tools/ja-font-roles/joined.test.mjs tools/rum-closed/inspector.test.mjs tools/inspector-terminal/terminal.test.mjs
       - name: Attach the reviewed admission check
-        run: /usr/bin/python3 -IB ../control/tools/closed-readability198/source.py activate
+        run: /usr/bin/python3 -IB ../control/tools/review182/source.py activate
+      - name: Regexp initial display controls
+        run: node --test tools/sitemap-series/review/182-witness.test.mjs
       - name: Closed exit observation controls
         run: /usr/bin/python3 -IB tools/sitemap-series/review/native-exit-controls.py
-      - name: Prepare pinned PNG reader on controller
-        run: /usr/bin/env -i PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/python3 -IB ../control/tools/closed-readability198/prepare_png.py
-      - name: Check exact sitemap selection and synthetic document controls
-        run: |
-          export PATH="$RUNNER_TEMP/pagebench-closed198-png-cp312/bin:$PATH"
-          python -IB -c 'import sys; assert sys.prefix == sys.argv[1]' "$RUNNER_TEMP/pagebench-closed198-png-cp312"
-          node --test tools/sitemap-series/readability/entry.test.mjs
       - id: native
-        name: Closed lossless glyph controls
+        name: Native closed proof
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: '"$RUNNER_TEMP/pagebench-closed198-png-cp312/bin/python" -IB ../control/tools/closed-readability198/hosted.py --closed'
-      - name: Remove temporary controller dependency
-        if: always()
-        run: |
-          set -eu
-          test -n "$RUNNER_TEMP"
-          rm -rf -- "$RUNNER_TEMP/pagebench-closed198-png-cp312"
-          test ! -e "$RUNNER_TEMP/pagebench-closed198-png-cp312"
-      - name: Preserve verified closed summary
+        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --closed
+      - id: jit
+        name: Consume campaign admission
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -IB ../control/tools/review182/gate.py admit
+      - id: pilot
+        name: Measure the exact staging shard sequentially
+        env:
+          PB_HOSTED: ${{ runner.environment }}
+        run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot
+      - name: Publish bounded pilot coverage and individual sealed reports
+        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: closed-readability-198
-          path: ${{ runner.temp }}/closed-readability-198-summary.json
+          name: pagebench-staging-sitemap-ja-stable107-v2
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
           if-no-files-found: error
           retention-days: 7
+          overwrite: false

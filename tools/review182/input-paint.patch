@@ -1,0 +1,214 @@
+diff --git a/tools/sitemap-series/regexp_observation.py b/tools/sitemap-series/regexp_observation.py
+index aca7db173b8cd4edf04cb90be0415cdd4899649a..9ff6724ce6fc2c698d39af604cf3e58ce77b892c 100644
+--- a/tools/sitemap-series/regexp_observation.py
++++ b/tools/sitemap-series/regexp_observation.py
+@@ -1,5 +1,14 @@
+ """Enum-only diagnostics. Values never authorize or retry a measurement."""
+ TOOL_CODES = frozenset('FIRST_MATCH_PAINT FIRST_MATCH_STYLE INPUT_COUNT INPUT_PAINT INPUT_STATE MATCH_CONTENT OBSERVATION_BOUND PANEL PLAIN_PAINT PLAIN_STYLE RESULT_CONTENT RESULT_COUNT SECOND_MATCH_PAINT SECOND_MATCH_STYLE'.split())
++# Only a known field role and a known first failing predicate may leave the worker.
++INPUT_FAILURES = (
++    'DETACHED HIDDEN_ANCESTOR CHECK_VISIBILITY BACKGROUND_IMAGE PSEUDO_POSITION '
++    'OPACITY FILTER CLIP MASK TRANSFORM BLEND BACKDROP FONT_SIZE TEXT_FILL INK_FORMAT '
++    'INDENT SCROLL_X SCROLL_Y SCROLL_WIDTH OWN_BACKGROUND EMPTY_BOX VIEWPORT '
++    'POINTER_NONE_OVERLAP HIT_TEST'
++).split()
++TOOL_CODES |= frozenset(f'INPUT_PAINT_{role}_{reason}'
++                        for role in ('PATTERN', 'FLAGS', 'TEXT') for reason in INPUT_FAILURES)
+ HEADING = {'COUNT': 'HEADING_COUNT', 'INVISIBLE': 'HEADING_HIDDEN', 'FONT_STATE': 'FONT_STATE',
+            'TEXT_BOUND': 'HEADING_TEXT'}
+ PUBLIC = TOOL_CODES | set(HEADING.values()) | {'EVALUATION_EXCEPTION', 'DOCUMENT_BINDING',
+diff --git a/tools/sitemap-series/review/182-witness.test.mjs b/tools/sitemap-series/review/182-witness.test.mjs
+index 2174a0f792d563862965813868b632bb9dcafaae..b47f574cf9d11becdf81d6e97d042e49e3040c7e 100644
+--- a/tools/sitemap-series/review/182-witness.test.mjs
++++ b/tools/sitemap-series/review/182-witness.test.mjs
+@@ -11,7 +11,7 @@ const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bot
+ const baseCSS={opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',
+   content:'none',position:'static',backgroundColor:'rgba(0, 0, 0, 0)',backgroundImage:'none',fontSize:'16px',
+   color:'rgb(30, 30, 30)',webkitTextFillColor:'rgb(30, 30, 30)',textIndent:'0px',pointerEvents:'auto'}
+-function snapshot(fault) {
++function snapshot(fault, mutate) {
+   const elements=[]
+   function node(tag,parent,r) {
+     const n={tagName:tag,parentElement:parent,isConnected:true,box:r,children:[],css:{...baseCSS},
+@@ -55,7 +55,10 @@ function snapshot(fault) {
+     querySelectorAll:q=>q==='h1'?[h]:elements,
+     elementFromPoint:(x,y)=>elements.findLast(e=>e.css.pointerEvents!=='none' && x>=e.box.left && x<e.box.right && y>=e.box.top && y<e.box.bottom),
+     createRange:()=>({setStart(t,i){this.t=t;this.i=i},setEnd(){},getClientRects(){const r=this.t.owner.box;return [rect(r.left+9*this.i,r.top,9,r.height)]}})}
+-  return runInNewContext('('+readExistingHeading.toString()+')()',{document:doc,innerWidth:412,innerHeight:823,getComputedStyle:e=>e.css})
++  mutate?.({fields,overlay,panel})
++  const context={document:doc,innerWidth:412,innerHeight:823,
++    getComputedStyle:(e,pseudo)=>pseudo ? (e.decorations?.[pseudo]??baseCSS) : e.css}
++  return runInNewContext('('+readExistingHeading.toString()+')()',context)
+ }
+ function receipt(dom) {
+   const raw=Buffer.from('<!doctype html><html lang="ja"><main><h1>'+title+'</h1></main></html>')
+@@ -65,7 +68,7 @@ function receipt(dom) {
+ }
+ test('initial controls and both painted matches through receipt',()=>assert.equal(receipt(snapshot()).tool,'REGEXP_INITIAL_TWO_MATCHES'))
+ for(const [fault,code] of Object.entries({'heading-only':'PANEL',skeleton:'INPUT_COUNT','no-output':'RESULT_COUNT',missing:'RESULT_CONTENT',
+-  'wrong-match':'MATCH_CONTENT','shifted-match':'MATCH_CONTENT','wrong-text':'RESULT_CONTENT','wrong-input':'INPUT_STATE','covered-input':'INPUT_PAINT',
++  'wrong-match':'MATCH_CONTENT','shifted-match':'MATCH_CONTENT','wrong-text':'RESULT_CONTENT','wrong-input':'INPUT_STATE','covered-input':'INPUT_PAINT_PATTERN_HIT_TEST',
+   'covered-first':'FIRST_MATCH_PAINT','covered-second':'SECOND_MATCH_PAINT','transparent-overlay':'SECOND_MATCH_PAINT',
+   hidden:'FIRST_MATCH_STYLE','plain-ink':'FIRST_MATCH_STYLE','same-backdrop':'SECOND_MATCH_STYLE',below:'SECOND_MATCH_PAINT'})){
+   test(fault,()=>{const result=snapshot(fault);assert.deepEqual({...result},{state:'TOOL',regexpReason:code});assert.throws(()=>receipt(result),/RENDER_WITNESS/)})
+@@ -75,3 +78,62 @@ test('fixed URL rejects escaped newline and POST',()=>{
+   assert.throws(()=>check('https://image.hirameki.dev/example%0Acover.webp','GET','Image'),/SCOPE/)
+   assert.throws(()=>check(page.url,'POST','Fetch'),/METHOD/)
+ })
++
++const paintCases=[
++  ['DETACHED',f=>{f.isConnected=false}],
++  ['HIDDEN_ANCESTOR',f=>{f.closest=()=>f.parentElement}],
++  ['CHECK_VISIBILITY',f=>{f.checkVisibility=()=>false}],
++  ['BACKGROUND_IMAGE',f=>{f.css.backgroundImage='linear-gradient(black, white)'}],
++  ['PSEUDO_POSITION',f=>{f.decorations={'::after':{content:'""',position:'absolute'}}}],
++  ['OPACITY',f=>{f.css.opacity='0.99'}],
++  ['FILTER',f=>{f.css.filter='blur(1px)'}],
++  ['CLIP',f=>{f.css.clipPath='inset(1px)'}],
++  ['MASK',f=>{f.css.maskImage='linear-gradient(black, white)'}],
++  ['TRANSFORM',f=>{f.css.transform='matrix(1,0,0,1,0,0)'}],
++  ['BLEND',f=>{f.css.mixBlendMode='multiply'}],
++  ['BACKDROP',f=>{f.css.backgroundColor=f.css.color}],
++  ['FONT_SIZE',f=>{f.css.fontSize='0px'}],
++  ['TEXT_FILL',f=>{f.css.webkitTextFillColor='rgb(255, 255, 255)'}],
++  ['INK_FORMAT',f=>{f.css.color=f.css.webkitTextFillColor='rgba(30, 30, 30, 0.9)'}],
++  ['INDENT',f=>{f.css.textIndent='1px'}],
++  ['SCROLL_X',f=>{f.scrollLeft=1}],
++  ['SCROLL_Y',f=>{f.scrollTop=1}],
++  ['SCROLL_WIDTH',f=>{f.scrollWidth=f.clientWidth+2}],
++  ['EMPTY_BOX',f=>{f.box=rect(20,80,0,32)}],
++  ['VIEWPORT',f=>{f.box=rect(20,800,260,24)}],
++  ['POINTER_NONE_OVERLAP',(f,o)=>{o.box=f.box;o.css.pointerEvents='none'}],
++  ['HIT_TEST',(f,o)=>{o.box=f.box}],
++]
++for (const [index,role] of ['PATTERN','FLAGS','TEXT'].entries()) {
++  for (const [reason,apply] of paintCases) {
++    test(role+' '+reason,()=>{
++      const result=snapshot(null,({fields,overlay})=>apply(fields[index],overlay))
++      assert.equal(result.regexpReason,'INPUT_PAINT_'+role+'_'+reason)
++      assert.throws(()=>receipt(result),/RENDER_WITNESS/)
++    })
++  }
++}
++test('inclusive viewport edge and one-pixel scroll tolerance',()=>{
++  const result=snapshot(null,({fields})=>{
++    fields[2].box=rect(152,703,260,120)
++    fields[2].scrollWidth=fields[2].clientWidth+1
++  })
++  assert.equal(receipt(result).tool,'REGEXP_INITIAL_TWO_MATCHES')
++})
++test('ancestor effect is rejected before testing input geometry',()=>{
++  const result=snapshot(null,({fields,panel})=>{
++    panel.css.filter='blur(1px)'
++    fields[0].box=rect(20,800,260,24)
++  })
++  assert.equal(result.regexpReason,'INPUT_PAINT_PATTERN_FILTER')
++  assert.throws(()=>receipt(result),/RENDER_WITNESS/)
++})
++test('multiple failures preserve field order and first predicate',()=>{
++  const result=snapshot(null,({fields})=>{
++    fields[0].scrollWidth=fields[0].clientWidth+2
++    fields[0].scrollLeft=1
++    fields[1].isConnected=false
++  })
++  assert.equal(result.regexpReason,'INPUT_PAINT_PATTERN_SCROLL_X')
++  assert.throws(()=>receipt(result),/RENDER_WITNESS/)
++})
+diff --git a/tools/sitemap-series/witness.mjs b/tools/sitemap-series/witness.mjs
+index 273e6e78e0277c39f666c7fdcd8ddb836d58d1ce..3dc06d886cf0c123d1b37ed72dd4e2fe2f758c11 100644
+--- a/tools/sitemap-series/witness.mjs
++++ b/tools/sitemap-series/witness.mjs
+@@ -43,37 +43,58 @@ export function readExistingHeading() {
+         for (const box of el.getClientRects()) overlays.push([el,box])
+       }
+     }
+-    const hit = (el,r) => {
+-      if (!(r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)) return false
++    const hitFailure = (el,r) => {
++      if (!(r.width > 0 && r.height > 0)) return 'EMPTY_BOX'
++      if (!(r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)) return 'VIEWPORT'
+       if (overlays.some(([overlay,b])=>!el.contains(overlay) && !overlay.contains(el) &&
+-          b.right>r.left && b.left<r.right && b.top<r.bottom && b.bottom>r.top)) return false
+-      return [0.05,0.5,0.95].every(x=>[0.1,0.5,0.9].every(y=>
++          b.right>r.left && b.left<r.right && b.top<r.bottom && b.bottom>r.top)) return 'POINTER_NONE_OVERLAP'
++      const hits = [0.05,0.5,0.95].every(x=>[0.1,0.5,0.9].every(y=>
+         el.contains(document.elementFromPoint(r.left+r.width*x,r.top+r.height*y))))
++      return hits ? null : 'HIT_TEST'
+     }
+-    const visible = el => {
+-      if (!el.isConnected || el.closest('[hidden],[inert],[aria-hidden="true"],dialog,[role="dialog"]') ||
+-          !el.checkVisibility({opacityProperty:true,visibilityProperty:true})) return false
++    const visibilityFailure = el => {
++      if (!el.isConnected) return 'DETACHED'
++      if (el.closest('[hidden],[inert],[aria-hidden="true"],dialog,[role="dialog"]')) return 'HIDDEN_ANCESTOR'
++      if (!el.checkVisibility({opacityProperty:true,visibilityProperty:true})) return 'CHECK_VISIBILITY'
+       const ink=getComputedStyle(el).color
+       let backdrop=null
+       for (let a=el;a;a=a.parentElement) {
+         const css=getComputedStyle(a)
+         if (backdrop===null && css.backgroundColor!=='rgba(0, 0, 0, 0)' && css.backgroundColor!=='transparent') backdrop=css.backgroundColor
+-        if (css.backgroundImage!=='none' || ['::before','::after'].some(p=>{
++        if (css.backgroundImage!=='none') return 'BACKGROUND_IMAGE'
++        if (['::before','::after'].some(p=>{
+           const decoration=getComputedStyle(a,p)
+           return !['normal','none'].includes(decoration.content) && ['absolute','fixed','sticky'].includes(decoration.position)
+-        })) return false
+-        if (css.opacity!=='1' || css.filter!=='none' || css.clipPath!=='none' || css.maskImage!=='none' ||
+-            css.transform!=='none' || css.mixBlendMode!=='normal') return false
++        })) return 'PSEUDO_POSITION'
++        if (css.opacity!=='1') return 'OPACITY'
++        if (css.filter!=='none') return 'FILTER'
++        if (css.clipPath!=='none') return 'CLIP'
++        if (css.maskImage!=='none') return 'MASK'
++        if (css.transform!=='none') return 'TRANSFORM'
++        if (css.mixBlendMode!=='normal') return 'BLEND'
+       }
+       const s=getComputedStyle(el)
+-      return ink!==(backdrop??'rgb(255, 255, 255)') && parseFloat(s.fontSize)>0 && s.color===s.webkitTextFillColor &&
+-        !/transparent|rgba\(|\//.test(s.color) && !s.color.endsWith(' 0)')
++      if (ink===(backdrop??'rgb(255, 255, 255)')) return 'BACKDROP'
++      if (!(parseFloat(s.fontSize)>0)) return 'FONT_SIZE'
++      if (s.color!==s.webkitTextFillColor) return 'TEXT_FILL'
++      if (/transparent|rgba\(|\//.test(s.color) || s.color.endsWith(' 0)')) return 'INK_FORMAT'
++      return null
+     }
+-    for (const field of fields) {
++    const inputFailure = field => {
+       const css=getComputedStyle(field)
+-      if (!visible(field) || parseFloat(css.textIndent)!==0 || field.scrollLeft!==0 || field.scrollTop!==0 ||
+-          field.scrollWidth>field.clientWidth+1 || css.color===css.backgroundColor ||
+-          !hit(field,field.getBoundingClientRect())) return fail('INPUT_PAINT')
++      const visibility=visibilityFailure(field)
++      if (visibility) return visibility
++      if (parseFloat(css.textIndent)!==0) return 'INDENT'
++      if (field.scrollLeft!==0) return 'SCROLL_X'
++      if (field.scrollTop!==0) return 'SCROLL_Y'
++      if (field.scrollWidth>field.clientWidth+1) return 'SCROLL_WIDTH'
++      if (css.color===css.backgroundColor) return 'OWN_BACKGROUND'
++      return hitFailure(field,field.getBoundingClientRect())
++    }
++    const roles=['PATTERN','FLAGS','TEXT']
++    for (const [i,field] of fields.entries()) {
++      const reason=inputFailure(field)
++      if (reason) return fail('INPUT_PAINT_'+roles[i]+'_'+reason)
+     }
+     const yellow = new Set(['rgb(250, 204, 21)','oklch(0.852 0.199 91.936)'])
+     for (const [i,span] of spans.entries()) {
+@@ -82,7 +103,7 @@ export function readExistingHeading() {
+           span.firstChild.textContent!==expected[i] || span.classList.contains('text-yellow-400')!==matched)
+         return fail('MATCH_CONTENT')
+       const ink=getComputedStyle(span).color
+-      if (!visible(span) || yellow.has(ink)!==matched || (matched && getComputedStyle(output).color===ink))
++      if (visibilityFailure(span) || yellow.has(ink)!==matched || (matched && getComputedStyle(output).color===ink))
+         return fail(i===1?'FIRST_MATCH_STYLE':i===3?'SECOND_MATCH_STYLE':'PLAIN_STYLE')
+       const range=document.createRange()
+       for (let j=0;j<expected[i].length;j++) {
+@@ -90,7 +111,7 @@ export function readExistingHeading() {
+         range.setStart(span.firstChild,j)
+         range.setEnd(span.firstChild,j+1)
+         const boxes=range.getClientRects()
+-        if (boxes.length!==1 || !hit(span,boxes[0])) return fail(i===1?'FIRST_MATCH_PAINT':i===3?'SECOND_MATCH_PAINT':'PLAIN_PAINT')
++        if (boxes.length!==1 || hitFailure(span,boxes[0])) return fail(i===1?'FIRST_MATCH_PAINT':i===3?'SECOND_MATCH_PAINT':'PLAIN_PAINT')
+       }
+     }
+     proof.tool='REGEXP_INITIAL_TWO_MATCHES'
