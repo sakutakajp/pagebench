@@ -14,7 +14,8 @@ BASE_182 = '291aef6f12c6f8336fd7d51421157ea4906ed15c'
 OBSERVED_TREE = '75fbe9470b4b761804c74969771a655a93f7ac91'
 PRIOR_182 = 'ea2e928f7c8ea52fef55adb69d9306dd7bc3e7eb'
 PREVIOUS_TREE = '10fb925ba2334eeccb9f1566f31a199679f934c6'
-ACTIVE_TREE = '3edf87022bae94ae45371c8acec750085379e2dc'
+AXES_TREE = '3edf87022bae94ae45371c8acec750085379e2dc'
+ACTIVE_TREE = 'd1736dc0627151a533b9e76986b12c6855906512'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -64,6 +65,8 @@ def activate():
     git('apply','--index','-',data=(HERE/'input-paint-ref.patch').read_bytes())
     require(git('write-tree') == PREVIOUS_TREE, 'PREVIOUS_WORKER')
     git('apply','--index','-',data=(HERE/'independent-axes.patch').read_bytes())
+    require(git('write-tree') == AXES_TREE, 'AXES_BASE')
+    git('apply','--index','-',data=(HERE/'navigation.patch').read_bytes())
     source_check(True)
 
 
