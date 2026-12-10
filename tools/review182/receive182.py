@@ -17,7 +17,7 @@ from source import source_check
 
 NAMESPACE='pagebench-staging-independent-axes-v1'
 GATES=['Check campaign authorization','Restore the reviewed worker payload','Attach the reviewed admission check',
-       'Regexp initial display controls','Independent document and speed controls','Closed exit observation controls','Marker-free navigation controls','Five isolated navigation timelines','Native closed proof','Consume campaign admission','Measure the exact staging shard sequentially',
+       'Regexp initial display controls','Independent document and speed controls','Closed exit observation controls','Marker-free navigation controls','Isolated navigation and current document controls','Native closed proof','Consume campaign admission','Measure the exact staging shard sequentially',
        'Publish bounded pilot coverage and individual sealed reports']
 
 

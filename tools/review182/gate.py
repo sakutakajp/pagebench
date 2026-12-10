@@ -14,14 +14,14 @@ from source import source_check
 
 
 sys.path.insert(0,str(HERE.parent/"history-closed"))
-from acceptance import EXPECTED_GATE, accepted
+from acceptance import EXPECTED_GATE, accepted, current_accepted
 
 
 def history_proof(history,head,run):
     expected=EXPECTED_GATE
     require(history.get("head")==head and history.get("run")==run and history.get("attempt")==1 and
             history.get("passed") is True and history.get("closed") is True and history.get("sandboxProbe") is True
-            and history.get("retired")==5 and history.get("expected")==expected and
+            and current_accepted(history.get("current")) and history.get("retired")==5 and history.get("expected")==expected and
             set(history.get("cases",{}))==set(expected),"HISTORY_PROOF")
     require(all(accepted(name,history["cases"][name]) for name in expected),"HISTORY_PROOF")
 

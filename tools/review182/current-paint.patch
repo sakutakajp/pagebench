@@ -1,0 +1,368 @@
+diff --git a/tools/single-page-audit/single.py b/tools/single-page-audit/single.py
+index e83ec398b08a1348c4e9b6b4815d39ef59b6a33b..8abdad6f4fd4fa2f883a6fe4d54793970b5cffe7 100644
+--- a/tools/single-page-audit/single.py
++++ b/tools/single-page-audit/single.py
+@@ -60,7 +60,8 @@ class Single(Wire):
+             require(params=={} and session in self.owner.attached.values(),"COMMAND_OWNER")
+         else:
+             require(session==self.session and self.owner.granted and not self.owner.closing,"COMMAND_OWNER")
+-            require(method in ("Page.enable","Page.setLifecycleEventsEnabled","Network.enable","Fetch.enable",
++            owned_crop = method=="Page.captureScreenshot" and getattr(self,"consume_current_ticket",lambda p,s:False)(params,session)
++            require(owned_crop or method in ("Page.enable","Page.setLifecycleEventsEnabled","Network.enable","Fetch.enable",
+                     "Page.getFrameTree","Runtime.runIfWaitingForDebugger","Runtime.evaluate","Page.navigate",
+                     "Network.setUserAgentOverride","Emulation.setDeviceMetricsOverride","Emulation.setTouchEmulationEnabled",
+                     "Tracing.start","Tracing.end","IO.read","IO.close","DOM.enable","CSS.enable","DOM.getDocument",
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index e41f4114197eb887e76a7728cef961573be18e8d..d53b93cc8b8d905828bf9da04975ad95cf3b9e3d 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='95894705d28848bc57e6a23f0ad5fc036428e8b18d3c5c8066bfa4dc6bb59ec5';
++const entryHash='493bb460c0d0587fffc0fac18e112ceea8d4437884268f1e01759112f5fa9cf2';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+     grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 35b1ade79c112b417a9d4889f77be96ff828331f..9114814d68759c49898664805a2d72a449f1fc0c 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-paint-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-current-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child
+diff --git a/tools/sitemap-series/independent/capture.py b/tools/sitemap-series/independent/capture.py
+index 11104f395cf6670f6727af100a94dd0a45dd2d55..728666e13b0fcbe0142ac8c5fe6c96197dd833d2 100644
+--- a/tools/sitemap-series/independent/capture.py
++++ b/tools/sitemap-series/independent/capture.py
+@@ -43,8 +43,20 @@ def capture(worker):
+     observed = result.get("result", {}).get("value")
+     if "exceptionDetails" in result or type(observed) is not dict or set(observed) != {"documentRead", "existingDocument"}:
+         raise ValueError("DOCUMENT_READ")
++    def read_current():
++        reply = worker.call("Runtime.evaluate", {"contextId": isolated_context, "expression": doc_only,
++                            "returnByValue": True, "timeout": 2000, "allowUnsafeEvalBlockedByCSP": False}, worker.session)
++        if 'exceptionDetails' in reply:
++            raise ValueError('CURRENT_DOCUMENT')
++        return reply.get('result',{}).get('value',{})
++
++    from independent.current import capture_current
++    doc_only = '(' + (HERE/'document-read.mjs').read_text().split('export ',1)[1] + ')(document,window)'
++    current = capture_current(worker, URL, read_current)
++    if read_current() != observed['documentRead']:
++        raise ValueError('CURRENT_CHANGED')
+     root = worker.call("DOM.getDocument", {"depth": 0}, worker.session)["root"]["nodeId"]
+     heading = worker.call("DOM.querySelector", {"nodeId": root, "selector": "h1"}, worker.session)["nodeId"]
+     fonts = worker.call("CSS.getPlatformFontsForNode", {"nodeId": heading}, worker.session)["fonts"] if heading else []
+     prove()
+-    return {**observed, "headingGlyphs": fonts}
++    return {**observed, "headingGlyphs": fonts, "currentPaint": current}
+diff --git a/tools/sitemap-series/independent/current-pixels.cjs b/tools/sitemap-series/independent/current-pixels.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3b2a17c2de56b2128126c7b6c82f2ad378a531d
+--- /dev/null
++++ b/tools/sitemap-series/independent/current-pixels.cjs
+@@ -0,0 +1,26 @@
++// No file or image output. Run in the controller with the existing pinned decoder.
++const jpeg = require('node:module').createRequire(require.resolve('../../lighthouse-once/package.json'))('jpeg-js');
++function classify({data, clip, boxes}) {
++  const bytes = Buffer.from(data, 'base64');
++  if (bytes.length > 49152 || !bytes.length || bytes.toString('base64') !== data) return 'CURRENT_IMAGE';
++  const img = jpeg.decode(bytes, {useTArray:true, tolerantDecoding:false, maxResolutionInMP:0.05, maxMemoryUsageInMB:8});
++  const dpr = 1.75;
++  if (img.width !== clip.width*dpr || img.height !== clip.height*dpr) return 'CURRENT_IMAGE';
++  for (const [l,t,r,b] of boxes) {
++    const tones = [];
++    for(let y=Math.ceil((t-clip.y)*dpr)+1; y<Math.floor((b-clip.y)*dpr)-1; y++)
++      for(let x=Math.ceil((l-clip.x)*dpr)+1; x<Math.floor((r-clip.x)*dpr)-1; x++) {
++        const p=4*(y*img.width+x);
++        tones.push((54*img.data[p]+183*img.data[p+1]+19*img.data[p+2])/256);
++      }
++    if (tones.length<16) return 'CURRENT_IMAGE';
++    tones.sort((a,b)=>a-b);
++    if (tones[Math.floor(tones.length*.90)]-tones[Math.floor(tones.length*.05)]<36) return 'CURRENT_BLANK';
++  }
++  return 'CURRENT_INK';
++}
++if (require.main===module) {
++  try {process.stdout.write(classify(JSON.parse(require('node:fs').readFileSync(0,'utf8'))));}
++  catch {process.stdout.write('CURRENT_IMAGE');}
++}
++module.exports={classify};
+diff --git a/tools/sitemap-series/independent/current.py b/tools/sitemap-series/independent/current.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b0d71497e082dd8367de5d7c86c835ffc8ecf36
+--- /dev/null
++++ b/tools/sitemap-series/independent/current.py
+@@ -0,0 +1,91 @@
++"""One RAM-only post-trace crop of two static label glyphs on the owned target."""
++import json
++import math
++import os
++from pathlib import Path
++import subprocess
++
++ROOT = Path(__file__).resolve().parent
++LIVE = "https://staging.hirameki.dev/ja/regexp/"
++FIXTURE = "https://timeline.invalid/one"
++
++
++def need(value, reason):
++    if not value:
++        raise ValueError(reason)
++
++
++def identity(page):
++    return (page.owner.page, page.owner.context, page.session, page.frame_key, page.loader)
++
++
++def scope(page, url):
++    closed = (url == FIXTURE and page.role == 'PROBE' and page.source is None and
++              getattr(page, 'current_fixture', False))
++    measured = (url == LIVE and page.role == 'MEASURE' and page.source is not None and
++                page.tally['stage'] == 'RENDER' and not page.cut)
++    return (page.trace_phase == 'SEALED' and page.r['trace_closed'] is True and
++            page.r['chrome'] == 'Chrome/158.0.8127.107' and page.r['page_bound'] and
++            page.owner.granted and not page.owner.closing and page.close_phase is None and
++            page.session == page.owner.session and page.navigation == url and (closed or measured))
++
++
++class CurrentCrop:
++    def consume_current_ticket(self, params, session):
++        ticket = getattr(self, '_current_ticket', None)
++        self._current_ticket = None
++        return bool(ticket and params is ticket[0] and session == self.session and
++                    identity(self) == ticket[1] and scope(self, ticket[2]))
++
++
++def clip_for(boxes):
++    need(isinstance(boxes,list) and len(boxes)==2, 'CURRENT_REGION')
++    for box in boxes:
++        need(isinstance(box,list) and len(box)==4 and all(type(v) in (int,float) and math.isfinite(v) for v in box),'CURRENT_REGION')
++        l,t,r,b = box
++        need(0<=l<r<=412 and 0<=t<b<=823 and 4<=r-l<=48 and 5<=b-t<=64,'CURRENT_REGION')
++    first, last = boxes
++    need(first[2]<=last[0] and first[1]==last[1] and first[3]==last[3], 'CURRENT_REGION')
++    x,y = (4*math.floor(v/4) for v in first[:2])
++    right,bottom = (4*math.ceil(v/4) for v in last[2:])
++    need(right<=412 and bottom<=823 and right-x<=128 and bottom-y<=72, 'CURRENT_REGION')
++    return dict(x=x,y=y,width=right-x,height=bottom-y,scale=1)
++
++
++def capture_current(page, url, observe):
++    expected = identity(page)
++    def bind():
++        need(all(isinstance(s,str) and s for s in expected) and identity(page)==expected and scope(page,url), 'CURRENT_BINDING')
++        try:
++            current = page.frame_read(url)
++        except Exception as exc:
++            raise ValueError('CURRENT_BINDING') from exc
++        need(current==expected[-2:], 'CURRENT_BINDING')
++        page.owner.prove(page.call,url)
++
++    bind()
++    first = observe()
++    need(first.get('state')!='ERROR_PAGE', 'CURRENT_ERROR')
++    need(first.get('state')=='READ' and first.get('url')==url and first.get('viewport')==[412,823,1.75,1,0,0], 'CURRENT_DOCUMENT')
++    clip = clip_for(first.get('bodyCrops'))
++    need(not getattr(page,'_current_used',False), 'CURRENT_REUSE')
++    page._current_used = True
++    params = dict(format='jpeg', quality=100, fromSurface=True, captureBeyondViewport=False, clip=clip)
++    page._current_ticket = (params,expected,url)
++    try:
++        reply = page.call('Page.captureScreenshot',params,page.session)
++        need(page._current_ticket is None and isinstance(reply,dict) and set(reply)=={'data'} and
++             isinstance(reply['data'],str) and 0<len(reply['data'])<=65536,'CURRENT_CAPTURE')
++    finally:
++        page._current_ticket = None
++    bind()
++    need(observe()==first, 'CURRENT_CHANGED')
++    bind()
++    # The decoder has no URL input, inherited descriptors or browser connection.
++    checker = subprocess.run(['node',str(ROOT/'current-pixels.cjs')],input=json.dumps(
++        dict(data=reply['data'],clip=clip,boxes=first['bodyCrops'])).encode(),
++        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=7,close_fds=True,env={"PATH":os.environ["PATH"],"LANG":"C"})
++    label = checker.stdout
++    need(checker.returncode==0 and label in (b'CURRENT_INK',b'CURRENT_BLANK',b'CURRENT_IMAGE'), 'CURRENT_IMAGE')
++    need(label==b'CURRENT_INK',label.decode('ascii'))
++    return 'CURRENT_INK'
+diff --git a/tools/sitemap-series/independent/current.test.mjs b/tools/sitemap-series/independent/current.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f6714d2e608cb3f133eb877951bcd035c80b7411
+--- /dev/null
++++ b/tools/sitemap-series/independent/current.test.mjs
+@@ -0,0 +1,29 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {createRequire} from 'node:module';
++import {classify} from './current-pixels.cjs';
++import {verifyDocument} from './document.mjs';
++import {selectOne} from './axes.mjs';
++import {fixture} from './fixture.mjs';
++const jpeg=createRequire(new URL('../../lighthouse-once/package.json',import.meta.url))('jpeg-js');
++const page=selectOne(182,'https://staging.hirameki.dev/ja/regexp/');
++const boxes=[[4,4,20,28],[36,4,52,28]];
++const clip={x:4,y:4,width:48,height:24,scale:1};
++for(const [name,ink,expected] of [['blank',0,'CURRENT_BLANK'],['one glyph only',1,'CURRENT_BLANK'],['both',2,'CURRENT_INK']]){
++  test(name,()=>{
++    const width=84,height=42,data=Buffer.alloc(width*height*4,255);
++    for(let x=0;x<width;x++) for(let y=0;y<height;y++)
++      if(y%6<2 && ((ink>=1&&x<28)||(ink===2&&x>=56)))data.fill(0,4*(y*width+x),4*(y*width+x)+3);
++    const encoded=Buffer.from(jpeg.encode({data,width,height},100).data).toString('base64');
++    assert.equal(classify({boxes,clip,data:encoded}),expected);
++    assert.equal(classify({boxes,clip:{...clip,width:52},data:encoded}),'CURRENT_IMAGE');
++  });
++}
++test('post-trace body ink can corroborate a stale trace image but cannot identify a different route',()=>{
++  const {input}=fixture(page,'normal');
++  input.trace.traceEvents.push({name:'Paint',ts:4,args:{frame:input.frame}});
++  assert.throws(()=>verifyDocument(input,page),{message:'PAINT_FRAME_STALE'});
++  input.documentRead.currentPaint='CURRENT_INK';
++  assert.equal(verifyDocument(input,page).displayHold,'PAINT_FRAME_STALE');
++  input.documentRead.url+='other';assert.throws(()=>verifyDocument(input,page),{message:'LIVE_DOCUMENT'});
++});
+diff --git a/tools/sitemap-series/independent/document-read.mjs b/tools/sitemap-series/independent/document-read.mjs
+index 157e2c1e80de6356b51d2ffc00006dcc528122ce..fc96ee6054e39c437f019695cbd5051ff91d76c2 100644
+--- a/tools/sitemap-series/independent/document-read.mjs
++++ b/tools/sitemap-series/independent/document-read.mjs
+@@ -52,5 +52,5 @@ export function readDocument(doc, win) {
+     }
+   }
+   return {state:'READ',url:doc.URL,lang:doc.documentElement.lang,heading:heading.innerText.trim(),
+-    bodyCrops,crops:[crops[0],crops.at(-1)]};
++    viewport:[win.innerWidth,win.innerHeight,win.devicePixelRatio,win.visualViewport?.scale,win.scrollX,win.scrollY],bodyCrops,crops:[crops[0],crops.at(-1)]};
+ }
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+index 4dd08792bf3d8b170d7edb168df9f2cdba8699eb..da4f385b2332740e9a8bfcb198b703dca8916ede 100644
+--- a/tools/sitemap-series/independent/document.mjs
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -49,6 +49,10 @@ export function verifyDocument(input, page) {
+   try {
+     paint(seen.crops);
+   } catch (err) {
++    if (err.message==='PAINT_FRAME_STALE' && seen.currentPaint==='CURRENT_INK') {
++      proof.displayHold='PAINT_FRAME_STALE';
++      return proof;
++    }
+     const regionFaults=['NAV_CONTRAST','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL'];
+     if (!regionFaults.includes(err.message) || !Array.isArray(seen.bodyCrops) || seen.bodyCrops.length!==2) throw err;
+     const [first,last]=seen.bodyCrops;
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index db7a081d50296382e5e6fe4001f474bf25cf97fe..6e4dd28f8131003346d86e986e916a49970a82c6 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -22,13 +22,13 @@ def validate(report,base,reservation_digest):
+     checked(set(doc) in ({'state','documentDigest','navigation'},{'state','documentDigest','navigation','displayHold'}) and doc['state']=='NORMAL' and doc['navigation'] in ('TARGET_ONLY','BOUND_INITIAL_BLANK','BOUND_SINGLE_DOCUMENT_CDP') and
+             re.fullmatch('[0-9a-f]{64}',doc['documentDigest']), 'DOCUMENT')
+     if 'displayHold' in doc:
+-        checked(doc['displayHold'] in ('NAV_CONTRAST','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL') and
++        checked(doc['displayHold'] in ('NAV_CONTRAST','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','PAINT_FRAME_STALE') and
+                 report['display'] in (dict(state='unknown',reason=doc['displayHold']),
+                                       dict(state='fail',reason='CONTROL_MISSING_HIDDEN_OR_WRONG')), 'DISPLAY_EVIDENCE')
+-    if report['display'].get('reason') in ('NAV_CONTRAST','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL'):
++    if report['display'].get('reason') in ('NAV_CONTRAST','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','PAINT_FRAME_STALE'):
+         checked(doc.get('displayHold')==report['display']['reason'], 'DISPLAY_EVIDENCE')
+     checked(report['operation']==dict(state='unknown',reason='NO_ISOLATED_USE_TRIAL') and
+-            report['display'] in (dict(state='unknown',reason='NAV_CONTRAST'),
++            report['display'] in (dict(state='unknown',reason='PAINT_FRAME_STALE'),dict(state='unknown',reason='NAV_CONTRAST'),
+                 dict(state='unknown',reason='PAINT_REGION_VIEWPORT'),dict(state='unknown',reason='PAINT_REGION_SMALL'),
+                 dict(state='unknown',reason='READABILITY_UNCONFIRMED'),
+                 dict(state='unknown',reason='TEMPLATE_PENDING'),dict(state='pass',reason='INITIAL_INPUTS_AND_TWO_MATCHES'),
+diff --git a/tools/sitemap-series/independent/test_current.py b/tools/sitemap-series/independent/test_current.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..93e61ae1fd5a94b54b2fdf7a376f14d719054787
+--- /dev/null
++++ b/tools/sitemap-series/independent/test_current.py
+@@ -0,0 +1,48 @@
++import sys
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import patch
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++import current as c
++
++class Page(c.CurrentCrop):
++    def __init__(self):
++        self.session='session';self.frame_key='frame';self.loader='loader'
++        self.owner=SimpleNamespace(page='p',context='c',session=self.session,granted=True,closing=False,prove=lambda *args:None)
++        self.trace_phase='SEALED';self.tally={'stage':'RENDER'};self.source=True;self.cut=False
++        self.role='MEASURE';self.navigation=c.LIVE;self.close_phase=None
++        self.r={'trace_closed':True,'chrome':'Chrome/158.0.8127.107','page_bound':True}
++        self.drift=False
++    def frame_read(self,url):
++        return self.frame_key,self.loader
++    def call(self,m,p,s):
++        assert m=='Page.captureScreenshot' and self.consume_current_ticket(p,s)
++        if self.drift:self.loader='next'
++        return {'data':'abcdef'}
++
++class Tests(unittest.TestCase):
++    def setUp(self):
++        self.page=Page()
++        self.doc={'state':'READ','url':c.LIVE,'viewport':[412,823,1.75,1,0,0],'bodyCrops':[[4,4,20,28],[36,4,52,28]]}
++    def capture(self):
++        return c.capture_current(self.page,c.LIVE,lambda:self.doc.copy())
++    def test_post_seal_and_one_shot(self):
++        with patch.object(c.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=b'CURRENT_INK')):
++            self.assertEqual(self.capture(),'CURRENT_INK')
++            with self.assertRaisesRegex(ValueError,'CURRENT_REUSE'):self.capture()
++    def test_wrong_scope(self):
++        for k,v in [('trace_phase','ACTIVE'),('role','PROBE'),('source',None),('navigation',c.FIXTURE),('cut',True),('close_phase','DRAIN')]:
++            with self.subTest(k=k),patch.object(self.page,k,v),self.assertRaisesRegex(ValueError,'CURRENT_BINDING'):
++                self.capture()
++    def test_loader_changed(self):
++        self.page.drift=True
++        with self.assertRaisesRegex(ValueError,'CURRENT_BINDING'):self.capture()
++    def test_no_ticket_or_foreign_session(self):
++        self.assertFalse(self.page.consume_current_ticket({},'s'))
++        obj={};self.page._current_ticket=(obj,c.identity(self.page),c.LIVE)
++        self.assertFalse(self.page.consume_current_ticket(obj,'other'))
++        self.assertIsNone(self.page._current_ticket)
++    def test_geometry_and_error(self):
++        for field,value,code in [('bodyCrops',None,'CURRENT_REGION'),('state','ERROR_PAGE','CURRENT_ERROR'),('viewport',[412,823,1.75,1,0,1],'CURRENT_DOCUMENT')]:
++            with self.subTest(field=field),patch.dict(self.doc,{field:value}),self.assertRaisesRegex(ValueError,code):self.capture()
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 30f4cf06a727bfa849b17bbe4dec369e6829974b..31f13f6843e3388c6d2214b7863298563fcdcf25 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -75,7 +75,9 @@ class ScopedBroker(ModuleLive):
+             self.page.tally['redirect']=red
+         return p
+ 
+-class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
++from independent.current import CurrentCrop
++
++class ColdPage(CurrentCrop,DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal):
+     broker_class=ScopedBroker
+ 
+     def phase(self, name):
+@@ -125,7 +127,7 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         from independent.capture import capture
+         require(INDEX == 182, 'PILOT_INDEX')
+         evidence = capture(self)
+-        self.document_read = evidence['documentRead']
++        self.document_read = {**evidence['documentRead'], 'currentPaint': evidence['currentPaint']}
+         self.presentation = evidence['existingDocument']
+         self.heading_glyphs = evidence['headingGlyphs']
+         require(self.document_read.get('state') == 'READ' and self.document_read.get('url') == DOC, 'LIVE_DOCUMENT')
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index d50cc7949a858b0dcb0f9020945a16debfe1d381..73a3d9c537c469edab187128cc4174744cbade5f 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -175,7 +175,7 @@ def command_page(index,mode):
+         # A partial navigation cannot qualify as a score. Even an observed redirect is
+         # not followed. Unknown process/protocol cleanliness stops all further starts.
+         t=row.get('producer') or {}
+-        labels={'PAINT_VIEW','PAINT_NAVIGATION','PAINT_FRAME_ABSENT','PAINT_FRAME_METADATA','PAINT_STREAM_MISMATCH','PAINT_FCP_ORDER','PAINT_FRAME_STALE','PAINT_DATA_SIZE','PAINT_BASE64','PAINT_JPEG_DECODE','PAINT_DIMENSIONS','PAINT_REGION_FORMAT','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','LH_FRAME','LH_METRIC','LH_TRACE','NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
++        labels={'CURRENT_BINDING','CURRENT_REGION','CURRENT_CHANGED','CURRENT_CAPTURE','CURRENT_DOCUMENT','CURRENT_ERROR','CURRENT_IMAGE','CURRENT_BLANK','CURRENT_REUSE','PAINT_VIEW','PAINT_NAVIGATION','PAINT_FRAME_ABSENT','PAINT_FRAME_METADATA','PAINT_STREAM_MISMATCH','PAINT_FCP_ORDER','PAINT_FRAME_STALE','PAINT_DATA_SIZE','PAINT_BASE64','PAINT_JPEG_DECODE','PAINT_DIMENSIONS','PAINT_REGION_FORMAT','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','LH_FRAME','LH_METRIC','LH_TRACE','NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)

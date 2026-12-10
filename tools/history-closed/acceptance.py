@@ -19,3 +19,10 @@ def accepted(role, row):
             row.get("committedPair") == MULTIPLE[role] and evidence.get("sameFrame") is True and
             evidence.get("sameLoader") is False and evidence.get("docResponses") == 2 and
             evidence.get("frameCommits") == 2 and evidence.get("sameDocument") == 0)
+
+CURRENT = {"INK":"CURRENT_INK","WHITE":"CURRENT_BLANK","ERROR":"CURRENT_ERROR","MOVE":"CURRENT_BINDING"}
+
+def current_accepted(rows):
+    if type(rows) is not dict or set(rows)!=set(CURRENT):
+        return False
+    return all(rows[key]==dict(label=label, collected=True) for key,label in CURRENT.items())

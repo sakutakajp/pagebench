@@ -19,7 +19,8 @@ NAV_TREE = 'd1736dc0627151a533b9e76986b12c6855906512'
 DOCUMENT_TREE = 'd6552b275ee4583518cf39bbe53a585b2c7a605a'
 HISTORY_TREE = '71db611e29a9f90cd5ad195d59e1c4ee2057c49e'
 PAIR_TREE = '4064d55643deba7520dc9f0c122f7a364f54a24f'
-ACTIVE_TREE = '41d43db38f03bb91a8c689a9f9dff15a670d3558'
+PAINT_TREE = '41d43db38f03bb91a8c689a9f9dff15a670d3558'
+ACTIVE_TREE = 'a6238bc7a8a5dc76ef772b5968161adcb8a05293'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -82,6 +83,10 @@ def activate():
     require(git('write-tree')==PAIR_TREE,'PAIR_TREE')
     delta=(HERE/'paint-proof.patch').read_bytes()
     require(hashlib.sha256(delta).hexdigest()=='32fdd0519fcf70279f66d8a94cca9f40f900452613266a9135d395d362a3117b','PAINT_PATCH')
+    git('apply','--index','-',data=delta)
+    require(git('write-tree')==PAINT_TREE,'PAINT_TREE')
+    delta=(HERE/'current-paint.patch').read_bytes()
+    require(hashlib.sha256(delta).hexdigest()=='3e8bd71cb36dcd06bfaf9bc4512a966fda9983da9aeaff4f94b679f6211b88bc','CURRENT_PATCH')
     git('apply','--index','-',data=delta)
     source_check(True)
 

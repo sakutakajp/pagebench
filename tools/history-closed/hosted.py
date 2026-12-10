@@ -9,7 +9,8 @@ import time
 
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent/"review182"),str(Path.cwd()/"tools/sitemap-series")]
-from acceptance import EXPECTED_GATE, accepted
+from acceptance import EXPECTED_GATE, accepted, CURRENT, current_accepted
+from independent.current import CurrentCrop, capture_current
 from verdict import ONE,TWO,EXPECTED,observation,committed_pair
 from local182 import admit_child,create,event
 import native_closed
@@ -26,6 +27,15 @@ import hashlib
 
 HTML=b'<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; base-uri \'none\'; form-action \'none\'"><link rel="icon" href="data:,"><main>Fixture</main></html>'
 OBS={"Network.requestWillBeSent","Network.responseReceived","Network.loadingFinished","Page.navigatedWithinDocument","Page.frameStartedNavigating","Page.frameNavigated"}
+def rendered_fixture(role):
+    # No scripts, remote styles, images or form data. The white overlay preserves DOM geometry.
+    white='<aside style="position:fixed;inset:0;background:white;pointer-events:none"></aside>' if role=="WHITE" else ""
+    error=' data-nuxt-error' if role=="ERROR" else ""
+    return ("""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+    <link rel="icon" href="data:,"><main"""+error+"""><h1>表示試験</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
+    <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文</p></div></div></main>"""+white+"</html>").encode()
+
 def run():
     admit_child()
     producer=native_closed.producer;configure(producer)
@@ -34,7 +44,15 @@ def run():
     categories=json.loads(subprocess.check_output(cmd,timeout=20))
     rows={}
     exits=NativeExits()
-    class Lab(Probe):
+    class Lab(CurrentCrop,Probe):
+        current_fixture=False
+
+        def call(self,method,params=None,session=None):
+            reply=super().call(method,params,session)
+            if method=="Page.captureScreenshot" and self.current_fixture and role=="MOVE":
+                self.visit(TWO)
+            return reply
+
         testing=False
         def history(self):
             require(self.testing and self.owner.granted and not self.owner.closing and self.source is None,"HISTORY_OWNER")
@@ -71,7 +89,7 @@ def run():
                 self.seen_handles.add(p["requestId"]);self.served.append(request["url"])
                 params=dict(requestId=p["requestId"],responseCode=200,responseHeaders=[
                     dict(name="Content-Type",value="text/html; charset=utf-8"),dict(name="Cache-Control",value="no-store")],
-                    body=base64.b64encode(HTML).decode())
+                    body=base64.b64encode(rendered_fixture(role) if self.current_fixture else HTML).decode())
                 self.fulfill.add(self.send("Fetch.fulfillRequest",params,self.session));return
             if m=="Network.requestWillBeSent" and p.get("request",{}).get("url")=="data:,":
                 require(p["frameId"]==self.frame_key and p["type"] in ("Other","Image")
@@ -108,12 +126,16 @@ def run():
             count=len(self.permits)
             while (len(self.served)!=count or self.fulfill or sum(m=="Page.frameNavigated" for m,p in self.record)!=count
                    or sum(m=="Network.loadingFinished" for m,p in self.record)!=count):self.pump()
-            self.until("document.readyState==='complete' && document.querySelector('main')?.textContent==='Fixture'")
+            if self.current_fixture:self.until("document.readyState==='complete' && document.querySelectorAll('main label').length===4")
+            else:self.until("document.readyState==='complete' && document.querySelector('main')?.textContent==='Fixture'")
             return self.anchor(url)
 
         def exercise(self):
             self.bind();self.testing=True
             self.inline=set();self.fulfill=set();self.seen_handles=set();self.served=[];self.permits=[];self.record=[]
+            self.current_fixture=role in CURRENT
+            if self.current_fixture:
+                self.call("Emulation.setDeviceMetricsOverride",dict(width=412,height=823,deviceScaleFactor=1.75,mobile=True),self.session)
             initial=self.anchor("about:blank");base=self.history()
             self.call("Tracing.start",dict(categories=",".join(categories),transferMode="ReturnAsStream",options="sampling-frequency=10000"),self.session)
             first=self.visit(ONE)
@@ -133,6 +155,23 @@ def run():
                 require(len(raw)<=40*1024*1024,"TRACE_LIMIT")
                 if chunk.get("eof"):break
             self.call("IO.close",dict(handle=self.stream),self.session)
+            if self.current_fixture:
+                self.trace_phase="SEALED";self.r["trace_closed"]=True;self.loader=first["loader"]
+                expr="("+ (Path.cwd()/"tools/sitemap-series/independent/document-read.mjs").read_text().split("export ",1)[1]+")(document,window)"
+                try:
+                    label=capture_current(self,ONE,lambda:self.evaluate(expr))
+                except ValueError as err:
+                    if str(err) not in CURRENT.values():raise
+                    label=str(err)
+                require(label==CURRENT[role],"CURRENT_EXPECTATION")
+                require(len(self.served)==(2 if role=="MOVE" else 1) and self.permits==self.served
+                        and not self.fulfill and not self.inline, "CURRENT_TERMINAL")
+                if role=="MOVE":
+                    moved=self.anchor(TWO)
+                    require(moved["frame"]==first["frame"] and moved["loader"]!=first["loader"],"CURRENT_MOVE")
+                self.result={"label":label}
+                self.finish()
+                return
             events=[e for e in json.loads(raw)["traceEvents"] if e.get("name")=="navigationStart"]
             require(not self.inline and not self.fulfill and self.permits==self.served and self.anchor(last["url"])==last,"TERMINAL")
             self.result=observation(events,self.record,initial,first,last,base,final)
@@ -149,7 +188,10 @@ def run():
                 ("TARGET_ONLY","BOUND_INITIAL_BLANK","BOUND_SINGLE_DOCUMENT_CDP"))
             self.result["secondDocumentRejected"]=(checked.returncode==1 and code=="NAV_EXTRA_DOCUMENT")
             print("HISTORY_PROVISIONAL",role,json.dumps(self.result,separators=(",",":")),flush=True)
-            self.testing=False;self.loader=None;self.load=False
+            self.finish()
+
+        def finish(self):
+            self.testing=False;self.current_fixture=False;self.loader=None;self.load=False
             self.navigate("chrome://sandbox/");self.until(SANDBOX)
             require(self.frame_read("chrome://sandbox/")==(self.frame_key,self.loader),"FRAME")
             self.owner.prove(self.call,"chrome://sandbox/");self.r["renderer_sandbox"]=True
@@ -160,7 +202,8 @@ def run():
     require(probe["renderer_sandbox"] and probe["unit_exit"]=="CLEAN" and probe["unit_collected"] and
             probe["root_removed"] and probe["clean_protocol"] and probe["shutdown"]["eof"],"SANDBOX_PROBE")
     print("HISTORY_SANDBOX CLEAN",flush=True)
-    for role in EXPECTED:
+    current_rows={}
+    for role in (*EXPECTED,*CURRENT):
         capture=[];row=service.receipt()
         def factory(*args):
             w=Lab(*args);capture.append(w);return w
@@ -175,12 +218,17 @@ def run():
                 all(row[k] is True for k in ("inside_boundary","page_bound","renderer_sandbox","clean_protocol","unit_collected","root_removed"))
                 and row["unit_exit"]=="CLEAN" and all(row["shutdown"][k] is True for k in ("disposeAck","contextsEmpty","inventoryEmpty","rootSelf","ack","eof")),"CLEANUP")
         result=capture[0].result
+        if role in CURRENT:
+            current_rows[role]=dict(label=result["label"],collected=True)
+            print("CURRENT_CASE",role,result["label"],"COLLECTED",flush=True)
+            continue
         result["retirement"]={"unitExit":row["unit_exit"],"unitCollected":row["unit_collected"],"rootRemoved":row["root_removed"]}
         rows[role]=result
         print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
     head,run_id=event(os.environ)
     ok=all(accepted(k,rows[k]) for k in EXPECTED_GATE)
-    summary=dict(head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
+    ok=ok and current_accepted(current_rows)
+    summary=dict(current=current_rows,head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
     create(Path(os.environ["RUNNER_TEMP"])/"history-closed-summary.json",summary)
     print("HISTORY_SUMMARY",hashlib.sha256(canonical(summary)).hexdigest(),flush=True)
     require(ok,"CLASSIFICATION")

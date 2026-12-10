@@ -73,9 +73,9 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=23,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=24,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench paint evidence 182 '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench current document 182 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -86,7 +86,7 @@ class Fixture:
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
-        for branch in (p.PAIR_22,p.HISTORY_21,p.HISTORY_FIRST,p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
+        for branch in (p.PAINT_23,p.PAIR_22,p.HISTORY_21,p.HISTORY_FIRST,p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
             self.rows['git/matching-refs/heads/'+branch]=[
                 dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==branch+'/fixed-']
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
@@ -154,8 +154,10 @@ class Checks(unittest.TestCase):
                      evidence=dict(sameFrame=True,sameLoader=False,docResponses=2,frameCommits=2,sameDocument=0),singleDocument=k in ("CONTROL","REPLACE","PUSH"),
                      secondDocumentRejected=k in ("RELOAD","OTHER_URL"),retirement=dict(unitExit="CLEAN",unitCollected=True,rootRemoved=True))
                      for k,v in expected.items()})
+        from acceptance import CURRENT
+        history['current']={k:dict(label=v,collected=True) for k,v in CURRENT.items()}
         history_file=self.d/'history-closed-summary.json'
-        for obj,field,bad in ((history,'head','0'*40),(history,'run',0),(history,'passed',False),
+        for obj,field,bad in ((history['current']['MOVE'],'collected',False),(history['current']['WHITE'],'label','CURRENT_INK'),(history,'head','0'*40),(history,'run',0),(history,'passed',False),
                               (history['cases']['OTHER_URL'],'secondDocumentRejected',False),
                               (history['cases']['OTHER_URL']['retirement'],'unitExit','FAILURE'),
                               (history['cases']['PUSH']['retirement'],'rootRemoved',False)):
