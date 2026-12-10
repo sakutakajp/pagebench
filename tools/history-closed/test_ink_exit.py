@@ -1,9 +1,10 @@
 """Fixed synthetic evidence. No service, network or official job started."""
 import subprocess,sys,unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from ink_exit import UNIT,client_args,client_labels,query,accepted_exit
+from ink_exit import Watch,UNIT,client_args,client_labels,query,accepted_exit
 KEY='2'*32
 ROOT='/tmp/pb-private-root-abcd1234/tree'
 def row(message):
@@ -22,6 +23,21 @@ class ExitTests(unittest.TestCase):
         self.assertEqual(got[:5],['/usr/bin/sudo','-n','SYSTEMD_LOG_TARGET=journal','--','/usr/bin/systemd-run'])
         self.assertEqual(got[got.index('--')+1:],[x for x in argv[3:] if x!='--quiet'])
         with self.assertRaises(ValueError):client_args(argv[:-1])
+    def test_bind_from_launch_arguments(self):
+        prop='--property=RootDirectory='
+        args=['/usr/bin/sudo','-n','--','/usr/bin/systemd-run','--system','--quiet','--pipe','--wait','--collect','--unit='+UNIT]
+        for roots,valid in [([ROOT],True),([],False),([ROOT,ROOT],False),(['/tmp/other'],False)]:
+            with self.subTest(roots=roots), patch('ink_exit.query',return_value=('BOUND',KEY)) as read, patch('ink_exit.client_pid',return_value=123):
+                launch=SimpleNamespace(args=client_args(args+[prop+r for r in roots]+['/canary','--chrome']))
+                watch=Watch()
+                watch.bind_observer(launch)
+                if valid:
+                    read.assert_called_once_with(ROOT,None)
+                    self.assertEqual((watch.binding,watch.key,watch.pid),('BOUND',KEY,123))
+                else:
+                    read.assert_not_called()
+                    self.assertEqual((watch.binding,watch.key,watch.pid),('UNIT_UNOBSERVED',None,None))
+
     def test_manager(self):
         for kv,want in [({},'INACTIVE_SUCCESS_ZERO'),({'LoadState':'not-found'},'COLLECTED'),({'InvocationID':'f'*32},'UNBOUND'),({'RootDirectory':'/tmp/other'},'UNBOUND'),({'Result':'timeout'},'UNIT_TIMEOUT'),({'ExecMainStatus':'1'},'FINAL_FAILURE'),({'ActiveState':'deactivating'},'MAIN_ZERO')]:
             with self.subTest(want=want):self.assertEqual(query_unit(**kv),want)

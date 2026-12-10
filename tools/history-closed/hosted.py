@@ -152,11 +152,14 @@ def run():
             watch.start()
             self.owner.closing=True;self.call("Browser.close");self.r["clean_protocol"]=True
 
+    observe_one(service,Lab,watch,producer.BINARY)
+
+def observe_one(service,wire_class,watch,binary):
     row=service.receipt()
     row['_inkExit']=watch
     capture=[]
     def factory(*args):
-        item=Lab(*args);capture.append(item);return item
+        item=wire_class(*args);capture.append(item);return item
     service.Wire=factory
     try:
         service.exercise(row)
@@ -167,7 +170,7 @@ def run():
             closeAck=shutdown.get('ack'),closeEof=shutdown.get('eof'),serviceStderr='DEV_NULL',
             ink=len(capture)==1 and getattr(capture[0],'result',None)=={'label':'CURRENT_INK'})
         print('INK_EXIT',json.dumps(facts,separators=(',',':')),flush=True)
-    require(len(capture)==1 and row['binary']==producer.BINARY and row['chrome']=='Chrome/158.0.8127.107' and
+    require(len(capture)==1 and row['binary']==binary and row['chrome']=='Chrome/158.0.8127.107' and
             all(row[k] is True for k in ('inside_boundary','page_bound','renderer_sandbox','clean_protocol','unit_collected','root_removed'))
             and row['unit_exit']=='CLEAN' and all(shutdown.get(k) is True for k in ('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof')),'CLEANUP')
     require(accepted_exit(facts),'EXIT_UNCONFIRMED')

@@ -66,21 +66,30 @@ def client_labels(rows,pid,key):
         message=r['MESSAGE']
         if message.startswith('Failed to query unit state:'):return 'CLIENT_UNIT_QUERY_ERROR'
         if int(r['PRIORITY'])<=4:return 'CLIENT_WARNING_OR_ERROR'
-        if message=='Running as unit: '+UNIT+'; invocation ID: '+key:started=True
-        if message=='Finished with result: success':ended=True
+        if message.startswith('Running as unit:'):
+            if started or message!='Running as unit: '+UNIT+'; invocation ID: '+key:
+                return 'CLIENT_UNCONFIRMED'
+            started=True
+        if message.startswith('Finished with result:'):
+            if not started or ended or message!='Finished with result: success':
+                return 'CLIENT_UNCONFIRMED'
+            ended=True
     return 'CLIENT_CLEAN' if started and ended else 'CLIENT_UNCONFIRMED'
 
 class Watch:
     client_args=staticmethod(client_args)
     def __init__(self):
         self.t0=time.monotonic_ns();self.since=int(time.time())
-        self.key=self.pid=self.thread=None
+        self.key=self.terminal_key=self.pid=self.thread=None
         self.stop=threading.Event()
         self.live='UNOBSERVED';self.main_zero=False;self.binding='UNOBSERVED'
         self.data=dict(waitStartMs=None,waitEndMs=None,waitStatus=None,waitTimedOut=False)
     def ms(self):return (time.monotonic_ns()-self.t0)//1000000
     def bind(self,p):
-        self.root=next(x.split('=',1)[1] for x in p.args if x.startswith('--property=RootDirectory='))
+        prefix='--property=RootDirectory='
+        roots=[arg[len(prefix):] for arg in p.args if arg.startswith(prefix)]
+        if len(roots)!=1:raise ValueError('UNIT_ROOT')
+        self.root=roots[0]
         if not re.fullmatch(r'/tmp/pb-private-root-[a-z0-9_]{8}/tree',self.root):raise ValueError('UNIT_ROOT')
         stage,self.key=query(self.root,None)
         if stage!='BOUND' or not self.key:raise ValueError('UNIT_BIND')
@@ -95,6 +104,8 @@ class Watch:
             while not self.stop.is_set() and time.monotonic()<end:
                 state,key=query(self.root,self.key)
                 if state=='MAIN_ZERO':self.main_zero=True
+                if state in ('INACTIVE_SUCCESS_ZERO','UNIT_TIMEOUT','FINAL_FAILURE'):
+                    self.terminal_key=key
                 if state not in ('BOUND','MAIN_ZERO'):
                     self.live=state
                     return
@@ -117,7 +128,7 @@ class Watch:
             except Exception:pass
         from queue_final import final_result
         terminal=final_result(self.key.encode()) if self.key else 'UNBOUND'
-        return dict(self.data,binding=self.binding,managerRecord=terminal,sameInvocation=self.key is not None,live=self.live,mainZero=self.main_zero or self.live=='INACTIVE_SUCCESS_ZERO',client=label)
+        return dict(self.data,binding=self.binding,managerRecord=terminal,sameInvocation=self.key is not None and self.key==self.terminal_key,live=self.live,mainZero=self.main_zero or self.live=='INACTIVE_SUCCESS_ZERO',client=label)
 
 def accepted_exit(f):
     return (f['binding']=='BOUND' and f['sameInvocation'] is True and f['live']=='INACTIVE_SUCCESS_ZERO' and
