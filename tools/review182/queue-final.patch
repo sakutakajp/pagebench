@@ -1,0 +1,206 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 9114814d68759c49898664805a2d72a449f1fc0c..0123bb6a478b7600786e61584d036699b722226b 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-current-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-queue-final-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child
+diff --git a/tools/sitemap-series/closed_queue_exit.py b/tools/sitemap-series/closed_queue_exit.py
+index 4aa19555fca07030fc5893e7babbcd7881d34dc8..128d11541b688b438d2f98ac4a95b979a174c604 100644
+--- a/tools/sitemap-series/closed_queue_exit.py
++++ b/tools/sitemap-series/closed_queue_exit.py
+@@ -24,6 +24,7 @@ class QueueExit:
+         self.terminal = None
+         self.failure = None
+         self.last_result = None
++        self.end_reason = 'NOT_OBSERVED'
+ 
+     def start(self, args):
+         try:
+@@ -76,6 +77,7 @@ class QueueExit:
+                 if self.stop.is_set():
+                     return
+                 if time.monotonic() >= deadline:
++                    self.end_reason = 'DEADLINE'
+                     break
+                 try:
+                     reply = subprocess.run(QUERY, env=ENV, cwd='/', stdin=subprocess.DEVNULL,
+@@ -86,6 +88,8 @@ class QueueExit:
+                     return
+                 if self.read != 'LOADED' or self.stop.wait(.05):
+                     return
++            else:
++                self.end_reason = 'SAMPLE_LIMIT'
+             self.read = 'TIME_BOUND'
+         except Exception:
+             self.read = 'UNAVAILABLE'
+@@ -118,6 +122,12 @@ def closed_queue(gate, service, binary, row, witness):
+     finally:
+         row.pop('_queueExit', None)
+         row['closedQueueExit'] = watch.finish(row.get('managerWaitStatus'), timed_out)
++        from queue_final import after_wait
++        facts = row['closedQueueExit']
++        facts['sampleEnd'] = watch.end_reason if facts['observation']=='TIME_BOUND' else facts['observation']
++        facts['mainExitSubState'] = (watch.terminal or {}).get('sub','UNOBSERVED') if not (watch.thread and watch.thread.is_alive()) else 'UNOBSERVED'
++        facts['managerFinal'] = after_wait(watch,row,facts)
++
+ 
+ 
+ class NativeWait(QueueExit):
+diff --git a/tools/sitemap-series/queue_final.py b/tools/sitemap-series/queue_final.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bf1f7ddb8155298c3fc2fb58b7918590f8e26f5
+--- /dev/null
++++ b/tools/sitemap-series/queue_final.py
+@@ -0,0 +1,49 @@
++"""Post-collection metadata for one bound system-manager invocation. No log text is requested."""
++import json
++import re
++import subprocess
++from unit_observer import ENV, UNIT, RESULT
++
++SUCCESS = '7ad2d189f7e94e70a38c781354912448'
++FAILURE = 'd9b373ed55a64feb8242e02dbe79a49c'
++
++
++def final_result(invocation):
++    if not isinstance(invocation, bytes) or not re.fullmatch(b'[0-9a-f]{32}', invocation) or invocation==b'0'*32:
++        return 'UNBOUND'
++    ident = invocation.decode('ascii')
++    fields = '_PID,_COMM,UNIT,INVOCATION_ID,MESSAGE_ID,UNIT_RESULT'
++    query = ['/usr/bin/journalctl', '--system', '--boot=0', '--no-pager', '--quiet',
++             '--lines=2', '--output=json', '--output-fields='+fields,
++             '_PID=1', '_COMM=systemd', 'UNIT='+UNIT, 'INVOCATION_ID='+ident,
++             'MESSAGE_ID='+SUCCESS, 'MESSAGE_ID='+FAILURE]
++    try:
++        proc = subprocess.run(query, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
++                              stderr=subprocess.DEVNULL, env=ENV, cwd='/', timeout=1)
++        if proc.returncode or len(proc.stdout)>4096:
++            return 'UNAVAILABLE'
++        rows = proc.stdout.splitlines()
++        if len(rows)!=1:
++            return 'ABSENT' if not rows else 'AMBIGUOUS'
++        row = json.loads(rows[0])
++        identity = {'_PID':'1','_COMM':'systemd','UNIT':UNIT,'INVOCATION_ID':ident}
++        if not isinstance(row,dict) or not all(row.get(k)==v for k,v in identity.items()):
++            return 'UNBOUND'
++        if row.get('MESSAGE_ID')==SUCCESS and 'UNIT_RESULT' not in row:
++            return 'DEACTIVATED_SUCCESS'
++        outcome=row.get('UNIT_RESULT')
++        if row.get('MESSAGE_ID')==FAILURE and isinstance(outcome,str) and outcome in RESULT-{'success'}:
++            return 'UNIT_'+outcome.replace('-','_').upper()
++        return 'UNAVAILABLE'
++    except (ValueError, OSError, subprocess.TimeoutExpired):
++        return 'UNAVAILABLE'
++
++
++def after_wait(watch,row,facts):
++    if facts['waitCode']!='WAIT_NONZERO':
++        return 'NOT_NEEDED'
++    if not (row.get('serviceReturned') is True and row.get('unit_collected') is True and
++            row.get('root_removed') is True and facts['observation'] not in ('IDENTITY_MISMATCH','MALFORMED') and
++            not (watch.thread and watch.thread.is_alive())):
++        return 'UNCONFIRMED'
++    return final_result(watch.invocation)
+diff --git a/tools/sitemap-series/review/queue-final-controls.py b/tools/sitemap-series/review/queue-final-controls.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f31205074fbb0f57d65a0da84289f1e1760ab2e1
+--- /dev/null
++++ b/tools/sitemap-series/review/queue-final-controls.py
+@@ -0,0 +1,90 @@
++"""Exercise closed queue admission, real process waits, and bounded synthetic PID 1 records."""
++from pathlib import Path
++import json
++from types import SimpleNamespace
++import subprocess
++import sys
++import unittest
++from unittest.mock import patch
++
++ROOT=Path(__file__).resolve().parents[1]
++sys.path[:0]=[str(ROOT),str(ROOT.parent/'unit-outcome')]
++import queue_final as f
++import closed_queue_exit as q
++
++KEY=b'7'*32
++GOOD=dict(_PID='1',_COMM='systemd',UNIT=f.UNIT,INVOCATION_ID=KEY.decode(),MESSAGE_ID=f.SUCCESS)
++
++class TestQueue(unittest.TestCase):
++    def query(self, records, status=0):
++        reply=SimpleNamespace(returncode=status,stdout=b'\n'.join(json.dumps(v).encode() for v in records))
++        with patch.object(f.subprocess,'run',return_value=reply) as run:
++            verdict=f.final_result(KEY)
++        args=run.call_args.args[0]
++        self.assertIn('INVOCATION_ID='+KEY.decode(),args)
++        self.assertIn('UNIT='+f.UNIT,args)
++        self.assertIn('_PID=1',args)
++        self.assertNotIn('MESSAGE',next(x for x in args if x.startswith('--output-fields=')).split('=')[1].split(','))
++        self.assertNotIn('sudo',args)
++        self.assertTrue(all(arg not in args for arg in ('-u','-f','--follow')))
++        return verdict
++    def test_final_success_and_post_main_timeout(self):
++        self.assertEqual(self.query([GOOD]),'DEACTIVATED_SUCCESS')
++        self.assertEqual(self.query([dict(GOOD,MESSAGE_ID=f.FAILURE,UNIT_RESULT='timeout')]),'UNIT_TIMEOUT')
++    def test_unknowns(self):
++        for rows,code in (([],'ABSENT'),([GOOD,GOOD],'AMBIGUOUS'),([dict(GOOD,UNIT='other')],'UNBOUND'),
++                ([dict(GOOD,INVOCATION_ID='0'*32)],'UNBOUND'),([dict(GOOD,_PID='2')],'UNBOUND'),
++                ([dict(GOOD,UNIT_RESULT='timeout')],'UNAVAILABLE'),
++                ([dict(GOOD,MESSAGE_ID=f.FAILURE,UNIT_RESULT='not-a-fixed-label')],'UNAVAILABLE')):
++            with self.subTest(code=code):self.assertEqual(self.query(rows),code)
++        self.assertEqual(self.query([GOOD],1),'UNAVAILABLE')
++    def test_missing_identity_never_reads(self):
++        with patch.object(f.subprocess,'run') as run:
++            for v in (None,b'',b'0'*32,b'?'):self.assertEqual(f.final_result(v),'UNBOUND')
++            run.assert_not_called()
++    def test_only_this_failed_returned_collected_unit(self):
++        watch=SimpleNamespace(invocation=KEY,thread=None)
++        row=dict(serviceReturned=True,unit_collected=True,root_removed=True)
++        facts=dict(waitCode='WAIT_NONZERO',observation='TIME_BOUND')
++        with patch.object(f,'final_result',return_value='DEACTIVATED_SUCCESS') as call:
++            self.assertEqual(f.after_wait(watch,row,facts),'DEACTIVATED_SUCCESS')
++            for key in row:self.assertEqual(f.after_wait(watch,dict(row,**{key:False}),facts),'UNCONFIRMED')
++            self.assertEqual(f.after_wait(watch,row,dict(facts,observation='IDENTITY_MISMATCH')),'UNCONFIRMED')
++            self.assertEqual(f.after_wait(watch,row,dict(facts,waitCode='WAIT_ZERO')),'NOT_NEEDED')
++            call.assert_called_once_with(KEY)
++    def test_budget_end_is_observation_only(self):
++        watch=q.QueueExit(None)
++        with patch.object(q.time,'monotonic',return_value=0),patch.object(q.subprocess,'run'),patch.object(watch,'observe',return_value='LOADED'),patch.object(watch.stop,'wait',return_value=False):
++            watch.sample()
++        self.assertEqual((watch.read,watch.end_reason),('TIME_BOUND','SAMPLE_LIMIT'))
++        watch=q.QueueExit(None)
++        with patch.object(q.time,'monotonic',side_effect=[0,9]):watch.sample()
++        self.assertEqual((watch.read,watch.end_reason),('TIME_BOUND','DEADLINE'))
++    def test_terminal_observation_and_gate_exit_are_independent(self):
++        # The shipped queue entry invokes this gate. Supply the already reconciled closed
++        # fixture and a real waited local child as the stand-in for the outer client.
++        sys.path.insert(0,str(ROOT.parent/'quoted-source'))
++        from fixture_controls import peer_cases, deepcopy, app, native_gate, Stop
++        canonical,_=peer_cases()
++        for status,final,expected in ((0,None,'PASS'),(1,'DEACTIVATED_SUCCESS','BURST_PROOF'),
++                                   (1,'UNIT_TIMEOUT','BURST_PROOF'),(1,'ABSENT','BURST_PROOF')):
++            with self.subTest(status=status,final=final):
++                row={}
++                def service(r):
++                    child=subprocess.Popen([sys.executable,'-I','-c','raise SystemExit('+str(status)+')'])
++                    app.service.Wire(child)
++                    rc=child.wait(timeout=5)
++                    r.update(deepcopy(canonical))
++                    r['unit_exit']='CLEAN' if rc==0 else 'FAILURE'
++                    watch=r['_queueExit'];watch.invocation=KEY
++                    watch.terminal=dict(mainCode='EXITED',mainStatus=0,result='success',sub='stop-sigterm')
++                def gate(s,b,r,w):
++                    return native_gate(s,b,r,w,lambda child:SimpleNamespace())
++                with patch.object(app.service,'exercise',service),patch.object(f,'final_result',return_value=final):
++                    try:q.closed_queue(gate,app.service,app.BINARY,row,'OTHER_FETCH');code='PASS'
++                    except Stop as exc:code=str(exc)
++                self.assertEqual(code,expected)
++                self.assertEqual(row['managerWaitStatus'],status)
++                self.assertEqual(row['closedQueueExit']['mainStatus'],0)
++                self.assertEqual(row['closedQueueExit']['managerFinal'],final or 'NOT_NEEDED')
++if __name__=='__main__':unittest.main(verbosity=2)

@@ -20,7 +20,8 @@ DOCUMENT_TREE = 'd6552b275ee4583518cf39bbe53a585b2c7a605a'
 HISTORY_TREE = '71db611e29a9f90cd5ad195d59e1c4ee2057c49e'
 PAIR_TREE = '4064d55643deba7520dc9f0c122f7a364f54a24f'
 PAINT_TREE = '41d43db38f03bb91a8c689a9f9dff15a670d3558'
-ACTIVE_TREE = 'a6238bc7a8a5dc76ef772b5968161adcb8a05293'
+CURRENT_TREE = 'a6238bc7a8a5dc76ef772b5968161adcb8a05293'
+ACTIVE_TREE = '4b0fb00b9043e5cacdb0b36ab1e1f7d8beb4d3ea'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -87,6 +88,10 @@ def activate():
     require(git('write-tree')==PAINT_TREE,'PAINT_TREE')
     delta=(HERE/'current-paint.patch').read_bytes()
     require(hashlib.sha256(delta).hexdigest()=='3e8bd71cb36dcd06bfaf9bc4512a966fda9983da9aeaff4f94b679f6211b88bc','CURRENT_PATCH')
+    git('apply','--index','-',data=delta)
+    require(git('write-tree')==CURRENT_TREE,'CURRENT_TREE')
+    delta=(HERE/'queue-final.patch').read_bytes()
+    require(hashlib.sha256(delta).hexdigest()=='a39a54fdbcf1fd80193d9cb9492c8fe4343a83694b28db3ca1db11a6a2633829','QUEUE_FINAL_PATCH')
     git('apply','--index','-',data=delta)
     source_check(True)
 
