@@ -1,0 +1,324 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 728b7b3..80a57e2 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-viewport-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review198'))
+         from local198 import admit_child
+diff --git a/tools/sitemap-series/remaining198.mjs b/tools/sitemap-series/remaining198.mjs
+index 87dca12..6a625eb 100644
+--- a/tools/sitemap-series/remaining198.mjs
++++ b/tools/sitemap-series/remaining198.mjs
+@@ -2,8 +2,9 @@
+ import {pathToFileURL} from 'node:url';
+ import {readExistingHeading} from './witness.mjs';
+ import {selectPage,documentFor} from './target.mjs';
+-import {matchDocument,physicalViewport} from '../navigation-performance/witness.mjs';
+-import {specFor,controlsFor,fieldPatch,verifyLimit,readOrdinary,verifyOrdinary} from '../navigation-performance/ordinary-document.mjs';
++import {viewport198,verifyLimit} from './viewport198.mjs';
++import {matchDocument} from '../navigation-performance/witness.mjs';
++import {specFor,controlsFor,fieldPatch,readOrdinary,verifyOrdinary} from '../navigation-performance/ordinary-document.mjs';
+ import {verifySource} from '../navigation-performance/source.mjs';
+ import {checkPaint} from '../navigation-performance/profile.mjs';
+ 
+@@ -18,11 +19,11 @@ function read198(win,details){
+   const heading=readExistingHeading();
+   if(heading.state!=='READ')return heading;
+   try {
+-    const reading=readOrdinary(win,details,matchDocument,physicalViewport);
++    const reading=readOrdinary(win,details,matchDocument,viewport198);
+     if(reading.state!=='READ')throw Error('NAV_DOCUMENT');
+     // Include the number field in the same overlap, hit-test and final-frame checks.
+     const {nodes,limit}=controlsFor(matchDocument(win.document,details),details);
+-    const limitCrops=physicalViewport(win,{...nodes,area:limit});
++    const limitCrops=viewport198(win,{...nodes,area:limit},'LIMIT');
+     reading.view.crops.push(limitCrops.at(-1));
+     return {...heading,tool:'REMAINING_198_INITIAL',remainingView:reading};
+   }catch(e){return {state:'TOOL',reason:e.message};}
+@@ -34,11 +35,7 @@ function replaceOnce(fn,before,after){
+ }
+ export function expression(page){
+   const ordinary=replaceOnce(readOrdinary,'catch {return {state:\'REJECT\'};}','catch (e) {throw e;}');
+-  const viewport=replaceOnce(physicalViewport,'if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) fail();',
+-    `if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) {
+-       throw Error(e.closest('[aria-live="assertive"]') ? 'LIVE_REGION_BOX_OVERLAP' : 'OTHER_BOX_OVERLAP');
+-     }`);
+-  return '(()=>{'+[matchDocument,controlsFor,fieldPatch,verifyLimit,ordinary,viewport,readExistingHeading,read198].join('\n')+
++  return '(()=>{'+[matchDocument,controlsFor,fieldPatch,verifyLimit,ordinary,viewport198,readExistingHeading,read198].join('\n')+
+     '\nreturn read198(window,'+JSON.stringify(spec(page))+');})()';
+ }
+ export function verify198(input,page){
+diff --git a/tools/sitemap-series/remaining_observation.py b/tools/sitemap-series/remaining_observation.py
+index a180edd..eb64392 100644
+--- a/tools/sitemap-series/remaining_observation.py
++++ b/tools/sitemap-series/remaining_observation.py
+@@ -1,5 +1,7 @@
+ """Enum-only diagnostics. Values never authorize or retry a measurement."""
+ TOOL_CODES = frozenset('NAV_DOCUMENT DOCUMENT PANEL LIMIT NAV_VIEWPORT LIVE_REGION_BOX_OVERLAP OTHER_BOX_OVERLAP FIELD_BOUNDS DOCUMENT_BINDING'.split())
++VIEWPORT_REASONS = frozenset('ANCESTOR_BLEND ANCESTOR_CLIP_PATH ANCESTOR_FILTER ANCESTOR_MASK ANCESTOR_OPACITY ANCESTOR_TRANSFORM BOTTOM_OUTSIDE CLIPPED_X CLIPPED_Y CROP_COUNT_HIGH CROP_COUNT_LOW CROP_HEIGHT CROP_NONFINITE CROP_WIDTH DISCONNECTED DOCUMENT_HIDDEN DPR EXTRA_SURFACE FIELD_HEIGHT FIELD_SCROLL_X FIELD_SCROLL_Y FIELD_WIDTH FONTS_PENDING FONT_ERROR GENERATED_PAINT HIDDEN_TREE HIT_NONE HIT_DESCENDANT HIT_ANCESTOR HIT_UNRELATED IMAGE_PENDING INNER_HEIGHT INNER_WIDTH LEFT_OUTSIDE LIVE_REGION_BOX_OVERLAP NODE_LIMIT NOT_VISIBLE NO_RECTS NO_TEXT OFFSET_X OFFSET_Y OTHER_BOX_OVERLAP PLACEHOLDER_COLOR PLACEHOLDER_OPACITY RECT_HEIGHT RECT_WIDTH RIGHT_OUTSIDE SCALE SCROLL_X SCROLL_Y TEXT_COLOR TOO_MANY_RECTS TOP_CONTEXT TOP_OUTSIDE VISUAL_ABSENT VISUAL_HEIGHT VISUAL_WIDTH'.split())
++TOOL_CODES |= {role+'_'+reason for role in ('PAGE','INPUT','LIMIT','HEADING','CURRENT','REMAINING') for reason in VIEWPORT_REASONS}
+ HEADING = {'COUNT': 'HEADING_COUNT', 'INVISIBLE': 'HEADING_HIDDEN', 'FONT_STATE': 'FONT_STATE',
+            'TEXT_BOUND': 'HEADING_TEXT'}
+ PUBLIC = TOOL_CODES | set(HEADING.values()) | {'EVALUATION_EXCEPTION', 'DOCUMENT_BINDING',
+diff --git a/tools/sitemap-series/review/198-witness.test.mjs b/tools/sitemap-series/review/198-witness.test.mjs
+index 6ecb7e3..5222910 100644
+--- a/tools/sitemap-series/review/198-witness.test.mjs
++++ b/tools/sitemap-series/review/198-witness.test.mjs
+@@ -7,7 +7,13 @@ import {fixture} from '../../navigation-performance/ordinary-document.mjs';
+ import {verifySource} from '../../navigation-performance/source.mjs';
+ 
+ const page=selectPage(198),details=spec(page),code=expression(page);
+-function read(fault){
++// Same fixed prediagnostic predicates for the comparison. Both expressions run on fresh fixtures.
++const {physicalViewport}=await import('../../navigation-performance/witness.mjs');
++const {verifyLimit:originalLimit}=await import('../../navigation-performance/ordinary-document.mjs');
++const {viewport198,verifyLimit:observedLimit}=await import('../viewport198.mjs');
++const reference=code.replace(viewport198.toString(),physicalViewport.toString().replace('function physicalViewport','function viewport198'))
++  .replace(observedLimit.toString(),originalLimit.toString());
++function read(fault,program=code){
+   const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
+   const el=(name,r,textContent='')=>({localName:name,textContent,innerText:textContent,isConnected:true,
+     contains(n){return n===this;},closest(){return null;},checkVisibility(){return true;},
+@@ -36,7 +42,34 @@ function read(fault){
+     visualViewport:{scale:1,offsetLeft:0,offsetTop:0,width:412,height:823},NodeFilter:{SHOW_TEXT:4},
+     getComputedStyle:()=>({opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',content:'none',
+       color:'rgb(20, 20, 20)',webkitTextFillColor:'rgb(20, 20, 20)',paddingLeft:'4px',paddingTop:'4px',lineHeight:'20px'})};
+-  win.top=win;return runInNewContext(code,{window:win,document:doc});
++  win.top=win;
++  if(fault==='viewport')win.visualViewport.width=411;
++  if(fault==='remaining-no-rect') {
++    const ranges=doc.createRange;
++    doc.createRange=()=>{const range=ranges();let current;return {
++      selectNodeContents(n){current=n;range.selectNodeContents(n);},
++      getClientRects(){return current.parentElement===results[1]?[]:range.getClientRects();}
++    };};
++  }
++  if(fault==='current-offscreen')results[0].getBoundingClientRect=()=>rect(170,815,135,24);
++  if(fault==='limit-offscreen')limit.getBoundingClientRect=()=>rect(60,824,90,32);
++  if(fault==='input-width')area.getBoundingClientRect=()=>rect(15,68,30,260);
++  if(fault==='current-scroll-clip'){
++    results[0].parentElement=panel;panel.getBoundingClientRect=()=>rect(0,0,409,200);panel.clientHeight=200;
++    const base=win.getComputedStyle;win.getComputedStyle=(el,pseudo)=>({...base(el,pseudo),overflowY:el===panel?'hidden':'visible'});
++  }
++  if(fault==='heading-hit-parent'||fault==='remaining-hit-none'||fault==='limit-hit-other'||fault==='input-hit-child'){
++    const hit=doc.elementFromPoint;
++    const descendant=el('span',rect(16,68,100,30));area.contains=n=>n===descendant || n===area;
++    doc.elementFromPoint=(x,y)=>{const original=hit(x,y);
++      if(fault==='heading-hit-parent'&&original===h)return main;
++      if(fault==='remaining-hit-none'&&original===results[1])return null;
++      if(fault==='limit-hit-other'&&original===limit)return overlay;
++      if(fault==='input-hit-child'&&original===area)return descendant;
++      return original;
++    };
++  }
++  return runInNewContext(program,{window:win,document:doc});
+ }
+ test('only the issued plan member and exact document are admitted',()=>{
+   for(const i of [181,197,199,200])assert.throws(()=>expression(selectPage(i)),/TARGET_198/);
+@@ -48,7 +81,7 @@ test('initial heading, empty area, number and both counts yield five final-frame
+   assert.equal(got.remainingView.view.crops.length,5);
+ });
+ for(const [mode,label] of Object.entries({input:'NAV_DOCUMENT',limit:'NAV_DOCUMENT',result:'NAV_DOCUMENT',nuxt:'DOCUMENT',
+-  notice:'LIVE_REGION_BOX_OVERLAP',cover:'OTHER_BOX_OVERLAP'}))
++  notice:'HEADING_LIVE_REGION_BOX_OVERLAP',cover:'HEADING_OTHER_BOX_OVERLAP'}))
+   test(mode+' refuses',()=>assert.equal(read(mode).reason,label));
+ test('auditor requires original source and the actual bound final frame',()=>{
+   const {html}=fixture(details);const body=Buffer.from(html);
+@@ -77,3 +110,20 @@ test('sealed contrast in each actual witness crop, including limit',async()=>{
+   ink(crops.at(-1));packet.trace.traceEvents.push(shot(4));verify198(packet,page);
+   data.fill(255);packet.trace.traceEvents.push(shot(5));assert.throws(()=>verify198(packet,page),/NAV_CONTRAST/);
+ });
++
++test('measurement record and final-frame crops unchanged for the passing page',()=>{
++  assert.deepEqual(JSON.parse(JSON.stringify(read())),JSON.parse(JSON.stringify(read(undefined,reference))));
++});
++for(const [mode,expected] of Object.entries({
++  viewport:'PAGE_VISUAL_WIDTH','remaining-no-rect':'REMAINING_NO_RECTS','current-offscreen':'CURRENT_BOTTOM_OUTSIDE',
++  'limit-offscreen':'LIMIT_BOTTOM_OUTSIDE','input-width':'INPUT_FIELD_WIDTH','current-scroll-clip':'CURRENT_CLIPPED_Y',
++  'heading-hit-parent':'HEADING_HIT_ANCESTOR','remaining-hit-none':'REMAINING_HIT_NONE',
++  'limit-hit-other':'LIMIT_HIT_UNRELATED','input-hit-child':'INPUT_HIT_DESCENDANT',
++  notice:'HEADING_LIVE_REGION_BOX_OVERLAP',cover:'HEADING_OTHER_BOX_OVERLAP'
++})){
++  test(mode+' keeps first rejection and emits only the fixed role and reason',()=>{
++    const before=read(mode,reference),after=read(mode);
++    assert.equal(before.state,'TOOL');assert.equal(after.state,before.state);
++    assert.deepEqual(Object.keys(after).sort(),['reason','state']);assert.equal(after.reason,expected);
++  });
++}
+diff --git a/tools/sitemap-series/viewport198.mjs b/tools/sitemap-series/viewport198.mjs
+new file mode 100644
+index 0000000..59c878a
+--- /dev/null
++++ b/tools/sitemap-series/viewport198.mjs
+@@ -0,0 +1,165 @@
++// Read-only diagnostic for the pinned 198 witness. Predicates retain their original order.
++export function viewport198(win, nodes, areaRole='INPUT') {
++  const doc = win.document;
++  let role='PAGE';
++  const fail = reason => { throw Error(role+'_'+reason); };
++  const viewport = win.visualViewport;
++  if (win.top !== win) fail('TOP_CONTEXT');
++  if (win.scrollX !== 0) fail('SCROLL_X');
++  if (win.scrollY !== 0) fail('SCROLL_Y');
++  if (doc.visibilityState !== 'visible') fail('DOCUMENT_HIDDEN');
++  if (win.innerWidth !== 412) fail('INNER_WIDTH');
++  if (win.innerHeight !== 823) fail('INNER_HEIGHT');
++  if (win.devicePixelRatio !== 1.75) fail('DPR');
++  if (!viewport) fail('VISUAL_ABSENT');
++  if (viewport.scale !== 1) fail('SCALE');
++  if (viewport.offsetTop !== 0) fail('OFFSET_Y');
++  if (viewport.offsetLeft !== 0) fail('OFFSET_X');
++  if (viewport.width !== 412) fail('VISUAL_WIDTH');
++  if (viewport.height !== 823) fail('VISUAL_HEIGHT');
++  if (doc.fonts?.status !== 'loaded') fail('FONTS_PENDING');
++  const all = [...doc.querySelectorAll('*')];
++  if (all.length > 8192) fail('NODE_LIMIT');
++  if (doc.querySelector('dialog[open],:popover-open,iframe,object,embed')) fail('EXTRA_SURFACE');
++  if (Array.from(doc.fonts).some(f => f.status === 'error')) fail('FONT_ERROR');
++  function opaqueText(style) {
++    // Chromium can serialize an opaque computed Tailwind color as rgb, oklch, or color().
++    // Pixel contrast is checked against the sealed screenshot by the private auditor.
++    const solid = value => typeof value === 'string' && !value.includes('/') &&
++      /^(rgb|hsl|lab|lch|oklab|oklch|color)\([^()]+\)$/.test(value);
++    return solid(style.webkitTextFillColor) && solid(style.color);
++  }
++  function visible(e) {
++    if (!e.isConnected) fail('DISCONNECTED');
++    if (e.closest('[hidden],[inert],[aria-hidden=true]')) fail('HIDDEN_TREE');
++    if (!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true,contentVisibilityAuto:true})) fail('NOT_VISIBLE');
++    for (let p=e;p;p=p.parentElement) {
++      const s=win.getComputedStyle(p);
++      if (s.opacity !== '1') fail('ANCESTOR_OPACITY');
++      if (s.filter !== 'none') fail('ANCESTOR_FILTER');
++      if (s.clipPath !== 'none') fail('ANCESTOR_CLIP_PATH');
++      if (s.maskImage !== 'none') fail('ANCESTOR_MASK');
++      if (s.mixBlendMode !== 'normal') fail('ANCESTOR_BLEND');
++      if (s.transform !== 'none') fail('ANCESTOR_TRANSFORM');
++    }
++  }
++  const boxes=[];
++  const crops = [];
++  function add(el,rect) {
++    if (rect.width < 1) fail('RECT_WIDTH');
++    if (rect.height < 1) fail('RECT_HEIGHT');
++    if (rect.left < 0) fail('LEFT_OUTSIDE');
++    if (rect.top < 0) fail('TOP_OUTSIDE');
++    if (rect.right > 412) fail('RIGHT_OUTSIDE');
++    if (rect.bottom > 823) fail('BOTTOM_OUTSIDE');
++    for(let parent=el.parentElement;parent;parent=parent.parentElement){
++      const style=win.getComputedStyle(parent), box=parent.getBoundingClientRect();
++      const clips=v=>['hidden','clip','auto','scroll'].includes(v);
++      if (clips(style.overflowX) && (rect.left<box.left+parent.clientLeft || rect.right>box.left+parent.clientLeft+parent.clientWidth)) fail('CLIPPED_X');
++      if (clips(style.overflowY) && (rect.top<box.top+parent.clientTop || rect.bottom>box.top+parent.clientTop+parent.clientHeight)) fail('CLIPPED_Y');
++    }
++    for (const fx of [.05,.5,.95]) for (const fy of [.12,.5,.88]) {
++      const hit=doc.elementFromPoint(rect.left+rect.width*fx,rect.top+rect.height*fy);
++      if (hit !== el) {
++        if (!hit) fail('HIT_NONE');
++        if (el.contains(hit)) fail('HIT_DESCENDANT');
++        if (hit.contains(el)) fail('HIT_ANCESTOR');
++        fail('HIT_UNRELATED');
++      }
++    }
++    boxes.push({el,rect,role});
++  }
++  for (const el of [nodes.heading,...nodes.results]) {
++    role=el===nodes.heading?'HEADING':el===nodes.results[0]?'CURRENT':'REMAINING';
++    visible(el);
++    const walker=doc.createTreeWalker(el,win.NodeFilter.SHOW_TEXT);
++    let n, count=0;
++    while ((n=walker.nextNode())) {
++      if (!n.textContent.trim()) continue;
++      const host=n.parentElement;
++      visible(host);
++      if (!opaqueText(win.getComputedStyle(host))) fail('TEXT_COLOR');
++      const range=doc.createRange();
++      range.selectNodeContents(n);
++      const rects=[...range.getClientRects()];
++      if (!rects.length) fail('NO_RECTS');
++      if (rects.length>32) fail('TOO_MANY_RECTS');
++      for(const rect of rects) {
++        add(host,rect);
++        crops.push([rect.left,rect.top,rect.right,rect.bottom]);
++      }
++      count++;
++    }
++    if (!count) fail('NO_TEXT');
++  }
++  role=areaRole;
++  visible(nodes.area);
++  const placeholder=win.getComputedStyle(nodes.area,'::placeholder');
++  if (!opaqueText(placeholder)) fail('PLACEHOLDER_COLOR');
++  if (placeholder.opacity !== '1') fail('PLACEHOLDER_OPACITY');
++  if (nodes.area.scrollTop) fail('FIELD_SCROLL_Y');
++  if (nodes.area.scrollLeft) fail('FIELD_SCROLL_X');
++  const area=nodes.area.getBoundingClientRect();
++  if (area.width<40) fail('FIELD_WIDTH');
++  if (area.height<20) fail('FIELD_HEIGHT');
++  add(nodes.area, area);
++  const style=win.getComputedStyle(nodes.area);
++  const left=area.left+nodes.area.clientLeft+parseFloat(style.paddingLeft);
++  const top=area.top+nodes.area.clientTop+parseFloat(style.paddingTop);
++  const right=Math.min(area.right-2,left+80);
++  const bottom=Math.min(area.bottom-2,top+parseFloat(style.lineHeight));
++  if (![left,top,right,bottom].every(Number.isFinite)) fail('CROP_NONFINITE');
++  if (right-left<12) fail('CROP_WIDTH');
++  if (bottom-top<7) fail('CROP_HEIGHT');
++  crops.push([left,top,right,bottom]);
++
++  // Hit-testing alone misses overlays with pointer-events:none. Conservatively reject any
++  // overlapping unrelated visible box, even if stacking might have left the target unobscured.
++  // Reject positioned generated paint, which can extend outside its owner's border box.
++  const overlaps=(a,b)=>a.width>0 && a.height>0 && a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom;
++  role='PAGE';
++  for (const e of all) {
++    if (!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true,contentVisibilityAuto:true})) continue;
++    for (const kind of ['::before','::after']) {
++      const s=win.getComputedStyle(e,kind);
++      if (!['none','normal'].includes(s.content) && s.display!=='none' &&
++          (s.position!=='static' || s.transform!=='none')) fail('GENERATED_PAINT');
++    }
++    const rect=e.getBoundingClientRect();
++    if (e.localName==='img' && rect.right>0 && rect.bottom>0 && rect.left<412 && rect.top<823 &&
++       rect.width>0 && rect.height>0 && (!e.complete || e.naturalWidth<1 || e.naturalHeight<1)) fail('IMAGE_PENDING');
++    for(const b of boxes) {
++      if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) {
++        role=b.role;
++        fail(e.closest('[aria-live="assertive"]')?'LIVE_REGION_BOX_OVERLAP':'OTHER_BOX_OVERLAP');
++      }
++    }
++  }
++  if (crops.length<3) fail('CROP_COUNT_LOW');
++  if (crops.length>96) fail('CROP_COUNT_HIGH');
++  return crops;
++}
++
++// Preserve the numeric control's earlier independent geometry and hit checks.
++export function verifyLimit(win, limit) {
++  if (!limit) return;
++  const r=limit.getBoundingClientRect();
++  const fail=reason=>{throw Error('LIMIT_'+reason);};
++  if (!limit.checkVisibility({checkOpacity:true,checkVisibilityCSS:true,contentVisibilityAuto:true})) fail('NOT_VISIBLE');
++  if (limit.closest('[hidden],[inert],[aria-hidden=true]')) fail('HIDDEN_TREE');
++  if (r.width<20) fail('FIELD_WIDTH');
++  if (r.height<12) fail('FIELD_HEIGHT');
++  if (r.left<0) fail('LEFT_OUTSIDE');
++  if (r.top<0) fail('TOP_OUTSIDE');
++  if (r.right>412) fail('RIGHT_OUTSIDE');
++  if (r.bottom>823) fail('BOTTOM_OUTSIDE');
++  for (const f of [.1,.5,.9]) {
++    const hit=win.document.elementFromPoint(r.left+f*r.width,r.top+r.height/2);
++    if (hit!==limit) {
++      if (!hit) fail('HIT_NONE');
++      if (limit.contains(hit)) fail('HIT_DESCENDANT');
++      if (hit.contains(limit)) fail('HIT_ANCESTOR');
++      fail('HIT_UNRELATED');
++    }
++  }
++}
