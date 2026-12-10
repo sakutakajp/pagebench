@@ -1,0 +1,1279 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index 7d02d077dd8c3b2daf62fb88c8ce04f536ffabf3..bff2f49c04c1e56384cc119655b2ce289e743335 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='f515f419be3508b73b92e8bd349b93270802a0cb92bbabf340e9f244888943fb';
++const entryHash='b70634daa7337afd34aef2e19b82ae8eb36a861481cb8c50aaa9ef51937c446b';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+     grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 7afabadd8feb26232a5593283de198378c37f028..3044c35a1151db0aa5e7f67ee4c426c60f1c9dc6 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-input-paint-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child
+diff --git a/tools/sitemap-series/independent/README.md b/tools/sitemap-series/independent/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a646b003f937adcca6c06939ab24ddfd3aef4e3a
+--- /dev/null
++++ b/tools/sitemap-series/independent/README.md
+@@ -0,0 +1,44 @@
++# 182番で試す速度・表示・操作の分離
++
++固定サイトマップ213件のインデックスとURLを検証し、この候補の対象を182番（正規表現チェッカー）1件に固定した。ネットワークやGitHubの起動機能は持たない。旧ワーカーのファイルは変更していない。
++
++## 記録と集計
++
++系列IDは `PAGEBENCH_INDEPENDENT_AXES_V1`。4項目とも `pass / fail / unknown` を使う。
++
++| 項目 | 必要な証拠 |
++|---|---|
++| document | 同一文書のGET・HTTP 200・HTML、ブローカ応答の本文ハッシュと終了、元HTMLの言語・見出し・canonical、所有中のフレームの本文と見出し、フォント、トレース末尾の非空描画。既知のNuxt・警告画面を拒否 |
++| speed | 文書合格後に既存の通信台帳・Chrome・ナビゲーション・トレースを監査。固定Lighthouseが返した性能値と5指標を保持。速度値は0〜1 |
++| display | 182固有の初期値3個と、正しい2か所の強調表示を読む。欠落・非表示は失敗。外枠の重なりだけで読めるか決められない場合は保留 |
++| operation | 採点用ブラウザとは別の隔離試行で、既知の入力変更に応じて2件の結果が更新されること。現在は模擬ドライバのみ。封印済みの実測入力には常に未確認を付ける |
++
++`document` の描画確認は、実際の見出しの文字範囲から取得した領域と、同じナビゲーションの最終フレームを使う。白紙の排除を目的とする。全ての文字や部品を読めることの証明には使わない。表示検査の例外を既存Chromeに適用する処理はない。
++
++閉域の往復は、固定依存を展開した作業ツリーのリポジトリ直下から実行する。引数の保存先には新しいローカルディレクトリを指定する。
++
++```sh
++python3 -B tools/sitemap-series/independent/lab.py fixture /tmp/pb-axes-first transparent
++python3 -B tools/sitemap-series/independent/lab.py resume /tmp/pb-axes-first
++```
++
++模擬予約の排他取得→ページ判定→既存のプロセス回収判定→結果バイトの排他保存→ローカルSQLiteへの保存→別の読取専用接続で全値照合、の順で進む。予約のみ残った場合は自動再実行しない。保存中断・応答消失の場合は同じバイトを再照合する。SQLiteのこの入口は `fixture` 専用で、D1への書き込み機能はない。
++
++`cli.mjs sealed 182 <固定URL>` は標準入力の封印済み収集データを監査する別入口。実行時に旧採点器との差を文書判定のimport一つに限定した別モジュールを使う。テストが両モジュールの全文と有効プロファイルを比較する。モックの速度は `FIXTURE_SCORE`。どちらの入口の単独出力も正式受領票にはならない。
++
++## 受領と移行
++
++旧系列は128/213をそのまま表示する。新系列の「速度取得」「表示・操作まで合格」「未確認・失敗」を分ける。正式な件数は、予約と公式成果物の独立照合と保存先からの読戻しが終わったページだけに基づく。分母はそれぞれ固定213。新系列の速度取得数に表示・操作の未確認が含まれても、4項目の合格集計には含めない。平均を出す場合は系列、対象件数、欠測数を添える。213件が揃うまで完全に比較可能な全ページ平均は未完成。旧128件の速度を新系列にコピーしない。新系列で必要なページだけ別予約で採り直す。
++
++同梱の `evidence.py` は、起動前の予約原本と起動後のrun対応を分け、公式情報に相当する模擬メタデータと実際のZIPバイトを照合する。別SHA、別attempt、失敗ジョブ、別ファイル、改変、回収不足、公式操作試験のない状態での操作合格を拒否する。GitHubとの接続および保存処理は持たない。
++
++正式保存では新系列専用の名前空間に、系列・計画ハッシュ・測定条件ハッシュ・ページ番号・測定対象版の根拠を保持する。対象版が不明なら同版比較を保留する。予約原本、完全head、公式run/job/attempt、終了・回収証拠、成果物IDとZIP/レポートのSHAを一対一で照合する。再開時は原本のdigestと全項目を独立に読み戻す。照合済みの同一受領は冪等、同一予約で別内容なら停止。模擬値とオフライン監査単体は正式保存の入力から除外する。
++
++## 次の標準ランナー試行でつなぐ箇所
++
++1. 既存の単回予約、承認済み専用ref、標準ランナーの入場確認、閉域対照、182専用のブローカを維持する。Chrome 158.0.8127.107、Lighthouse 13.6.0、412×823、DPR 1.75、300 ms・800 kbps・CPU 6倍、自然な先読みを使用する。
++2. 新入口に限り、`native/accounting.py` のトレース封印後の読み取りに `capture.capture(worker)` を接続する。同じ隔離ワールドで文書・表示を別に読み、前後のframe/loaderと所有者を確認する。出力は監査用メモリだけに渡す。スコアページのDOMや入力は一切変えない。
++3. `native/notice.py::settled_notice` と `runner.py::proof` は旧表示合格を回収時の条件にも使う。新入口に独立した確認を実装し、ここで「封印後の文書証拠を取得した」と「ツールが表示合格した」を別フィールドにする。旧 `rendered` を強制的に立てない。全リクエストの照合、通信拒否、ブローカ終了、制御権解放、unit/root回収を旧入口と同じ正負対照で確認する。新監査器の結果と収集時の件数・ブラウザ識別の相互照合もここに残す。
++4. 新系列のレポートを専用成果物として発行し、受領担当が公式予約と突合する新形式の読戻しをつなぐ。閉域で別run・別attempt・不完全な回収・別digestを拒否できてから、182を1回だけ試す。実製品の操作を同じ制約の別コンテキストで検証できるまでは操作を `unknown` とし、速度の検証だけを先に進められる。
++
++この候補のテストはDOM、トレース画像、操作、予約、保存障害を模擬する。標準ランナー上での正規トレース採点と回収、公式成果物の発行、D1の読戻しはまだ実施していない。
+diff --git a/tools/sitemap-series/independent/axes.mjs b/tools/sitemap-series/independent/axes.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dccb8333406bb24fc09c12db1ac6fed9b36b921
+--- /dev/null
++++ b/tools/sitemap-series/independent/axes.mjs
+@@ -0,0 +1,89 @@
++import {documentFor,planDigest,selectPage} from '../target.mjs';
++import {verifyPresentation} from '../presentation.mjs';
++import {verifyDocument} from './document.mjs';
++import {createHash} from 'node:crypto';
++
++export const series='PAGEBENCH_INDEPENDENT_AXES_V1';
++export const settingsDigest='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84';
++export const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
++const outcome=(state,reason)=>({state,reason});
++const unknown=reason=>outcome('unknown',reason);
++
++export function selectOne(index,url) {
++  const page=selectPage(index);
++  if (url!==documentFor(page)) throw Error('EXACT_TARGET');
++  if (index!==182) throw Error('PILOT_ONLY');
++  return page;
++}
++
++export function display(input,page) {
++  const reason=input.existingDocument?.regexpReason;
++  // A bounding-box overlap cannot distinguish an unpainted container from a cover.
++  if (typeof reason==='string') {
++    if (/^(INPUT_COUNT|RESULT_COUNT|RESULT_CONTENT|MATCH_CONTENT|INPUT_STATE|INPUT_PAINT_(PATTERN|FLAGS|TEXT)_(CHECK_VISIBILITY|HIDDEN_ANCESTOR|DETACHED))$/.test(reason))
++      return outcome('fail','CONTROL_MISSING_HIDDEN_OR_WRONG');
++    return unknown('READABILITY_UNCONFIRMED');
++  }
++  try {
++    const proof=verifyPresentation(input,page);
++    return proof.tool==='REGEXP_INITIAL_TWO_MATCHES'
++      ? outcome('pass','INITIAL_INPUTS_AND_TWO_MATCHES') : unknown('TEMPLATE_PENDING');
++  } catch { return unknown('READABILITY_UNCONFIRMED'); }
++}
++
++// Called only for a separate, disposable fixture. A DOM value alone cannot establish usability.
++// The official sealed-file path never supplies a fixture or an interaction result.
++export async function exerciseRegexp(driver) {
++  if (!driver) return unknown('NO_ISOLATED_USE_TRIAL');
++  try {
++    const before=await driver.read();
++    if (before.text!=='Hello World' || before.matches.join('|')!=='ello|orld') return unknown('INITIAL_STATE_UNCONFIRMED');
++    await driver.typeText('Xalpha Ybeta');
++    const after=await driver.read();
++    if (after.text!=='Xalpha Ybeta') return outcome('fail','INPUT_NOT_UPDATED');
++    return after.matches.length===2 && after.matches[0]==='alpha' && after.matches[1]==='beta'
++      ? outcome('pass','ISOLATED_INPUT_AND_RESULT') : outcome('fail','WRONG_UPDATE');
++  } catch { return unknown('USE_UNCONFIRMED'); }
++}
++
++export async function evaluateOne(page,input,engine,kind,fixtureDriver) {
++  selectOne(page.index,documentFor(page));
++  if (!['fixture','offline-audit'].includes(kind) || (kind!=='fixture' && fixtureDriver)) throw Error('EVIDENCE_KIND');
++  const record={series,kind,index:page.index,url:page.url,planDigest,settingsDigest,
++    document:unknown('NOT_VERIFIED'),speed:{state:'unknown',reason:'NO_VALID_DOCUMENT',value:null},
++    display:unknown('NO_VALID_DOCUMENT'),operation:unknown('NO_VALID_DOCUMENT'),qualified:false};
++  let proof;
++  try { proof=verifyDocument(input,page); }
++  catch(e) {
++    record.document=outcome('fail',['ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','NAV_CONTRAST'].includes(e.message)
++      ? e.message : 'DOCUMENT_UNCONFIRMED');
++    if (record.document.reason==='DOCUMENT_UNCONFIRMED') record.document.state='unknown';
++    return record;
++  }
++  record.document=outcome('pass','NORMAL_DOCUMENT');
++  record.sourceDigest=proof.documentDigest;
++  record.display=display(input,page);
++  // A failed or unavailable tool check never suppresses the unchanged Lighthouse path.
++  // The production engine repeats the document proof inside the full broker/trace audit.
++  try {
++    const report=await engine(input,page);
++    if (report.version!=='13.6.0' || report.settingsDigest!==settingsDigest ||
++        report.traceFrameMatched!==true || !Number.isFinite(report.performance) ||
++        report.performance<0 || report.performance>1) throw Error('LH_REPORT');
++    const metrics={};
++    for (const key of ['first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift']) {
++      if (!Number.isFinite(report.metrics?.[key]) || report.metrics[key]<0) throw Error('LH_METRIC');
++      metrics[key]=report.metrics[key];
++    }
++    // Compact public projection. Only an independently verified official artifact can become a receipt.
++    record.speed={state:'pass',reason:kind==='fixture'?'FIXTURE_SCORE':'AUDITED',value:report.performance,
++      lighthouse:report.version,metrics,reportDigest:sha(JSON.stringify(report))};
++  } catch(e) {
++    const lh=['LH_TRACE','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC'];
++    record.speed={state:'fail',reason:lh.includes(e.message)?e.message:'AUDIT_UNCONFIRMED',value:null};
++    if (record.speed.reason==='AUDIT_UNCONFIRMED') record.speed.state='unknown';
++  }
++  record.operation=record.speed.reason==='AUDIT_UNCONFIRMED' ? unknown('BOUNDARY_UNCONFIRMED') : await exerciseRegexp(fixtureDriver);
++  record.qualified=[record.document,record.speed,record.display,record.operation].every(axis=>axis.state==='pass');
++  return record;
++}
+diff --git a/tools/sitemap-series/independent/axes.test.mjs b/tools/sitemap-series/independent/axes.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b72e64815b7198fbce1eedb08f6db0913ff8d1c
+--- /dev/null
++++ b/tools/sitemap-series/independent/axes.test.mjs
+@@ -0,0 +1,77 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {spawnSync} from 'node:child_process';
++import {selectOne,evaluateOne} from './axes.mjs';
++import {fixture} from './fixture.mjs';
++import {audit,profile,settingsDigest} from '../runtime/independent-speed.mjs';
++import {profile as oldProfile,settingsDigest as oldSettings} from '../runtime/audit.mjs';
++import {readDocument} from './document-read.mjs';
++const url='https://staging.hirameki.dev/ja/regexp/',page=selectOne(182,url);
++const scenarios=[
++  ['normal','pass','pass','pass','pass',true],
++  ['transparent','pass','pass','unknown','pass',false],
++  ['hidden-input','pass','pass','fail','unknown',false],
++  ['missing-result','pass','pass','fail','pass',false],
++  ['blank','fail','unknown','unknown','unknown',false],
++  ['nuxt','fail','unknown','unknown','unknown',false],
++  ['soft-error','fail','unknown','unknown','unknown',false],
++  ['wrong-url','fail','unknown','unknown','unknown',false],
++  ['no-frame','unknown','unknown','unknown','unknown',false],
++  ['lighthouse-failure','pass','fail','pass','pass',false],
++  ['no-interaction','pass','pass','pass','unknown',false],
++  ['wrong-update','pass','pass','pass','fail',false],
++  ['denied','pass','unknown','pass','unknown',false],
++];
++for(const [name,...expected] of scenarios) test(name,async()=>{
++  const {input,engine,driver}=fixture(page,name);
++  let calls=0;
++  const r=await evaluateOne(page,input,(...args)=>{calls++;return engine(...args)},'fixture',driver);
++  assert.deepEqual([r.document.state,r.speed.state,r.display.state,r.operation.state,r.qualified],expected);
++  assert.equal(calls,Number(r.document.state==='pass'));
++  assert.equal(r.speed.value,expected[1]==='pass'?.81:null);
++  assert.doesNotMatch(JSON.stringify(r),/Hello World|snapshot|base64|正規表現/);
++});
++test('only the reserved literal target is selectable',()=>{
++  for(const x of [url+'?x=1',url+'%0A',url.replace('staging.',''),url.replace('regexp','random')])
++    assert.throws(()=>selectOne(182,x));
++  assert.throws(()=>selectOne(181,url));assert.throws(()=>selectOne(213,url));
++});
++test('real sealed path rejects synthetic traces and ignores supplied results',async()=>{
++  const {input}=fixture(page,'normal');
++  Object.assign(input,{score:1,operation:'pass',clean:true});
++  const r=await evaluateOne(page,input,audit,'offline-audit');
++  assert.equal(r.speed.value,null);assert.equal(r.operation.state,'unknown');assert.equal(r.qualified,false);
++});
++test('only document-vs-template verification differs in the audit engine',()=>{
++  const source=f=>readFileSync(new URL('../runtime/'+f,import.meta.url),'utf8');
++  assert.equal(source('independent-speed.mjs'),source('audit.mjs').replace("import {verifyPresentation} from '../presentation.mjs';",
++    "import {verifyDocument as verifyPresentation} from '../independent/document.mjs';"));
++  assert.deepEqual(profile,oldProfile);assert.equal(settingsDigest,oldSettings);
++});
++test('font, source digest, response identity and stale frame withhold speed',async()=>{
++  for(const change of [p=>p.headingGlyphs=[],p=>p.brokerDeliveries[0].documentBodyDigest='',
++    p=>p.log[0].params.loaderId='elsewhere',p=>p.documentRead.heading='wrong',p=>p.documentRead.url=url+'other',
++    p=>p.trace.traceEvents.push({name:'Paint',ts:4,args:{frame:p.frame}})]){
++    const {input,driver}=fixture(page,'normal');change(input);
++    const row=await evaluateOne(page,input,()=>assert.fail('engine called'),'fixture',driver);
++    assert.equal(row.speed.value,null);assert.notEqual(row.document.state,'pass');
++  }
++});
++test('passive reader distinguishes document title, main body and live soft error',()=>{
++  const heading={innerText:'正規表現',checkVisibility:()=>true},node={data:'正規表現'};
++  let i=0;
++  const main={contains:n=>n===heading,querySelector:()=>({}),innerText:'正規表現 本文'};
++  const range={setStart(n,offset){this.x=offset;},setEnd(){},getBoundingClientRect(){return {left:this.x*20,right:this.x*20+16,top:40,bottom:60,width:16,height:20};}};
++  const doc={URL:url,title:'tool',documentElement:{lang:'ja'},visibilityState:'visible',fonts:Object.assign(new Set(),{status:'loaded'}),
++    querySelectorAll:s=>s==='main'?[main]:[heading],querySelector:()=>null,createRange:()=>range,createTreeWalker:()=>({nextNode:()=>i++?null:node})};
++  const win={NodeFilter:{SHOW_TEXT:4}};
++  assert.equal(readDocument(doc,win).state,'READ');
++  main.innerText=heading.innerText;assert.equal(readDocument(doc,win).state,'DOCUMENT_UNKNOWN');
++  doc.querySelector=()=>({});assert.equal(readDocument(doc,win).state,'ERROR_PAGE');
++});
++test('sealed CLI with invalid envelope cannot return an official result',()=>{
++  const proc=spawnSync(process.execPath,[new URL('./cli.mjs',import.meta.url).pathname,'sealed','182',url],{input:'{}',encoding:'utf8'});
++  assert.equal(proc.status,0);const row=JSON.parse(proc.stdout);assert.equal(row.kind,'offline-audit');
++  assert.equal(row.qualified,false);assert.equal(row.speed.value,null);
++});
+diff --git a/tools/sitemap-series/independent/capture.py b/tools/sitemap-series/independent/capture.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..11104f395cf6670f6727af100a94dd0a45dd2d55
+--- /dev/null
++++ b/tools/sitemap-series/independent/capture.py
+@@ -0,0 +1,50 @@
++"""Passive capture for a new worker entry. Does not claim legacy presentation or cleanup."""
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++URL = "https://staging.hirameki.dev/ja/regexp/"
++
++
++def expression():
++    def local_function(path, name):
++        source = path.read_text()
++        declaration = "export function " + name + "("
++        if source.count("export function ") != 1 or declaration not in source:
++            raise ValueError("READER_SOURCE")
++        return "function " + name + "(" + source.split(declaration, 1)[1]
++
++    doc = local_function(HERE / "document-read.mjs", "readDocument")
++    template = local_function(HERE.parent / "witness.mjs", "readExistingHeading")
++    return ("(()=>{const documentRead=(" + doc + ")(document,window);let existingDocument;"
++            "try{existingDocument=(" + template + ")();}catch{existingDocument={state:'UNAVAILABLE'}}"
++            "return {documentRead,existingDocument};})()")
++
++
++def capture(worker):
++    from protocol import Wire
++    # Create an isolated world in this specific frame while it is held by the owner.
++    # The expression is compiled locally from the immutable worker tree, never from the page.
++    def prove():
++        if (worker.trace_phase != "SEALED" or worker.cut or not worker.owner.granted or
++                worker.owner.closing or worker.frame_read(URL) != (worker.frame_key, worker.loader)):
++            raise ValueError("FRAME")
++        worker.owner.prove(worker.call, URL)
++
++    prove()
++    command = Wire.send(worker, "Page.createIsolatedWorld", {"frameId": worker.frame_key,
++                        "worldName": "PagebenchIndependentDocument"}, worker.session)
++    while (answer := worker.pump(command, worker.session)) is None:
++        pass
++    isolated_context = answer.get("executionContextId")
++    if type(isolated_context) is not int or isolated_context < 1:
++        raise ValueError("CONTEXT")
++    result = worker.call("Runtime.evaluate", {"contextId": isolated_context, "expression": expression(),
++                         "returnByValue": True, "timeout": 2000, "allowUnsafeEvalBlockedByCSP": False}, worker.session)
++    observed = result.get("result", {}).get("value")
++    if "exceptionDetails" in result or type(observed) is not dict or set(observed) != {"documentRead", "existingDocument"}:
++        raise ValueError("DOCUMENT_READ")
++    root = worker.call("DOM.getDocument", {"depth": 0}, worker.session)["root"]["nodeId"]
++    heading = worker.call("DOM.querySelector", {"nodeId": root, "selector": "h1"}, worker.session)["nodeId"]
++    fonts = worker.call("CSS.getPlatformFontsForNode", {"nodeId": heading}, worker.session)["fonts"] if heading else []
++    prove()
++    return {**observed, "headingGlyphs": fonts}
+diff --git a/tools/sitemap-series/independent/cli.mjs b/tools/sitemap-series/independent/cli.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..18a277f1cb4b984cc3918f5c2c126568e27484a2
+--- /dev/null
++++ b/tools/sitemap-series/independent/cli.mjs
+@@ -0,0 +1,24 @@
++// Offline only. No live ingress, reservations, network client or storage credentials.
++import {selectOne,evaluateOne} from './axes.mjs';
++import {audit} from '../runtime/independent-speed.mjs';
++
++try {
++  const [mode,ordinal,url,scenario,...extra]=process.argv.slice(2);
++  if (!/^(0|[1-9]\d*)$/.test(ordinal) || extra.length) throw Error('ARGS');
++  const page=selectOne(Number(ordinal),url);
++  let result;
++  if (mode==='fixture') {
++    const {fixture}=await import('./fixture.mjs');
++    const sample=fixture(page,scenario);
++    result=await evaluateOne(page,sample.input,sample.engine,'fixture',sample.driver);
++  } else if (mode==='sealed' && !scenario) {
++    const chunks=[]; let size=0;
++    for await (const chunk of process.stdin) {
++      size+=chunk.length;
++      if (size>40*1024*1024) throw Error('LIMIT');
++      chunks.push(chunk);
++    }
++    result=await evaluateOne(page,JSON.parse(Buffer.concat(chunks)),audit,'offline-audit');
++  } else throw Error('ARGS');
++  process.stdout.write(JSON.stringify(result)+'\n');
++} catch { process.stderr.write('INPUT_REJECTED\n'); process.exitCode=1; }
+diff --git a/tools/sitemap-series/independent/document-read.mjs b/tools/sitemap-series/independent/document-read.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..34ff0df7ed9930a08e5086a3d448cc1340d36846
+--- /dev/null
++++ b/tools/sitemap-series/independent/document-read.mjs
+@@ -0,0 +1,34 @@
++// Serialize this function only in the existing owned isolated world. It has no commands.
++export function readDocument(doc, win) {
++  const main = doc.querySelectorAll('main');
++  const all = doc.querySelectorAll('h1');
++  const heading = all[0];
++  const error = doc.querySelector('[data-nuxt-error],#__nuxt_error,.nuxt-error-page,#cf-error-details,#challenge-form');
++  if (error || /(?:internal server error|application error|just a moment|access denied|500\s*[|·-]\s*nuxt)/i.test(doc.title)) return {state:'ERROR_PAGE'};
++  if (main.length !== 1 || all.length !== 1 || !main[0].contains(heading) ||
++      !heading.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) ||
++      doc.visibilityState !== 'visible' || doc.fonts.status !== 'loaded' || doc.fonts.size>1024 || [...doc.fonts].some(f=>f.status==='error')) return {state:'DOCUMENT_UNKNOWN'};
++  if (!heading.innerText.trim() || heading.innerText.length>256) return {state:'DOCUMENT_UNKNOWN'};
++  // A normal heading in shared chrome is insufficient if the page body is empty.
++  if (!main[0].querySelector('article,form,input,textarea,button,p,table') ||
++      !main[0].innerText.replace(heading.innerText,'').trim()) return {state:'DOCUMENT_UNKNOWN'};
++  const range = doc.createRange();
++  const walk = doc.createTreeWalker(heading, win.NodeFilter.SHOW_TEXT);
++  const crops = [];
++  // Two actual glyph locations, independent of the page-specific controls.
++  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
++    let offset = 0;
++    for (const character of node.data) {
++      range.setStart(node, offset);
++      offset += character.length;
++      range.setEnd(node, offset);
++      if (!character.trim()) continue;
++      const rect = range.getBoundingClientRect();
++      if (crops.length>256) return {state:'DOCUMENT_UNKNOWN'};
++      if (rect.width > 0 && rect.height > 0) crops.push([rect.left,rect.top,rect.right,rect.bottom]);
++    }
++  }
++  if (crops.length < 2) return {state:'DOCUMENT_UNKNOWN'};
++  return {state:'READ',url:doc.URL,lang:doc.documentElement.lang,heading:heading.innerText.trim(),
++    crops:[crops[0],crops.at(-1)]};
++}
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d57c209e108cea25f2ec2b003a4a59e7b9b4da32
+--- /dev/null
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -0,0 +1,49 @@
++// Runs offline. Input originates at the existing owned session after trace sealing.
++import {createHash} from 'node:crypto';
++import {documentFor} from '../target.mjs';
++import {htmlProof} from '../html.mjs';
++import {checkPaint} from '../../navigation-performance/profile.mjs';
++import parse5 from '../../quoted-source/vendor/parse5/lib/index.js';
++
++const digest = bytes => createHash('sha256').update(bytes).digest('hex');
++const need = (condition, reason) => { if (!condition) throw Error(reason); };
++
++function sourceError(node) {
++  const attrs = Object.fromEntries((node.attrs ?? []).map(a => [a.name,a.value]));
++  if (Object.hasOwn(attrs,'data-nuxt-error') || ['__nuxt_error','cf-error-details','challenge-form'].includes(attrs.id) ||
++      (attrs.class ?? '').split(/\s+/).includes('nuxt-error-page')) return true;
++  if (node.tagName === 'title' && /internal server error|application error|just a moment|access denied|500\s*[|·-]\s*nuxt/i.test(node.childNodes.map(n=>n.value).join(''))) return true;
++  return (node.childNodes ?? []).some(sourceError);
++}
++
++export function verifyDocument(input, page) {
++  const url = documentFor(page);
++  // Only the adapter reviewed for this pilot can use this entry, even for another plan member.
++  need(page.index === 182, 'TEMPLATE_PENDING');
++  const docs = input.operations.filter(o=>o.type==='Document');
++  const doc = docs[0];
++  need(docs.length===1 && doc.method==='GET' && doc.url===url && doc.mime==='text/html', 'DOCUMENT_ROUTE');
++  const rows = input.log.filter(e=>e.method==='Network.responseReceived' && e.params.type==='Document');
++  const response = rows[0]?.params;
++  need(rows.length===1 && response.requestId===doc.network && response.frameId===input.frame &&
++    response.loaderId===input.loader && response.response.url===url && response.response.status===200 &&
++    response.response.mimeType==='text/html', 'HTTP_DOCUMENT');
++  need(typeof input.originalHTML==='string' && input.originalHTML.length<=349528, 'DOCUMENT_SOURCE');
++  const bytes=Buffer.from(input.originalHTML,'base64');
++  const deliveries=input.brokerDeliveries.filter(d=>d.id===doc.network);
++  need(bytes.toString('base64')===input.originalHTML && bytes.length===doc.bytes && deliveries.length===1 &&
++    deliveries[0].documentBodyDigest===digest(bytes) && ['reply','ack','response','terminal','disposed'].every(k=>deliveries[0][k]===true),'DOCUMENT_DELIVERY');
++  const html=htmlProof(page,bytes);
++  need(!sourceError(parse5.parse(bytes.toString('utf8'))),'ERROR_PAGE');
++  const seen=input.documentRead;
++  need(seen?.state!=='ERROR_PAGE','ERROR_PAGE');
++  need(seen?.state==='READ' && seen.url===url && seen.lang===html.locale && typeof seen.heading==='string' &&
++    seen.heading.length<=256 && digest(seen.heading.replace(/[\t\n\r\f ]+/g,' ').trim())===html.heading,'LIVE_DOCUMENT');
++  need(input.headingGlyphs?.some(f=>Number.isSafeInteger(f.glyphCount) && f.glyphCount>0 && f.postScriptName),'DOCUMENT_FONT');
++  const navigation=input.trace.traceEvents.filter(e=>e.name==='navigationStart' && e.args?.frame===input.frame);
++  need(navigation.length===1 && navigation[0].args.data.navigationId===input.loader,'DOCUMENT_FRAME');
++  need(Array.isArray(seen.crops) && seen.crops.length===2 && JSON.stringify(seen.crops[0])!==JSON.stringify(seen.crops[1]),'DOCUMENT_INK');
++  checkPaint(input.trace,input.frame,input.loader,{url,marker:'DOCUMENT',initial:[]},
++    {state:'READ',marker:'DOCUMENT',crops:seen.crops,functional:'NOT_VERIFIED_LIVE'});
++  return {state:'NORMAL',documentDigest:html.documentDigest};
++}
+diff --git a/tools/sitemap-series/independent/evidence.py b/tools/sitemap-series/independent/evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..97ece3a1ae2d9cd0a841e0f460c1af7817fc5e65
+--- /dev/null
++++ b/tools/sitemap-series/independent/evidence.py
+@@ -0,0 +1,62 @@
++"""Offline comparison. The caller must obtain official facts via its independent read path."""
++import hashlib
++import re
++import math
++import io
++import zipfile
++import json
++
++from receipt import PROFILE, PLAN, SERIES, URL, check
++
++
++def compare(reservation_bytes, confirmation, run, job, artifact, archive_bytes):
++    reservation = json.loads(reservation_bytes)
++    original_digest = hashlib.sha256(reservation_bytes).hexdigest()
++    check(original_digest == confirmation["reservationDigest"])
++    check(0 < len(archive_bytes) <= 128 * 1024 and
++          artifact["zipDigest"] == hashlib.sha256(archive_bytes).hexdigest())
++    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
++        members = archive.infolist()
++        check(len(members) == 1 and members[0].filename == "182-1.json" and
++              0 < members[0].file_size <= 16384 and members[0].flag_bits & 1 == 0)
++        report_bytes = archive.read(members[0])
++    report = json.loads(report_bytes)
++    head = reservation["head"]
++    check(re.fullmatch("[0-9a-f]{40}", head) and
++          reservation["index"] == 182 and reservation["url"] == URL and
++          reservation["plan"] == PLAN and reservation["profile"] == PROFILE and
++          reservation["series"] == SERIES and reservation["attempt"] == 1)
++    check(all(type(i) is int and i > 0 for i in (run["id"],job["id"],artifact["id"])))
++    for key in ("run", "head", "attempt"):
++        check(report[key] == job[key] == artifact[key])
++    check(job["head"] == run["head"] == head and job["attempt"] == run["attempt"] == 1)
++    check(report["run"] == run["id"] == confirmation["run"] and
++          run["workflow"] == reservation["workflow"] and run["ref"] == reservation["ref"])
++    check(job["name"] == reservation["jobName"] and job["id"] == report["job"])
++    check(run["state"] == job["state"] == "completed" and
++          run["conclusion"] == job["conclusion"] == "success")
++    check(report["series"] == SERIES and report["index"] == 182 and report["url"] == URL and
++          report["planDigest"] == PLAN and report["settingsDigest"] == PROFILE)
++    check(artifact["expired"] is False)
++    check(hashlib.sha256(report_bytes).hexdigest() == artifact["reportDigest"])
++    check(report["kind"] == "hosted" and report["reservationDigest"] == original_digest)
++    facts = report["retirement"]
++    check(set(facts) == {"protocol","dispose","eof","broker","unit","root"} and all(v is True for v in facts.values()))
++    states = [report[key]["state"] for key in ("document","speed","display","operation")]
++    check(all(s in ("pass","fail","unknown") for s in states))
++    # This pilot has no hosted operation driver. Even an all-pass report is inadmissible.
++    check(states[3] == "unknown" and report["qualified"] is False)
++    value = report["speed"]["value"]
++    if states[1] == "pass":
++        speed = report["speed"]
++        check(states[0] == "pass" and type(value) in (float,int) and 0 <= value <= 1 and
++              speed["reason"] == "AUDITED" and speed["lighthouse"] == "13.6.0")
++        check(all(re.fullmatch("[0-9a-f]{64}", digest) for digest in
++                  (speed["reportDigest"], report["sourceDigest"], report["traceDigest"], report["logDigest"])))
++        check(set(speed["metrics"]) == {"first-contentful-paint","largest-contentful-paint","speed-index",
++                                        "total-blocking-time","cumulative-layout-shift"} and
++              all(type(v) in (int,float) and math.isfinite(v) and v >= 0 for v in speed["metrics"].values()))
++    else:
++        check(value is None)
++    return {"run": run["id"], "job": job["id"], "artifact": artifact["id"],
++            "speedEligible": states[1] == "pass", "qualifiedEligible": report["qualified"]}
+diff --git a/tools/sitemap-series/independent/fixture-dom.mjs b/tools/sitemap-series/independent/fixture-dom.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1a2bd0ed87d4c6542db812b02d9296008be1604
+--- /dev/null
++++ b/tools/sitemap-series/independent/fixture-dom.mjs
+@@ -0,0 +1,46 @@
++// In-memory 182 control tree based on the shipped template regression fixture.
++import {readExistingHeading} from '../witness.mjs';
++import {runInNewContext} from 'node:vm';
++const title='正規表現チェッカー';
++const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height})
++const baseCSS={opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',
++  content:'none',position:'static',backgroundColor:'rgba(0, 0, 0, 0)',backgroundImage:'none',fontSize:'16px',
++  color:'rgb(30, 30, 30)',webkitTextFillColor:'rgb(30, 30, 30)',textIndent:'0px',pointerEvents:'auto'}
++export function snapshot(page, fault) {
++  const elements=[]
++  function node(tag,parent,r) {
++    const n={tagName:tag,parentElement:parent,isConnected:true,box:r,children:[],css:{...baseCSS},
++      getBoundingClientRect(){return this.box},getClientRects(){return [this.box]},closest:()=>null,
++      matches:()=>false,checkVisibility:()=>true,contains(e){for (;e;e=e.parentElement) if(e===this)return true;return false}}
++    elements.push(n)
++    if(parent)parent.children.push(n)
++    return n
++  }
++  const main=node('MAIN',null,rect(0,0,412,823)), h=node('H1',main,rect(4,8,180,32))
++  h.innerText=title;h.closest=()=>main
++  const panel=node('DIV',main,rect(8,55,390,550)), output=node('DIV',panel,rect(20,470,250,32))
++  const fields=['[a-z]+','g','Hello World'].map((value,i)=>Object.assign(node(i===2?'TEXTAREA':'INPUT',panel,rect(20,80+i*95,260,i===2?120:32)),
++    {value,type:'text',rows:5,placeholder:['例: [a-z]+','例: gmi',''][i],scrollTop:0,scrollLeft:0,scrollWidth:260,clientWidth:260}))
++  const spans=['H','ello',' W','orld'].map((value,i)=>{
++    const s=node('SPAN',output,rect(25+[0,9,45,63][i],475,value.length*9,20))
++    const child={nodeType:3,textContent:value,owner:s}
++    s.childNodes=[child];s.firstChild=child
++    s.classList={contains:c=>c==='text-yellow-400' && i%2===1}
++    if(i%2===1)s.css.color=s.css.webkitTextFillColor='rgb(250, 204, 21)'
++    return s
++  })
++  const overlay=node('DIV',main,rect(340,600,20,30))
++  main.querySelectorAll=()=>[panel]
++  panel.querySelectorAll=q=>q==='.output'?(fault==='no-output'?[]:[output]):fields
++  Object.defineProperty(output,'textContent',{get:()=>output.children.map(x=>x.firstChild.textContent).join('')})
++  if(fault==='transparent-overlay'){overlay.box=fields[0].box;overlay.css.pointerEvents='none'}
++  if(fault==='hidden-input')fields[0].checkVisibility=()=>false
++  const doc={URL:page.url,documentElement:{lang:'ja'},visibilityState:'visible',fonts:Object.assign(new Set(),{status:'loaded'}),
++    querySelectorAll:q=>q==='h1'?[h]:elements,
++    elementFromPoint:(x,y)=>elements.findLast(e=>e.css.pointerEvents!=='none' && x>=e.box.left && x<e.box.right && y>=e.box.top && y<e.box.bottom),
++    createRange:()=>({setStart(t,i){this.t=t;this.i=i},setEnd(){},getClientRects(){const r=this.t.owner.box;return [rect(r.left+9*this.i,r.top,9,r.height)]}})}
++
++  const context={document:doc,innerWidth:412,innerHeight:823,
++    getComputedStyle:(e,pseudo)=>pseudo ? (e.decorations?.[pseudo]??baseCSS) : e.css}
++  return runInNewContext('('+readExistingHeading.toString()+')()',context)
++}
+diff --git a/tools/sitemap-series/independent/fixture.mjs b/tools/sitemap-series/independent/fixture.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..37fc9afd6e1d4d9d4cdee206e14d8c851f72207f
+--- /dev/null
++++ b/tools/sitemap-series/independent/fixture.mjs
+@@ -0,0 +1,46 @@
++// Local model. The score, text and trace are artificial. There is no transport.
++import {snapshot} from './fixture-dom.mjs';
++import {createRequire} from 'node:module';
++import {settingsDigest,sha} from './axes.mjs';
++const jpeg=createRequire(new URL('../../lighthouse-once/package.json',import.meta.url))('jpeg-js');
++const title='正規表現チェッカー';
++const cases=new Set(['normal','transparent','hidden-input','missing-result','blank','nuxt','soft-error','wrong-url',
++  'lighthouse-failure','no-interaction','wrong-update','no-frame','denied']);
++export function fixture(page,mode) {
++  if (!cases.has(mode)) throw Error('FIXTURE');
++  const url=page.url;
++  const actual=mode==='wrong-url' ? url+'other/' : url;
++  const html='<html lang="ja"><head></head><body><main><h1>'+title+'</h1>'+
++    (mode==='soft-error'?'<div data-nuxt-error>500</div>':'<input><div>Hello World</div>')+'</main></body></html>';
++  const bytes=Buffer.from(html);
++  const width=206,height=412,data=Buffer.alloc(width*height*4,255);
++  if(mode!=='blank') {
++    for (let y=6;y<16;y++) for(let x=4;x<74;x++) {
++      if(x%4===0 || y===8) data.fill(32,4*(y*width+x),4*(y*width+x)+3);
++    }
++  }
++  const frame='fixture-frame',loader='fixture-loader';
++  const traceEvents=[{name:'navigationStart',ts:1,args:{frame,data:{documentLoaderURL:url,navigationId:loader}}},
++    {name:'firstContentfulPaint',ts:2,args:{frame}},
++    {name:'Screenshot',cat:'disabled-by-default-devtools.screenshot',pid:1,tid:1,ts:3,id:'one',
++      args:{snapshot:Buffer.from(jpeg.encode({width,height,data},90).data).toString('base64')}}];
++  if (mode==='no-frame') traceEvents.pop();
++  const domFault={'transparent':'transparent-overlay','hidden-input':'hidden-input','missing-result':'no-output'}[mode];
++  const input={originalHTML:bytes.toString('base64'),frame,loader,trace:{traceEvents},
++    operations:[{network:'n',method:'GET',type:'Document',url:actual,mime:'text/html',bytes:bytes.length}],
++    log:[{method:'Network.responseReceived',params:{frameId:frame,loaderId:loader,type:'Document',requestId:'n',
++      response:{url:actual,status:mode==='nuxt'?500:200,mimeType:'text/html'}}}],
++    brokerDeliveries:[{id:'n',reply:true,ack:true,response:true,terminal:true,disposed:true,documentBodyDigest:sha(bytes)}],
++    headingGlyphs:[{glyphCount:8,isCustomFont:false,postScriptName:'Fixture'}],
++    documentRead:{state:'READ',url:actual,lang:'ja',heading:title,crops:[[8,12,32,32],[110,12,144,32]]},
++    existingDocument:snapshot(page,domFault)};
++  let text='Hello World';
++  const driver={read:()=>({text,matches:mode==='wrong-update'&&text!=='Hello World'?[]:text.match(/[a-z]+/g)}),
++    typeText:value=>{text=value;}};
++  return {input,driver:['hidden-input','no-interaction'].includes(mode)?undefined:driver,
++    engine:async()=>{
++      if(mode==='lighthouse-failure') throw Error('LH_ENGINE');
++      if(mode==='denied') throw Error('SCOPE');
++      return {version:'13.6.0',settingsDigest,traceFrameMatched:true,performance:.81,metrics:{'first-contentful-paint':900,'largest-contentful-paint':1200,'speed-index':1100,'total-blocking-time':0,'cumulative-layout-shift':0}};
++    }};
++}
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..80bd40769acde470168db8d6b0ba68b1078fdc43
+--- /dev/null
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -0,0 +1,27 @@
++"""Independent result namespace. The common speed and resource checks are unchanged."""
++import re
++from campaign import PROFILE, signed_binding, checked
++from store import validate_performance
++
++SERIES='PAGEBENCH_INDEPENDENT_AXES_V1'
++NAMESPACE='pagebench-staging-independent-axes-v1'
++FIELDS=set('binding series reservationDigest settings score performance metrics observations uaProfile lighthouse chrome document speed display operation qualified markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split())
++
++
++def axes_binding(base):
++    checked(base==signed_binding(182,base['run'],base['head']), 'BINDING')
++    return {**base,'series':SERIES}
++
++
++def validate(report,base,reservation_digest):
++    checked(set(report)==FIELDS and report['series']==SERIES and report['speed']=='pass' and
++            report['qualified'] is False and report['reservationDigest']==reservation_digest and
++            re.fullmatch('[0-9a-f]{64}',reservation_digest),'AXES_REPORT')
++    validate_performance(report,axes_binding(base),PROFILE['product'])
++    doc=report['document']
++    checked(set(doc)=={'state','documentDigest'} and doc['state']=='NORMAL' and
++            re.fullmatch('[0-9a-f]{64}',doc['documentDigest']), 'DOCUMENT')
++    checked(report['operation']==dict(state='unknown',reason='NO_ISOLATED_USE_TRIAL') and
++            report['display'] in (dict(state='unknown',reason='READABILITY_UNCONFIRMED'),
++                dict(state='unknown',reason='TEMPLATE_PENDING'),dict(state='pass',reason='INITIAL_INPUTS_AND_TWO_MATCHES'),
++                dict(state='fail',reason='CONTROL_MISSING_HIDDEN_OR_WRONG')), 'AXES_STATUS')
+diff --git a/tools/sitemap-series/independent/lab.py b/tools/sitemap-series/independent/lab.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cfd371f31971e96c8fde2add8893cee0dd239d92
+--- /dev/null
++++ b/tools/sitemap-series/independent/lab.py
+@@ -0,0 +1,39 @@
++"""Single local entry. A interrupted run without a completed outbox is held for inspection."""
++import argparse
++import json
++from pathlib import Path
++import subprocess
++
++import receipt
++from retirement import confirmed
++
++HERE = Path(__file__).resolve().parent
++
++
++def start(directory, scenario, *, cleanup=True, interrupt=None):
++    receipt.create(directory)
++    reservation = "fixture-first"
++    receipt.reserve(directory, reservation)
++    proc = subprocess.run(["node", str(HERE / "cli.mjs"), "fixture", "182", receipt.URL, scenario],
++                          capture_output=True, check=True, timeout=60)
++    row = json.loads(proc.stdout)
++    # Synthetic worker/manager evidence, evaluated by the actual existing retirement validators.
++    row_end = dict(clean_protocol=True, source_closed=True, source_removed=True, unit_collected=True,
++                   root_removed=cleanup, unit_exit="CLEAN", producer={"brokerClosed": True},
++                   shutdown=dict(disposeAck=True, contextsEmpty=True, inventoryEmpty=True, rootSelf=True,
++                                 ack=True, eof=True))
++    waiting = dict(primary="CLEAN", clientStatus=0, waitTimedOut=False, serviceFailure=False,
++                   timeoutResult=False, mainCode="EXITED", mainStatus=0, serviceResult="success")
++    row["retirement"] = confirmed(row_end, waiting)
++    receipt.prepare(directory, reservation, row)
++    return row, receipt.resume(directory, simulate=interrupt)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser()
++    parser.add_argument("command", choices=("fixture", "resume"))
++    parser.add_argument("directory", type=Path)
++    parser.add_argument("scenario", nargs="?")
++    args = parser.parse_args()
++    result = start(args.directory, args.scenario) if args.command == "fixture" else receipt.resume(args.directory)
++    print(json.dumps(result))
+diff --git a/tools/sitemap-series/independent/receipt.py b/tools/sitemap-series/independent/receipt.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3831e21c96ab99d40f713f44e38bd695ebbf68d5
+--- /dev/null
++++ b/tools/sitemap-series/independent/receipt.py
+@@ -0,0 +1,116 @@
++"""Fixture-only outbox. A private new directory is required; resume uses two read paths."""
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import sqlite3
++
++SERIES = "PAGEBENCH_INDEPENDENT_AXES_V1"
++URL = "https://staging.hirameki.dev/ja/regexp/"
++PLAN = "5df89e043b1a6dc5d3014dcfff5c72fd1d4932953c280c9ee90855dd2d0b6600"
++PROFILE = "e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84"
++DIGEST = re.compile(r"[a-f0-9]{64}")
++STATES = {"pass", "fail", "unknown"}
++
++
++def check(value):
++    if not value:
++        raise ValueError("RECEIPT_REJECTED")
++
++
++def encode(value):
++    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
++
++
++def validate(row):
++    check(row["kind"] == "fixture" and row["series"] == SERIES and
++          row["planDigest"] == PLAN and row["settingsDigest"] == PROFILE and
++          row["index"] == 182 and row["url"] == URL)
++    proof = row["retirement"]
++    check(set(proof) == {"protocol", "dispose", "eof", "broker", "unit", "root"} and all(v is True for v in proof.values()))
++    speed = row["speed"]
++    states = [row[k]["state"] for k in ("document", "speed", "display", "operation")]
++    check(all(s in STATES for s in states))
++    check(row["qualified"] is all(s == "pass" for s in states))
++    if speed["state"] == "pass":
++        check(states[0] == "pass" and type(speed["value"]) in (float, int) and 0 <= speed["value"] <= 1)
++        check(DIGEST.fullmatch(speed["reportDigest"]) and DIGEST.fullmatch(row["sourceDigest"]))
++    else:
++        check(speed["value"] is None)
++
++
++def create(directory):
++    directory.mkdir(mode=0o700, exist_ok=False)
++    with sqlite3.connect(directory / "receipts.sqlite") as db:
++        db.execute("CREATE TABLE fixture_receipts (page INTEGER PRIMARY KEY, reservation TEXT UNIQUE NOT NULL, digest TEXT NOT NULL, payload BLOB NOT NULL)")
++
++
++def claim(directory, filename, data, *, identical_ok):
++    # Fully fsync a temporary file, then atomically claim the page without overwrite.
++    import tempfile
++    fd, stage = tempfile.mkstemp(dir=directory)
++    try:
++        with os.fdopen(fd, "wb") as out:
++            out.write(data)
++            out.flush()
++            os.fsync(out.fileno())
++        target = directory / filename
++        try:
++            os.link(stage, target)
++        except FileExistsError:
++            check(identical_ok and target.read_bytes() == data)
++        fd = os.open(directory, os.O_DIRECTORY)
++        try:
++            os.fsync(fd)
++        finally:
++            os.close(fd)
++    finally:
++        Path(stage).unlink()
++
++
++def reserve(directory, reservation):
++    check(re.fullmatch(r"fixture-[A-Za-z0-9-]{1,48}", reservation))
++    claim(directory, "182.reserved", encode({"id": reservation, "index": 182, "url": URL,
++          "plan": PLAN, "profile": PROFILE, "series": SERIES}), identical_ok=False)
++
++
++def reserved(directory, reservation):
++    expected = {"id": reservation, "index": 182, "url": URL,
++                "plan": PLAN, "profile": PROFILE, "series": SERIES}
++    check((directory / "182.reserved").read_bytes() == encode(expected))
++
++
++def prepare(directory, reservation, row):
++    reserved(directory, reservation)
++    validate(row)
++    data = encode({"reservation": reservation, "row": row})
++    claim(directory, "182.pending", data, identical_ok=True)
++
++
++def resume(directory, *, simulate=None):
++    # The immutable outbox contains the original report. Nothing here can navigate or dispatch.
++    data = (directory / "182.pending").read_bytes()
++    packet = json.loads(data)
++    row, reservation = packet["row"], packet["reservation"]
++    validate(row)
++    reserved(directory, reservation)
++    check(re.fullmatch(r"fixture-[A-Za-z0-9-]{1,48}", reservation))
++    expected = (182, reservation, hashlib.sha256(data).hexdigest(), data)
++    uri = (directory / "receipts.sqlite").resolve().as_uri()
++    with sqlite3.connect(uri + "?mode=rw", uri=True) as db:
++        db.execute("BEGIN IMMEDIATE")
++        hit = db.execute("SELECT * FROM fixture_receipts WHERE page=182").fetchone()
++        if hit is None:
++            db.execute("INSERT INTO fixture_receipts VALUES (?,?,?,?)", expected)
++        else:
++            check(hit == expected)
++        if simulate == "before_commit":
++            raise OSError("SAVE_INTERRUPTED")
++    if simulate == "after_commit":
++        raise OSError("ACK_INTERRUPTED")
++    with sqlite3.connect(uri + "?mode=ro", uri=True) as verifier:
++        got = verifier.execute("SELECT * FROM fixture_receipts WHERE page=182").fetchone()
++        check(got == expected)
++    return {"fixtureSpeedCount": int(row["speed"]["state"] == "pass"),
++            "fixtureQualifiedCount": int(row["qualified"]), "readbackDigest": expected[2]}
+diff --git a/tools/sitemap-series/independent/retirement.py b/tools/sitemap-series/independent/retirement.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6715a57eadc86fbc118004ee26e2b014f2e54488
+--- /dev/null
++++ b/tools/sitemap-series/independent/retirement.py
+@@ -0,0 +1,15 @@
++"""Use the existing evidence checkers after collection and before exporting any new result."""
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from campaign import completed_retirement, retirement_facts
++from unit_evidence import verified_wait
++
++
++def confirmed(row, waiting):
++    facts = retirement_facts(row)
++    if not (completed_retirement({"clean": row.get("clean_protocol"), "retirement": facts}) and
++            verified_wait(waiting)):
++        raise ValueError("RETIREMENT_UNCONFIRMED")
++    return facts
+diff --git a/tools/sitemap-series/independent/test_evidence.py b/tools/sitemap-series/independent/test_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa3dd3b9b59ff1e994078de32e73b74cdb493b6c
+--- /dev/null
++++ b/tools/sitemap-series/independent/test_evidence.py
+@@ -0,0 +1,74 @@
++import hashlib
++import json
++import io
++import zipfile
++import unittest
++
++import receipt
++from evidence import compare
++
++
++def archive(raw, name="182-1.json"):
++    buf=io.BytesIO()
++    with zipfile.ZipFile(buf, "w") as zip_out:
++        zip_out.writestr(name, raw)
++    return buf.getvalue()
++
++
++class OfficialShapeOnly(unittest.TestCase):
++    def setUp(self):
++        head = "c" * 40
++        self.res = dict(index=182, url=receipt.URL, profile=receipt.PROFILE, plan=receipt.PLAN,
++                        series=receipt.SERIES, attempt=1,
++                        workflow=99, ref="fixture-only", jobName="one", head=head)
++        self.res_raw = json.dumps(self.res).encode()
++        self.confirm = dict(run=11,reservationDigest=hashlib.sha256(self.res_raw).hexdigest())
++        self.run = dict(id=11, head=head, attempt=1, state="completed", conclusion="success", workflow=99, ref="fixture-only")
++        self.job = dict(id=12, name="one", run=11, head=head, attempt=1, state="completed", conclusion="success")
++        self.report = dict(series=receipt.SERIES, index=182, url=receipt.URL, planDigest=receipt.PLAN,
++                           settingsDigest=receipt.PROFILE, qualified=False, kind="hosted",
++                           run=11, job=12, head=head, attempt=1, reservationDigest=self.confirm["reservationDigest"],
++                           retirement=dict(protocol=True,dispose=True,eof=True,broker=True,unit=True,root=True),
++                           document=dict(state="pass"), sourceDigest="d"*64, traceDigest="e"*64, logDigest="f"*64,
++                           speed=dict(state="pass",value=.81,lighthouse="13.6.0",reason="AUDITED",reportDigest="1"*64,
++                                      metrics=dict.fromkeys(["first-contentful-paint","largest-contentful-paint","speed-index",
++                                                             "total-blocking-time","cumulative-layout-shift"],0)),
++                           display=dict(state="unknown"), operation=dict(state="unknown"))
++        self.art = dict(id=13, run=11, head=head, attempt=1, expired=False)
++        self.raw = json.dumps(self.report).encode()
++        self.archive = archive(self.raw)
++        self.art["zipDigest"] = hashlib.sha256(self.archive).hexdigest()
++        self.art["reportDigest"] = hashlib.sha256(self.raw).hexdigest()
++
++    def compare(self):
++        return compare(json.dumps(self.res).encode(),self.confirm,self.run,self.job,self.art,self.archive)
++
++    def test_partial_acceptance_by_axis(self):
++        self.assertEqual(self.compare(),dict(run=11, job=12, artifact=13,speedEligible=True,qualifiedEligible=False))
++
++    def test_reject_mismatch(self):
++        for obj,key,value in [(self.job,"head","d"*40),(self.run,"attempt",2),(self.run,"id",21),
++                              (self.job,"conclusion","failure"),(self.art,"expired",True),
++                              (self.art,"reportDigest","c"*64),(self.art,"zipDigest","c"*64),
++                              (self.res,"ref","wrong"),(self.confirm,"run",21)]:
++            before=obj[key]
++            with self.subTest(key=key), self.assertRaises(ValueError):
++                obj[key]=value
++                try:
++                    self.compare()
++                finally:
++                    obj[key]=before
++
++    def test_no_fixture_or_unclean_receipt_even_with_matching_hash(self):
++        for report in [dict(self.report,kind="fixture"),dict(self.report,qualified=True),dict(self.report,operation={"state":"pass"}),dict(self.report,retirement={**self.report["retirement"],"unit":False})]:
++            raw=json.dumps(report).encode()
++            bundle=archive(raw)
++            art={**self.art,"reportDigest":hashlib.sha256(raw).hexdigest(),"zipDigest":hashlib.sha256(bundle).hexdigest()}
++            with self.assertRaises(ValueError):
++                compare(self.res_raw,self.confirm,self.run,self.job,art,bundle)
++
++    def test_wrong_zip_member_even_when_digest_matches(self):
++        bundle=archive(self.raw,"181-1.json")
++        art={**self.art,"zipDigest":hashlib.sha256(bundle).hexdigest()}
++        with self.assertRaises(ValueError):
++            compare(self.res_raw,self.confirm,self.run,self.job,art,bundle)
+diff --git a/tools/sitemap-series/independent/test_lab.py b/tools/sitemap-series/independent/test_lab.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..99c14111f969222f94c7cc8399469eee5e5b5bdd
+--- /dev/null
++++ b/tools/sitemap-series/independent/test_lab.py
+@@ -0,0 +1,108 @@
++import hashlib
++from pathlib import Path
++import sqlite3
++import subprocess
++import sys
++import tempfile
++import types
++import unittest
++from unittest.mock import patch
++
++import capture
++import lab
++import receipt
++
++
++class Lab(unittest.TestCase):
++    def setUp(self):
++        self.root = tempfile.TemporaryDirectory()
++        self.addCleanup(self.root.cleanup)
++        self.state = Path(self.root.name) / "new-series"
++
++    def test_save_and_separate_counts(self):
++        row, proof = lab.start(self.state, "transparent")
++        self.assertEqual(row["display"]["state"], "unknown")
++        self.assertEqual((proof["fixtureSpeedCount"], proof["fixtureQualifiedCount"]), (1, 0))
++        self.assertEqual(hashlib.sha256((self.state / "182.pending").read_bytes()).hexdigest(), proof["readbackDigest"])
++
++    def interrupted(self, at):
++        with self.assertRaises(OSError):
++            lab.start(self.state, "normal", interrupt=at)
++        with sqlite3.connect(self.state / "receipts.sqlite") as db:
++            self.assertEqual(db.execute("SELECT COUNT(*) FROM fixture_receipts").fetchone()[0], int(at == "after_commit"))
++        original = (self.state / "182.reserved").read_bytes()
++        with patch.object(subprocess, "run", side_effect=AssertionError("remeasured")):
++            self.assertEqual(receipt.resume(self.state), receipt.resume(self.state))
++        self.assertEqual((self.state / "182.reserved").read_bytes(), original)
++        with self.assertRaises(FileExistsError):
++            lab.start(self.state, "normal")
++
++    def test_transaction_interruption(self):
++        self.interrupted("before_commit")
++
++    def test_lost_acknowledgement(self):
++        self.interrupted("after_commit")
++
++    def test_uncertain_cleanup_holds_reservation(self):
++        with self.assertRaisesRegex(ValueError, "RETIREMENT"):
++            lab.start(self.state, "normal", cleanup=False)
++        self.assertTrue((self.state / "182.reserved").exists())
++        self.assertFalse((self.state / "182.pending").exists())
++        with self.assertRaises(FileNotFoundError):
++            receipt.resume(self.state)
++
++    def test_conflicts_legacy_and_false_pass(self):
++        row, _ = lab.start(self.state, "transparent")
++        with self.assertRaises(ValueError):
++            receipt.reserve(self.state, "fixture-next")
++        for invalid in [dict(row, qualified=True), dict(row, series="legacy"), dict(row, kind="official"), dict(row, index=181)]:
++            with self.assertRaises(ValueError):
++                receipt.prepare(self.state, "fixture-first", invalid)
++        with self.assertRaises(ValueError):
++            receipt.prepare(self.state, "fixture-foreign", row)
++        with sqlite3.connect(self.state / "receipts.sqlite") as db:
++            db.execute("UPDATE fixture_receipts SET digest='bad'")
++        with self.assertRaises(ValueError):
++            receipt.resume(self.state)
++
++
++class Capture(unittest.TestCase):
++    def worker(self, *, move=False, stage="SEALED"):
++        calls = []
++        def call(name, params, session):
++            calls.append(name)
++            if name == "Runtime.evaluate":
++                self.assertEqual(params["contextId"], 11)
++                self.assertFalse(params["allowUnsafeEvalBlockedByCSP"])
++                return {"result": {"value": {"documentRead": {"state": "READ"}, "existingDocument": {"state": "TOOL"}}}}
++            return {"DOM.getDocument": {"root": {"nodeId": 1}}, "DOM.querySelector": {"nodeId": 2},
++                    "CSS.getPlatformFontsForNode": {"fonts": []}}[name]
++        owner = types.SimpleNamespace(granted=True, closing=False, prove=lambda *args: None)
++        return types.SimpleNamespace(trace_phase=stage, cut=False, owner=owner, frame_key="f", loader="l", session="s",
++                frame_read=lambda url: ("f","changed" if calls and move else "l"), call=call,
++                pump=lambda *args: {"executionContextId": 11})
++
++    def wire(self):
++        def send(worker, name, params, session):
++            self.assertEqual((name, params["frameId"], session), ("Page.createIsolatedWorld", "f", "s"))
++            return 1
++        return patch.dict(sys.modules, {"protocol": types.SimpleNamespace(Wire=types.SimpleNamespace(send=send))})
++
++    def test_template_failure_does_not_fake_legacy_success(self):
++        with self.wire():
++            evidence = capture.capture(self.worker())
++        self.assertEqual(evidence["existingDocument"]["state"], "TOOL")
++        self.assertNotIn("rendered", evidence)
++
++    def test_unsealed_or_replaced_frame_rejected(self):
++        with self.wire():
++            for worker in [self.worker(stage="ACTIVE"), self.worker(move=True)]:
++                with self.assertRaisesRegex(ValueError, "FRAME"):
++                    capture.capture(worker)
++
++    def test_compiled_passive_expression_parses(self):
++        subprocess.run(["node", "--check", "-"], input=capture.expression().encode(), check=True)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/sitemap-series/native/accounting.py b/tools/sitemap-series/native/accounting.py
+index 4fa5b05cdbd08741c08dab6744d7e757f34ac235..6f814757981dbd8293836382744009d17e330580 100644
+--- a/tools/sitemap-series/native/accounting.py
++++ b/tools/sitemap-series/native/accounting.py
+@@ -115,7 +115,7 @@ class CountedLocal(LocalMeasure,CountedMeasure):
+         self.artifacts['documentForLocal']=base64.b64encode(self.first_html).decode() if urls else None
+         self.artifacts.update(rumWire=dict(self.rumWire,session=self.session,issuer=self.rum['issuer']) if self.rum else None,
+             selectedSession=self.session,campaignOwner=self.snapshot_owner,existingDocument=self.presentation,
+-            headingGlyphs=self.heading_glyphs,originalHTML=base64.b64encode(self.first_html).decode())
++            documentRead=self.document_read,headingGlyphs=self.heading_glyphs,originalHTML=base64.b64encode(self.first_html).decode())
+ 
+ class CountedRetirement:
+     def retire(self):
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index 69aec156362fce9ee482328127825b3c47f04b5d..d577fe9f92e3c02e65a783167c330b2316d5f714 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -1,4 +1,5 @@
+-import {audit} from '../runtime/audit.mjs';
++import {audit} from '../runtime/independent-speed.mjs';
++import {display} from '../independent/axes.mjs';
+ import {selectPage} from '../target.mjs';
+ try {
+   const index=Number(process.argv[2]);
+@@ -6,8 +7,8 @@ try {
+   const page=selectPage(index),parts=[];let bytes=0;
+   for await(const chunk of process.stdin){bytes+=chunk.length;if(bytes>40*1024*1024)throw Error('INPUT_LIMIT');parts.push(chunk)}
+   const input=JSON.parse(Buffer.concat(parts));const result=await audit(input,page);
+-  process.stdout.write(JSON.stringify(result));
++  process.stdout.write(JSON.stringify({...result,display:display(input,page)}));
+ } catch(e) {
+-  const safe=['HTML_LOCALE','HTML_HEADING','HTML_CANONICAL','DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','RENDER_GLYPHS','RENDER_WITNESS','TRACE_BIND','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC','LH_TRACE'];
++  const safe=['DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_LOCALE','HTML_HEADING','HTML_CANONICAL','DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','RENDER_GLYPHS','RENDER_WITNESS','TRACE_BIND','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC','LH_TRACE'];
+   process.stdout.write(JSON.stringify({fault:safe.includes(e.message)?e.message:'AUDIT_INPUT'}));process.exitCode=1;
+ }
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 2f6efa929559bb308761f4baba3c39c23e11201d..30f4cf06a727bfa849b17bbe4dec369e6829974b 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -122,29 +122,14 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         self.owner.prove(self.call,DOC)
+         self.snapshot_owner=dict(page=self.owner.page,context=self.owner.context,session=self.session,frame=self.frame_key,loader=self.loader)
+         require(all(ident(x) for x in self.snapshot_owner.values()),'FRAME')
+-        cmd=Wire.send(self,'Page.createIsolatedWorld',{'frameId':self.frame_key,'worldName':'PagebenchSitemapWitness'},self.session)
+-        while (answer:=self.pump(cmd,self.session)) is None:pass
+-        ctx=answer.get('executionContextId');require(type(ctx) is int and ctx>0,'FRAME')
+-        script=(HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
+-        v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':'(function()'+script+')()','timeout':2000,
+-            'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
+-        if INDEX==182:
+-            from regexp_observation import observed
+-            self.r['regexpObservation']=observed(v,DOC)
+-        require('exceptionDetails' not in v,'RENDER_WITNESS')
+-        self.presentation=v.get('result',{}).get('value',{})
+-        require(self.presentation.get('state')=='READ' and self.presentation.get('documentURL')==DOC,'RENDER_WITNESS')
+-        root=self.call('DOM.getDocument',{'depth':0},self.session)['root']['nodeId']
+-        node=self.call('DOM.querySelector',{'nodeId':root,'selector':'h1'},self.session)['nodeId']
+-        if INDEX==182 and not (type(node) is int and node>0):
+-            self.r['regexpObservation']='HEADING_NODE'
+-        require(type(node) is int and node>0,'RENDER_WITNESS')
+-        self.heading_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':node},self.session)['fonts']
++        from independent.capture import capture
++        require(INDEX == 182, 'PILOT_INDEX')
++        evidence = capture(self)
++        self.document_read = evidence['documentRead']
++        self.presentation = evidence['existingDocument']
++        self.heading_glyphs = evidence['headingGlyphs']
++        require(self.document_read.get('state') == 'READ' and self.document_read.get('url') == DOC, 'LIVE_DOCUMENT')
+         require(isinstance(self.heading_glyphs,list) and 0<len(self.heading_glyphs)<=32 and
+                 any(type(f.get('glyphCount')) is int and f['glyphCount']>0 for f in self.heading_glyphs),'RENDER_GLYPHS')
+-        if INDEX==3:
+-            from font_roles import verify_render
+-            require(verify_render(self,root,node) is True,'FONT_ROLE')
+-        require(self.frame_read(DOC)==(self.frame_key,self.loader),'FRAME')
+-        self.r['campaignGlyphs']=True;self.tally['pageContent']='ORIGINAL_VISIBLE';self.tally['presentationState']='BOUND_HEADING_GLYPHS'
++        self.r['documentCaptured'] = True
+         return True,True
+diff --git a/tools/sitemap-series/native/notice.py b/tools/sitemap-series/native/notice.py
+index 5ab33722cd6eb40479a4cbbe0dd5e66a261421d5..b98da8a0e47f9d8221d2b223d560b8a79632cd37 100644
+--- a/tools/sitemap-series/native/notice.py
++++ b/tools/sitemap-series/native/notice.py
+@@ -43,9 +43,7 @@ class DisposeNotice:
+     def settled_notice(self):
+         r,t,a=self.r,self.tally,self.owner
+         return (self.role=='MEASURE' and self.cut and self.trace_phase=='SEALED'
+-                and r['trace_closed'] is True and r['rendered'] is True and r['campaignGlyphs'] is True
+-                and t.get('pageContent')=='ORIGINAL_VISIBLE' and
+-                t.get('presentationState')=='BOUND_HEADING_GLYPHS'
++                and r['trace_closed'] is True and r['rendered'] is True and r.get('documentCaptured') is True
+                 and self.source is None and t.get('brokerClosed') is True and r['source_closed'] is True
+                 and r['source_removed'] is True and a.closing and a.granted is False
+                 and not self.pending and not self.waits and not self.active and not self.probe_open and self.half_bytes==0
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 3a0feba6262919acb6f4c3710c442f92ff56a62e..c3b4668bbddaa8a4d8847522a884322b808bef62 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -70,7 +70,7 @@ def denial_ledger(rows):
+ 
+ def proof(row,w):
+     t=row['producer'];u=row['shutdown'];refused=w.refused()
+-    c.checked(all(row.get(k) is True for k in ('inside_boundary','page_bound','rendered','campaignGlyphs',
++    c.checked(all(row.get(k) is True for k in ('inside_boundary','page_bound','rendered','documentCaptured',
+       'trace_closed','clean_protocol','unit_collected','root_removed','source_closed','source_removed')) and
+       all(u.get(k) is True for k in ('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof')) and
+       row['unit_exit']=='CLEAN' and t['scoreInputState']=='RESTORED_AFTER_EOF' and t['brokerClosed'] is True and
+@@ -155,11 +155,16 @@ def command_page(index,mode):
+                   obs['rum_refused']==refused and obs['observed_starts']==len(w.resources)+len(w.local)+refused<=400 and
+                   result['version']=='13.6.0' and result['settingsDigest']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and
+                   result.get('browserProof')==c.IDENTITY and result['traceFrameMatched'] is True and result['profile']==c.PROFILE['series'],'AUDIT_BOUNDARY')
+-        record=dict(binding=bind,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
++        from independent.hosted_report import axes_binding, validate, SERIES
++        from policy import reservation, canonical
++        note_sha=c.digest(canonical(reservation(g['head'])))
++        record=dict(binding=axes_binding(bind),series=SERIES,reservationDigest=note_sha,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
+           performance=result['performance'],metrics=result['metrics'],observations=obs,
+-          uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],presentation=result['presentation'],
++          uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],document=result['presentation'],speed='pass',display=result['display'],
++          operation={'state':'unknown','reason':'NO_ISOLATED_USE_TRIAL'},qualified=False,
+           markedPrefetch=t['marked'],peak=t['peak'],externalBytes=t['externalBytes'],brokerWaitUs=t['brokerWaitUs'],
+           traceSha256=t['traceDigest'],traceBytes=row['trace_bytes'],logSha256=c.digest(data(art['log'])),clean=True)
++        validate(record,bind,note_sha)
+         raw=data(record);c.checked(len(raw)<=16384,'REPORT_SIZE')
+         outcome=dict(index=index,state='SCORED_AWAITING_OFFICIAL',report=c.digest(raw),clean=True,
+                      retirement=c.retirement_facts(row))
+@@ -170,7 +175,7 @@ def command_page(index,mode):
+         # A partial navigation cannot qualify as a score. Even an observed redirect is
+         # not followed. Unknown process/protocol cleanliness stops all further starts.
+         t=row.get('producer') or {}
+-        labels={'HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
++        labels={'DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)
+@@ -224,7 +229,8 @@ def pilot():
+         return receipt
+     try:summary=batch(db,selection,g['run'],launch,time.monotonic()+17*60,explain=True)
+     finally:db.close()
+-    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=c.PROFILE['series'],run=g['run'],head=g['head'],outcomes=summary)))
++    from independent.hosted_report import SERIES
++    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=SERIES,run=g['run'],head=g['head'],outcomes=summary)))
+     print(json.dumps(summary,separators=(',',':')),flush=True)
+     return 0 if all(r['state']=='SCORED_AWAITING_OFFICIAL' for r in summary) else 1
+ 
+diff --git a/tools/sitemap-series/runtime/independent-speed.mjs b/tools/sitemap-series/runtime/independent-speed.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f67fb372b6b3e997db2247a8b50296b385c221a
+--- /dev/null
++++ b/tools/sitemap-series/runtime/independent-speed.mjs
+@@ -0,0 +1,82 @@
++import {browser} from '../../signed-stable/profile.mjs';
++import {verifyDocument as verifyPresentation} from '../independent/document.mjs';
++import {documentFor} from '../target.mjs';
++// Offline auditor. No browser connection and no navigation API.
++import {createRequire} from 'node:module';
++import {pathToFileURL} from 'node:url';
++import {fontProof} from '../../ja-font-roles/font-audit.mjs';
++import {joined} from './joined.mjs';
++import {sampleState} from '../../ab-observe/state.mjs';
++import {digest,settings} from '../../quoted-source/contract.mjs';
++import {SETTINGS} from '../../lighthouse-once/guard.mjs';
++import {terminalLabels} from '../../inspector-terminal/terminal.mjs';
++const req=createRequire(new URL('../../lighthouse-once/package.json',import.meta.url));
++const lh=(name)=>import(pathToFileURL(req.resolve('lighthouse/'+name)).href);
++const {emulate}=await lh('core/lib/emulation.js');
++const {ProcessedTrace}=await lh('core/computed/processed-trace.js');
++const {default:NetworkUA}=await lh('core/gather/gatherers/network-user-agent.js');
++const {auditFlowArtifacts,traceCategories}=await import(pathToFileURL(req.resolve('lighthouse')).href);
++const {defaultSettings}=await import(pathToFileURL(req.resolve('lighthouse/core/config/constants.js')).href);
++const check=(v, label='AUDIT_INPUT')=>{if(!v)throw Error(label)};
++const weights={'first-contentful-paint':10,'largest-contentful-paint':25,'speed-index':10,
++  'total-blocking-time':30,'cumulative-layout-shift':25};
++const screen=defaultSettings.screenEmulation;
++// Generate the three fixed emulation operations with the pinned Lighthouse code.
++// The controller checks this exact browser version natively before applying them.
++const plans=[];
++await emulate({sendCommand:async(method,params)=>{
++  if(method==='Browser.getVersion')return {product:browser.product};
++  plans.push({method,params});return {};
++}},defaultSettings);
++export const profile={categories:traceCategories,plans,ua:plans[0].params.userAgent,
++  width:screen.width,height:screen.height,dpr:screen.deviceScaleFactor};
++const {initializeConfig}=await lh('core/config/config.js');
++const config={extends:'lighthouse:default',settings:{...SETTINGS,output:'json'}};
++const resolved=await initializeConfig('navigation',config,{name:'Single navigation'});
++export const settingsDigest=digest(resolved.resolvedConfig.settings);
++export async function audit(p,page){
++  const b=p.browserProof;
++  check(b && Object.keys(b).sort().join(',')==='binary,product,profile' &&
++    b.product===browser.product && b.binary===browser.binary &&
++    b.profile===browser.series,'AUDIT_INPUT');
++  const doc=documentFor(page);
++  const {trace,log,frame,loader,hostUA,hostDPR,fetchTime}=p;
++  check(typeof frame==='string' && frame && typeof loader==='string' && loader &&
++    typeof hostUA==='string' && hostUA.includes('Chrome/158.') &&
++    Number.isFinite(hostDPR) && hostDPR>0 && Number.isFinite(Date.parse(fetchTime)));
++  const observations=joined(p,page);
++  const presentation=verifyPresentation(p,page);
++  if(page.index===3)check(fontProof(p)==='STAGE_VERIFIED','FONT_ROLE');
++  const starts=log.filter(e=>e.method==='Network.requestWillBeSent');
++  check(starts.length===observations.observed_starts && starts.every(e=>e.params.frameId===frame && e.params.loaderId===loader));
++  const nav=trace.traceEvents.filter(e=>e.name==='navigationStart'&&e.args?.data?.documentLoaderURL===doc);
++  check(nav.length===1 && nav[0].args.frame===frame && nav[0].args.data.navigationId===loader,'TRACE_BIND');
++  check(trace.traceEvents.some(e=>e.name==='Screenshot') && trace.traceEvents.some(e=>e.name==='firstContentfulPaint' && e.args?.frame===frame));
++  let processed;
++  try {processed=await ProcessedTrace.request(trace,{computedCache:new Map()});} catch {throw Error('LH_TRACE');}
++  check(processed.mainFrameInfo.frameId===frame && processed.timeOriginEvt.args?.data?.navigationId===loader,'LH_FRAME');
++  const networkUA=NetworkUA.getNetworkUserAgent(log);
++  check(networkUA===profile.ua,'NETWORK_UA');
++  const artifacts={Trace:trace,DevtoolsLog:log,HostDPR:hostDPR,HostUserAgent:hostUA,NetworkUserAgent:networkUA,
++    fetchTime,URL:{requestedUrl:doc,mainDocumentUrl:doc,finalDisplayedUrl:doc},
++    GatherContext:{gatherMode:'navigation'},SourceMaps:[],Stacks:[]};
++  let result;
++  try {result=await auditFlowArtifacts({name:'Brokered staging mobile navigation',gatherSteps:[{artifacts,flags:{name:'Single navigation'}}]},
++    {extends:'lighthouse:default',settings:{...SETTINGS,output:'json'}});} catch {throw Error('LH_ENGINE');}
++  const r=result.steps[0].lhr, perf=r.categories.performance, th=r.configSettings.throttling;
++  check(!r.runtimeError && r.lighthouseVersion==='13.6.0' && [r.mainDocumentUrl,r.finalDisplayedUrl,r.requestedUrl].every(u=>u===doc)
++    && r.configSettings.throttlingMethod==='simulate' && th.rttMs===300 && th.throughputKbps===800 && th.cpuSlowdownMultiplier===6
++    && Number.isFinite(perf.score) && perf.score>=0 && perf.score<=1,'LH_REPORT');
++  const refs=perf.auditRefs.filter(x=>x.weight>0);check(refs.length===5);
++  const metrics={};
++  for(const [id,w] of Object.entries(weights)){
++    const a=r.audits[id];check(refs.some(x=>x.id===id&&x.weight===w) && a.scoreDisplayMode==='numeric' &&
++      Number.isFinite(a.score) && a.score>=0 && a.score<=1 && Number.isFinite(a.numericValue) && a.numericValue>=0,'LH_METRIC');
++    metrics[id]=a.numericValue;
++  }
++  check(digest(r.configSettings)===settingsDigest,'LH_REPORT');
++  return {version:r.lighthouseVersion,performance:perf.score,metrics,observations,
++    settingsDigest,presentation,browserProof:b,
++    profile:browser.series,rttMs:th.rttMs,throughputKbps:th.throughputKbps,
++    cpuSlowdownMultiplier:th.cpuSlowdownMultiplier,traceFrameMatched:true};
++}
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index 23bf7d00bffa1cb3d91d48c53bdc4bf5b322376a..c7768abe37c44f02acde11f93190c3f8d073052e 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -25,8 +25,7 @@ def hash_blob(x):return sha256(x).hexdigest()
+ def validate_report(r,b):
+     return _validate_report(r,b,'Chrome/158.0.8127.36')
+ 
+-def _validate_report(r,b,product):
+-    checked(set(r)==set('binding settings score performance metrics observations uaProfile lighthouse chrome presentation markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split()),'REPORT_SCHEMA')
++def validate_performance(r,b,product):
+     checked(r['binding']==b and r['clean'] is True and r['settings']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and r['uaProfile']==[300,800,6] and
+             r['chrome']==product and r['lighthouse']=='13.6.0','METHOD')
+     checked(type(r['score']) is int and type(r['performance']) in (float,int) and 0<=r['performance']<=1 and r['score']==math.floor(r['performance']*100+.5),'SCORE')
+@@ -40,6 +39,11 @@ def _validate_report(r,b,product):
+         obs['rum_refused'] in (0,1) and obs['local_images']==obs['local_rendered']==obs['local_terminals']<=16 and
+         obs['observed_starts']==obs['broker_operations']+obs['local_images']+obs['rum_refused'] and
+         0<=r['markedPrefetch']<=obs['pauses'] and obs['complete_fonts']==obs['expected_fonts']<=obs['pauses'],'NETWORK_COVERAGE')
++
++
++def _validate_report(r,b,product):
++    checked(set(r)==set('binding settings score performance metrics observations uaProfile lighthouse chrome presentation markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split()),'REPORT_SCHEMA')
++    validate_performance(r,b,product)
+     from campaign import pinned
+     expected=json.loads(pinned('plans/headings.json','ad0d042df225bd24527f78c56379d04e37dd9055397314f403b8504d3d4fbf17'))['records'][b['index']]
+     witness = dict(template=expected['kind'],locale=target(b['index'])['locale'] if b['index'] else 'en',heading=expected['heading_sha256'])

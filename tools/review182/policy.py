@@ -35,11 +35,13 @@ PREVIOUS_POINT = 'diag/sitemap-ja-remaining-198-point-once-20261210'
 KANA='diag/sitemap-ja-kana-202-once-20261210'
 FIRST_CROP='diag/closed-readability-198-once-20261210'
 PILLOW='diag/closed-readability-198-pillow-once-20261210'
-OLD = ('diag/sitemap-ja-regexp-182-input-paint-once-20261210',PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+INPUT_PAINT='diag/sitemap-ja-regexp-182-input-paint-once-20261210'
+OLD = ('diag/sitemap-axes-regexp-182-once-20261210',INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48533510819,"ef143aa9f274090285b58345e5a7f4398afcaacb",17,INPUT_PAINT+"/fixed-"),
     (48529154355,"68cc2795a58044fa9b95a1aa04949e3841100f60",16,PILLOW+"/fixed-"),
     (48527010084,"49910356039b513f853d6373166bfdb15c3682bb",15,FIRST_CROP+"/fixed-"),
     (48522489373,"77166cb2c8da82a6cdd179438871b5a4edf0b7f3",14,KANA+"/fixed-"),
@@ -116,7 +118,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==63 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==64 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -136,11 +138,11 @@ def allocation(api, run=None):
 def reservation(head):
     require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
-                page=182,url='https://staging.hirameki.dev/ja/regexp/',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+                page=182,resultSeries='PAGEBENCH_INDEPENDENT_AXES_V1',url='https://staging.hirameki.dev/ja/regexp/',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -155,9 +157,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==17 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==18 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench 182 input paint '+note['head'] and
+            and row['display_title']=='Pagebench independent axes 182 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     start=instant(row['created_at'])
     require(instant(START)<=start<=now and start<note['until'] and

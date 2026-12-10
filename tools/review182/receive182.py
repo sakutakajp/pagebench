@@ -15,9 +15,9 @@ from operator182 import Cli
 from local182 import control_checkout
 from source import source_check
 
-NAMESPACE='pagebench-staging-sitemap-ja-stable107-v2'
+NAMESPACE='pagebench-staging-independent-axes-v1'
 GATES=['Check campaign authorization','Restore the reviewed worker payload','Attach the reviewed admission check',
-       'Regexp initial display controls','Closed exit observation controls','Native closed proof','Consume campaign admission','Measure the exact staging shard sequentially',
+       'Regexp initial display controls','Independent document and speed controls','Closed exit observation controls','Native closed proof','Consume campaign admission','Measure the exact staging shard sequentially',
        'Publish bounded pilot coverage and individual sealed reports']
 
 
@@ -57,15 +57,22 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now):
         raw=z.read('182-1.json')
         cover=signed_store.parse(z.read('coverage.json'))
     require(set(cover)=={'run','head','plan','series','outcomes'} and cover['run']==str(run) and
-            cover['head']==note['head'] and cover['plan']==PLAN and cover['series']==SERIES and len(cover['outcomes'])==1,'COVERAGE')
+            cover['head']==note['head'] and cover['plan']==PLAN and cover['series']==note['resultSeries'] and len(cover['outcomes'])==1,'COVERAGE')
     o=cover['outcomes'][0]
     report_sha=hashlib.sha256(raw).hexdigest()
     require(set(o)=={'index','state','clean','report','retirement'} and o['index']==182 and
             o['state']=='SCORED_AWAITING_OFFICIAL' and o['clean'] is True and
             campaign.completed_retirement(o) and o['report']==report_sha,'OUTCOME')
     binding=campaign.signed_binding(182,str(run),note['head'])
-    signed_store.validate_report(signed_store.parse(raw),binding)
-    return (PLAN,182,str(run),1,report_sha,sha,str(artifact_id),str(job_id),raw.decode())
+    from independent.hosted_report import validate
+    from policy import canonical
+    report=signed_store.parse(raw)
+    validate(report,binding,hashlib.sha256(canonical(note)).hexdigest())
+    return dict(series=note['resultSeries'],page=182,url=note['url'],run=run,job=job_id,artifact=artifact_id,
+                attempt=1,head=note['head'],zipSha256=sha,reportSha256=report_sha,report=report,
+                speed=report['score'],display=report['display'],operation=report['operation'],qualified=False,
+                stored=False)
+
 
 
 if __name__=='__main__':
@@ -78,11 +85,15 @@ if __name__=='__main__':
     args=p.parse_args()
     try:
         require(0<args.archive.stat().st_size<=200000,'ZIP_SIZE')
-        record=verify(Cli(),json.loads(args.reservation.read_bytes()),args.run,args.job,args.artifact,
+        from policy import canonical
+        note_raw=args.reservation.read_bytes()
+        note=json.loads(note_raw)
+        require(note_raw==canonical(note),'RESERVATION_BYTES')
+        record=verify(Cli(),note,args.run,args.job,args.artifact,
                       args.archive.read_bytes(),time.time())
         from local182 import create
-        create(args.output,dict(row=record,stored=False))
-        print('VERIFIED_AWAITING_INDEPENDENT_D1_READBACK')
+        create(args.output,record)
+        print('VERIFIED_INDEPENDENT_SPEED_ONLY')
     except Exception:
         print('PAGEBENCH_182_RECEIVER_HOLD',file=sys.stderr)
         sys.exit(2)

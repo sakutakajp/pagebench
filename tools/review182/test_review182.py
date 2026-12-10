@@ -73,9 +73,9 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=17,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=18,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench 182 input paint '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench independent axes 182 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -86,7 +86,7 @@ class Fixture:
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
-        for branch in (p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
+        for branch in (p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
             self.rows['git/matching-refs/heads/'+branch]=[
                 dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==branch+'/fixed-']
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
@@ -262,6 +262,25 @@ class Checks(unittest.TestCase):
         self.assertNotIn('secrets.',projection)
         self.assertEqual(projection.count('persist-credentials: false'),2)
 
+    def test_document_gate_preserves_cleanup(self):
+        source.activate()
+        self.addCleanup(cmd,['git','restore','--staged','--worktree','.'],Path.cwd())
+        sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
+        from types import SimpleNamespace
+        import runner
+        row=dict.fromkeys(('inside_boundary','page_bound','rendered','documentCaptured','trace_closed',
+                           'clean_protocol','unit_collected','root_removed','source_closed','source_removed'),True)
+        row.update(unit_exit='CLEAN',binary=p.BINARY,chrome='Chrome/158.0.8127.107',trace_bytes=8,
+            paths=dict(fixed=0,redacted=0,missing=0),cdp_denied=0,reads=1,
+            shutdown=dict.fromkeys(('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof'),True),
+            producer=dict(scoreInputState='RESTORED_AFTER_EOF',brokerClosed=True,denials=[],http=1,ack=1,finished=1,peak=1))
+        worker=SimpleNamespace(expected_binary=p.BINARY,refused=lambda:0,rum_ok=lambda:True)
+        self.assertEqual(runner.proof(row,worker),0)
+        for obj,key,value in [(row,'documentCaptured',False),(row,'unit_collected',False),(row,'root_removed',False),
+                (row['shutdown'],'eof',False),(row['producer'],'denials',['STOP']),(row['producer'],'ack',0)]:
+            with patch.dict(obj,{key:value}),self.assertRaises(ValueError):
+                runner.proof(row,worker)
+
     def test_independent_receipt(self):
         source.activate()
         self.addCleanup(cmd,['git','restore','--staged','--worktree','.'],Path.cwd())
@@ -269,6 +288,25 @@ class Checks(unittest.TestCase):
         import resume_controls as fixtures
         with patch.object(fixtures,'HEAD',self.a.head):
             blob,_=fixtures.archive(['SCORED_AWAITING_OFFICIAL'])
+        import io,zipfile
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            r=json.loads(z.read('182-1.json'))
+            coverage=json.loads(z.read('coverage.json'))
+        r.pop('presentation')
+        series=self.a.note['resultSeries']
+        r['binding']['series']=series
+        r.update(series=series,document={'state':'NORMAL','documentDigest':'c'*64},speed='pass',
+                 display={'state':'unknown','reason':'READABILITY_UNCONFIRMED'},
+                 operation={'state':'unknown','reason':'NO_ISOLATED_USE_TRIAL'},qualified=False,
+                 reservationDigest=hashlib.sha256(p.canonical(self.a.note)).hexdigest())
+        raw=p.canonical(r)
+        coverage['series']=series
+        coverage['outcomes'][0]['report']=hashlib.sha256(raw).hexdigest()
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,'w') as z:
+            z.writestr('182-1.json',raw)
+            z.writestr('coverage.json',p.canonical(coverage))
+        blob=out.getvalue()
         self.a.row.update(status='completed',conclusion='success')
         job=dict(id=self.a.job,head_sha=self.a.head,run_id=self.a.run,run_attempt=1,name='staging',conclusion='success',
                  status='completed',steps=[dict(name=n,conclusion='success') for n in receive182.GATES])
@@ -280,16 +318,11 @@ class Checks(unittest.TestCase):
         def receive(data):
             return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now)
         record=receive(blob)
-        self.assertEqual(record[:4],(p.PLAN,182,str(self.a.run),1))
-        import sqlite3
-        import signed_store
-        db_path=self.d/'synthetic.sqlite'
-        import contextlib
-        with contextlib.closing(sqlite3.connect(db_path)) as writer, writer:
-            writer.execute(signed_store.DDL)
-            signed_store.record(writer,record)
-        with contextlib.closing(sqlite3.connect(db_path.as_uri()+'?mode=ro',uri=True)) as reader:
-            self.assertEqual(reader.execute(signed_store.ROW_READ,record[:2]).fetchall(),[record])
+        self.assertEqual((record['speed'],record['page'],record['run']),(80,182,self.a.run))
+        self.assertIs(record['qualified'],False)
+        import campaign,signed_store
+        with self.assertRaises(ValueError):
+            signed_store.validate_report(record['report'],campaign.signed_binding(182,str(self.a.run),self.a.head))
         with self.assertRaises(ValueError):receive(blob+b'changed')
         for changed in ({'run_attempt':2},{'conclusion':'failure'},{'steps':job['steps'][1:]}):
             with patch.dict(job,changed),self.assertRaises(ValueError):receive(blob)
