@@ -1,0 +1,52 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 80a57e2..a527280 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-viewport-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-point-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review198'))
+         from local198 import admit_child
+diff --git a/tools/sitemap-series/remaining_observation.py b/tools/sitemap-series/remaining_observation.py
+index eb64392..54830d3 100644
+--- a/tools/sitemap-series/remaining_observation.py
++++ b/tools/sitemap-series/remaining_observation.py
+@@ -2,6 +2,9 @@
+ TOOL_CODES = frozenset('NAV_DOCUMENT DOCUMENT PANEL LIMIT NAV_VIEWPORT LIVE_REGION_BOX_OVERLAP OTHER_BOX_OVERLAP FIELD_BOUNDS DOCUMENT_BINDING'.split())
+ VIEWPORT_REASONS = frozenset('ANCESTOR_BLEND ANCESTOR_CLIP_PATH ANCESTOR_FILTER ANCESTOR_MASK ANCESTOR_OPACITY ANCESTOR_TRANSFORM BOTTOM_OUTSIDE CLIPPED_X CLIPPED_Y CROP_COUNT_HIGH CROP_COUNT_LOW CROP_HEIGHT CROP_NONFINITE CROP_WIDTH DISCONNECTED DOCUMENT_HIDDEN DPR EXTRA_SURFACE FIELD_HEIGHT FIELD_SCROLL_X FIELD_SCROLL_Y FIELD_WIDTH FONTS_PENDING FONT_ERROR GENERATED_PAINT HIDDEN_TREE HIT_NONE HIT_DESCENDANT HIT_ANCESTOR HIT_UNRELATED IMAGE_PENDING INNER_HEIGHT INNER_WIDTH LEFT_OUTSIDE LIVE_REGION_BOX_OVERLAP NODE_LIMIT NOT_VISIBLE NO_RECTS NO_TEXT OFFSET_X OFFSET_Y OTHER_BOX_OVERLAP PLACEHOLDER_COLOR PLACEHOLDER_OPACITY RECT_HEIGHT RECT_WIDTH RIGHT_OUTSIDE SCALE SCROLL_X SCROLL_Y TEXT_COLOR TOO_MANY_RECTS TOP_CONTEXT TOP_OUTSIDE VISUAL_ABSENT VISUAL_HEIGHT VISUAL_WIDTH'.split())
+ TOOL_CODES |= {role+'_'+reason for role in ('PAGE','INPUT','LIMIT','HEADING','CURRENT','REMAINING') for reason in VIEWPORT_REASONS}
++TOOL_CODES |= {f'CURRENT_HIT_UNRELATED_P{point}_{relation}_{position}_{background}'
++               for point in range(1, 10) for relation in ('ROW','LIVE','OTHER')
++               for position in ('PINNED','OTHER') for background in ('NO_BACKGROUND','UNCONFIRMED')}
+ HEADING = {'COUNT': 'HEADING_COUNT', 'INVISIBLE': 'HEADING_HIDDEN', 'FONT_STATE': 'FONT_STATE',
+            'TEXT_BOUND': 'HEADING_TEXT'}
+ PUBLIC = TOOL_CODES | set(HEADING.values()) | {'EVALUATION_EXCEPTION', 'DOCUMENT_BINDING',
+diff --git a/tools/sitemap-series/viewport198.mjs b/tools/sitemap-series/viewport198.mjs
+index 59c878a..0120036 100644
+--- a/tools/sitemap-series/viewport198.mjs
++++ b/tools/sitemap-series/viewport198.mjs
+@@ -64,6 +64,20 @@ export function viewport198(win, nodes, areaRole='INPUT') {
+         if (!hit) fail('HIT_NONE');
+         if (el.contains(hit)) fail('HIT_DESCENDANT');
+         if (hit.contains(el)) fail('HIT_ANCESTOR');
++        if (role === 'CURRENT') {
++          let detail;
++          try {
++            const point = 1 + [.05,.5,.95].indexOf(fx)*3 + [.12,.5,.88].indexOf(fy);
++            const relation = hit.closest('[aria-live="assertive"]') ? 'LIVE' :
++              nodes.results[0].contains(hit) ? 'ROW' : 'OTHER';
++            const style = win.getComputedStyle(hit);
++            const position = ['fixed','sticky'].includes(style.position) ? 'PINNED' : 'OTHER';
++            const background = style.backgroundImage === 'none' &&
++              style.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'NO_BACKGROUND' : 'UNCONFIRMED';
++            detail = 'HIT_UNRELATED_P'+point+'_'+relation+'_'+position+'_'+background;
++          } catch { /* Keep the original failure when detail is unavailable. */ }
++          if (detail) fail(detail);
++        }
+         fail('HIT_UNRELATED');
+       }
+     }

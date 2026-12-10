@@ -17,7 +17,7 @@ from source import source_check
 
 NAMESPACE='pagebench-staging-sitemap-ja-stable107-v2'
 GATES=['Check campaign authorization','Restore the reviewed worker payload','Attach the reviewed admission check',
-       'Remaining counter initial display controls','Closed exit observation controls','Native closed proof','Consume campaign admission','Measure the exact staging shard sequentially',
+       'Remaining counter initial display controls','Closed exit observation controls','Native closed proof','Closed counter pixel controls','Consume campaign admission','Measure the exact staging shard sequentially',
        'Publish bounded pilot coverage and individual sealed reports']
 
 

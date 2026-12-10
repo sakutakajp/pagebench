@@ -33,6 +33,8 @@ def stage(api,env,mode,now):
         require(proof==dict(run=str(run),head=head,attempt=1,job='staging',closed=True,profile=SERIES,
                             product='Chrome/158.0.8127.107',binary=BINARY,pairWitness='OTHER_FETCH',
                             inlineControl='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'),'NATIVE_CLOSED')
+        pixels=json.loads(note_path(env,run,'pixels').read_bytes())
+        require(pixels==dict(head=head,run=run,attempt=1,cases=['baseline','margin','edge','center','no_pointer','closed'],retired=True),'CLOSED_PIXELS')
         issued=time.time()
         require(now<=issued<grant['until'],'ADMISSION_EXPIRED')
         create(d/'jit.json',dict(proof,issued=int(issued*1000)))
