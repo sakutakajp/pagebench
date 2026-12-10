@@ -33,11 +33,13 @@ PREVIOUS_198 = 'diag/sitemap-ja-remaining-198-once-20261210'
 PREVIOUS_VIEWPORT = 'diag/sitemap-ja-remaining-198-viewport-once-20261210'
 PREVIOUS_POINT = 'diag/sitemap-ja-remaining-198-point-once-20261210'
 KANA='diag/sitemap-ja-kana-202-once-20261210'
-OLD = ('diag/closed-readability-198-once-20261210',KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+FIRST_CROP='diag/closed-readability-198-once-20261210'
+OLD = ('diag/closed-readability-198-pillow-once-20261210',FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48527010084,"49910356039b513f853d6373166bfdb15c3682bb",15,FIRST_CROP+"/fixed-"),
     (48522489373,"77166cb2c8da82a6cdd179438871b5a4edf0b7f3",14,KANA+"/fixed-"),
     (48519721499,'3ecd5595c42687499b80450e30562be42347ac26',13,PREVIOUS_POINT+'/fixed-'),
     (48516510872,'4eb7771d82e99ba316f1719d099acbb948115ce9',12,PREVIOUS_VIEWPORT+'/fixed-'),
@@ -112,7 +114,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==61 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==62 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -136,7 +138,7 @@ def reservation(head):
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -151,9 +153,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==15 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==16 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench closed readability 198 '+note['head'] and
+            and row['display_title']=='Pagebench closed readability pillow 198 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     start=instant(row['created_at'])
     require(instant(START)<=start<=now and start<note['until'] and

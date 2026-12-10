@@ -1,8 +1,8 @@
 name: Pagebench campaign
-run-name: Pagebench closed readability 198 ${{ github.sha }}
+run-name: Pagebench closed readability pillow 198 ${{ github.sha }}
 on:
   push:
-    branches: ['diag/closed-readability-198-once-20261210/fixed-*']
+    branches: ['diag/closed-readability-198-pillow-once-20261210/fixed-*']
 permissions: {}
 concurrency:
   group: pagebench-staging-sitemap-series
@@ -12,11 +12,11 @@ jobs:
     if: >-
       github.repository_id == '1461221435' && github.event.repository.id == 1461221435 &&
       github.event_name == 'push' && github.event.sender.id == 316584704 &&
-      github.ref == format('refs/heads/diag/closed-readability-198-once-20261210/fixed-{0}', github.sha) &&
+      github.ref == format('refs/heads/diag/closed-readability-198-pillow-once-20261210/fixed-{0}', github.sha) &&
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 15 && github.run_attempt == 1
+      github.run_number == 16 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -139,13 +139,25 @@ jobs:
         run: /usr/bin/python3 -IB ../control/tools/closed-readability198/source.py activate
       - name: Closed exit observation controls
         run: /usr/bin/python3 -IB tools/sitemap-series/review/native-exit-controls.py
+      - name: Prepare pinned PNG reader on controller
+        run: /usr/bin/env -i PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" /usr/bin/python3 -IB ../control/tools/closed-readability198/prepare_png.py
       - name: Check exact sitemap selection and synthetic document controls
-        run: node --test --test-name-pattern="^(?!prepared pending result)" tools/sitemap-series/readability/entry.test.mjs
+        run: |
+          export PATH="$RUNNER_TEMP/pagebench-closed198-png-cp312/bin:$PATH"
+          python -IB -c 'import sys; assert sys.prefix == sys.argv[1]' "$RUNNER_TEMP/pagebench-closed198-png-cp312"
+          node --test tools/sitemap-series/readability/entry.test.mjs
       - id: native
         name: Closed lossless glyph controls
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -I -B ../control/tools/closed-readability198/hosted.py --closed
+        run: '"$RUNNER_TEMP/pagebench-closed198-png-cp312/bin/python" -IB ../control/tools/closed-readability198/hosted.py --closed'
+      - name: Remove temporary controller dependency
+        if: always()
+        run: |
+          set -eu
+          test -n "$RUNNER_TEMP"
+          rm -rf -- "$RUNNER_TEMP/pagebench-closed198-png-cp312"
+          test ! -e "$RUNNER_TEMP/pagebench-closed198-png-cp312"
       - name: Preserve verified closed summary
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
