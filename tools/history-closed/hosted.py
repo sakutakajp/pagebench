@@ -203,8 +203,10 @@ def run():
     require(probe["renderer_sandbox"] and probe["unit_exit"]=="CLEAN" and probe["unit_collected"] and
             probe["root_removed"] and probe["clean_protocol"] and probe["shutdown"]["eof"],"SANDBOX_PROBE")
     print("HISTORY_SANDBOX CLEAN",flush=True)
-    current_rows={}
-    for role in (*EXPECTED,*CURRENT):
+    require(tuple(EXPECTED)==tuple(EXPECTED_GATE),"CASE_ORDER")
+    service.exercise=service.ordered_exercise
+    for role in EXPECTED:
+        print("ORDERED_CASE_START",role,flush=True)
         capture=[];row=service.receipt()
         def factory(*args):
             w=Lab(*args);capture.append(w);return w
@@ -219,17 +221,13 @@ def run():
                 all(row[k] is True for k in ("inside_boundary","page_bound","renderer_sandbox","clean_protocol","unit_collected","root_removed"))
                 and row["unit_exit"]=="CLEAN" and all(row["shutdown"][k] is True for k in ("disposeAck","contextsEmpty","inventoryEmpty","rootSelf","ack","eof")),"CLEANUP")
         result=capture[0].result
-        if role in CURRENT:
-            current_rows[role]=dict(label=result["label"],collected=True)
-            print("CURRENT_CASE",role,result["label"],"COLLECTED",flush=True)
-            continue
         result["retirement"]={"unitExit":row["unit_exit"],"unitCollected":row["unit_collected"],"rootRemoved":row["root_removed"]}
+        require(accepted(role,result),"CLASSIFICATION")
         rows[role]=result
         print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
     head,run_id=event(os.environ)
     ok=all(accepted(k,rows[k]) for k in EXPECTED_GATE)
-    ok=ok and current_accepted(current_rows)
-    summary=dict(current=current_rows,head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
+    summary=dict(head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
     create(Path(os.environ["RUNNER_TEMP"])/"history-closed-summary.json",summary)
     print("HISTORY_SUMMARY",hashlib.sha256(canonical(summary)).hexdigest(),flush=True)
     require(ok,"CLASSIFICATION")

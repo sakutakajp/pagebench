@@ -1,0 +1,277 @@
+diff --git a/tools/page-capability/ordered_exit.py b/tools/page-capability/ordered_exit.py
+new file mode 100644
+index 0000000..c80e2e3
+--- /dev/null
++++ b/tools/page-capability/ordered_exit.py
+@@ -0,0 +1,162 @@
++"""Controller-only prototype. The caller retains ownership of the Chrome pipes and cleanup."""
++import os
++import threading
++import time
++
++from gi.repository import Gio, GLib
++
++BUS = "org.freedesktop.DBus"
++SYSTEMD = "org.freedesktop.systemd1"
++MANAGER = SYSTEMD + ".Manager"
++UNIT = SYSTEMD + ".Unit"
++SERVICE = SYSTEMD + ".Service"
++MANAGER_PATH = "/org/freedesktop/systemd1"
++U_FIELDS = {"Id":"s", "InvocationID":"ay", "LoadState":"s", "ActiveState":"s",
++            "SubState":"s", "Job":"(uo)"}
++S_FIELDS = {"RootDirectory":"s", "MainPID":"u", "ExecMainPID":"u", "Result":"s",
++            "ExecMainCode":"i", "ExecMainStatus":"i", "ExecMainExitTimestampMonotonic":"t"}
++
++
++class Hold(Exception):
++    """Fixed diagnostic code only."""
++
++
++def need(ok, code):
++    if not ok:
++        raise Hold(code)
++
++
++def bounded_io(operation):
++    cancel = Gio.Cancellable.new()
++    timer = threading.Timer(4, cancel.cancel)
++    timer.daemon = True
++    timer.start()
++    try:
++        return operation(cancel)
++    finally:
++        timer.cancel()
++        timer.join()
++
++
++class ManagerBus:
++    """One new connection per unit. Never share this connection with the launcher or child."""
++    def __init__(self, connection):
++        self.connection = connection
++        self.deadline = time.monotonic() + 4
++        try:
++            self.owner = self.bus("GetNameOwner", SYSTEMD, "s")
++            need(self.owner.startswith(":") and self.bus("GetConnectionUnixProcessID", self.owner, "u") == 1
++                 and self.bus("GetConnectionUnixUser", self.owner, "u") == 0, "MANAGER_ID")
++        except BaseException:
++            self.close()
++            raise
++
++    @classmethod
++    def system(cls):
++        # Fixed host-side system bus, no remote address or environment-selected endpoint.
++        flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
++        return cls(bounded_io(lambda cancel: Gio.DBusConnection.new_for_address_sync(
++            "unix:path=/run/dbus/system_bus_socket", flags, None, cancel)))
++
++    def call(self, dest, path, interface, method, args, result):
++        ms = int(1000*(self.deadline-time.monotonic()))
++        need(ms > 0, "MANAGER_TIMEOUT")
++        return self.connection.call_sync(dest, path, interface, method, args, GLib.VariantType.new(result),
++                                         Gio.DBusCallFlags.NO_AUTO_START, ms, None)
++
++    def bus(self, method, name, result):
++        return self.call(BUS, "/org/freedesktop/DBus", BUS, method, GLib.Variant("(s)", (name,)), "("+result+")").unpack()[0]
++
++    def manager(self, method, unit):
++        return self.call(self.owner, MANAGER_PATH, MANAGER, method, GLib.Variant("(s)", (unit,)),
++                         "(o)" if method=="GetUnit" else "()").unpack()
++
++    def get(self, path, iface, key, sig):
++        value = self.call(self.owner, path, "org.freedesktop.DBus.Properties", "Get",
++                          GLib.Variant("(ss)",(iface,key)), "(v)").get_child_value(0).get_variant()
++        need(value.get_type_string()==sig, "FIELD_TYPE")
++        return value.unpack()
++
++    def snapshot(self, unit):
++        need(self.bus("GetNameOwner", SYSTEMD, "s")==self.owner, "MANAGER_CHANGED")
++        path, = self.manager("GetUnit", unit)
++        vals = {k:self.get(path,i,k,s) for i,fields in ((UNIT,U_FIELDS),(SERVICE,S_FIELDS)) for k,s in fields.items()}
++        need(self.get(path,UNIT,"InvocationID","ay")==vals["InvocationID"] and
++             self.manager("GetUnit",unit)==(path,) and self.bus("GetNameOwner",SYSTEMD,"s")==self.owner, "MANAGER_CHANGED")
++        return vals
++
++    def close(self):
++        bounded_io(self.connection.close_sync)
++
++
++SEEN_IDS = set()
++SEEN_ROOTS = set()
++
++class UnitRef:
++    def __init__(self, bus, name, root):
++        self.bus, self.name, self.root = bus, name, str(root)
++
++    def identity(self, s):
++        invocation = bytes(s["InvocationID"])
++        need(s["Id"]==self.name and s["RootDirectory"]==self.root and s["LoadState"]=="loaded" and
++             len(invocation)==16 and any(invocation) and s["ExecMainPID"]>1, "UNIT_ID")
++        return invocation,s["ExecMainPID"]
++
++    def bind(self, proven_main_pid):
++        self.bus.deadline = time.monotonic()+4
++        try:
++            s = self.bus.snapshot(self.name)
++            self.expected = self.identity(s)
++            need(s["ActiveState"]=="active" and s["SubState"]=="running" and
++                 s["MainPID"]==self.expected[1]==proven_main_pid and not s["ExecMainExitTimestampMonotonic"], "NOT_RUNNING")
++            need(self.expected[0] not in SEEN_IDS and self.root not in SEEN_ROOTS, "REUSED_UNIT")
++            print("ORDERED_ID VERIFIED", flush=True)
++            try:
++                self.bus.manager("RefUnit", self.name)
++            except GLib.Error as exc:
++                error = Gio.DBusError.get_remote_error(exc)
++                denied = error in ("org.freedesktop.DBus.Error.AccessDenied",
++                                   "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired")
++                raise Hold("REF_DENIED" if denied else "REF_UNAVAILABLE") from None
++            after = self.bus.snapshot(self.name)
++            need(self.identity(after)==self.expected and after["ActiveState"]=="active" and
++                 after["SubState"]=="running" and after["MainPID"]==self.expected[1], "REF_BINDING")
++            SEEN_IDS.add(self.expected[0])
++            SEEN_ROOTS.add(self.root)
++            print("ORDERED_REF BOUND", flush=True)
++        except BaseException:
++            self.bus.close()  # disconnect also disposes any reference whose reply was lost
++            raise
++
++    def terminal(self):
++        self.bus.deadline = time.monotonic()+4
++        s = self.bus.snapshot(self.name)
++        need(self.identity(s)==self.expected, "TERMINAL_ID")
++        need(s["ActiveState"]=="inactive" and s["SubState"]=="dead" and s["Job"][0]==0 and
++             s["Result"]=="success" and s["ExecMainCode"]==os.CLD_EXITED and s["ExecMainStatus"]==0 and
++             s["MainPID"]==0 and s["ExecMainExitTimestampMonotonic"]>0, "MANAGER_EXIT")
++
++    def release(self):
++        self.bus.deadline = time.monotonic()+4
++        try:
++            self.bus.manager("UnrefUnit", self.name)
++        finally:
++            self.bus.close()
++
++
++def verified_end(rc, row, ref):
++    # This is additional evidence only. Caller still enforces its own protocol and retirement checks.
++    try:
++        ref.terminal()
++        manager = "MANAGER_ZERO"
++    except Hold as exc:
++        manager = str(exc)
++    except GLib.Error:
++        manager = "MANAGER_UNAVAILABLE"
++    shutdown = row.get("shutdown", {})
++    chrome = row.get("clean_protocol") is True and shutdown.get("ack") is True and shutdown.get("eof") is True
++    wait = "WAIT_ZERO" if type(rc) is int and rc==0 else "WAIT_ONE" if type(rc) is int and rc==1 else "WAIT_OTHER"
++    print("CLOSED_END", wait, manager, "ACK_EOF" if chrome else "CHROME_INCOMPLETE", flush=True)
++    need(wait=="WAIT_ZERO", "CLIENT_WAIT")
++    need(chrome, "CHROME_END")
++    need(manager=="MANAGER_ZERO", manager)
+diff --git a/tools/page-capability/run.py b/tools/page-capability/run.py
+index 1e670dc..97c1cba 100644
+--- a/tools/page-capability/run.py
++++ b/tools/page-capability/run.py
+@@ -343,3 +343,104 @@ def main():
+ 
+ if __name__=="__main__":
+     sys.exit(main())
++
++
++def ordered_manager_proof(root):
++    expected={"User":"pbchromecanary","DynamicUser":"yes","NoNewPrivileges":"yes",
++              "PrivateNetwork":"yes","PrivateIPC":"yes","PrivateDevices":"yes",
++              "ProtectSystem":"strict","ProtectProc":"invisible","ProcSubset":"pid","CapabilityBoundingSet":"","AmbientCapabilities":"",
++              "RootDirectory":str(root),"ControlGroup":"/system.slice/"+UNIT,
++              "KillMode":"control-group","RestrictAddressFamilies":"AF_UNIX"}
++    query=["/usr/bin/systemctl","show","--all",UNIT,"--property="+",".join([*expected,"MainPID"])]
++    proc=subprocess.run(query,env=ENV,capture_output=True,timeout=4)
++    if proc.returncode or len(proc.stdout)>8192: raise Stop("UNIT_PROPERTIES")
++    props=dict(line.split("=",1) for line in proc.stdout.decode("ascii").splitlines())
++    pid=props.pop("MainPID","")
++    if props!=expected or not pid.isdecimal() or int(pid)<=1 or pid not in (CG/"cgroup.procs").read_text().split():
++        raise Stop("UNIT_PROPERTIES")
++    return int(pid)
++
++def ordered_exercise(r):
++    host()
++    if not absent(): raise Stop("UNIT_BUSY")
++    directory=Path(tempfile.mkdtemp(prefix="pb-private-root-",dir="/tmp"))
++    root=directory/"tree"
++    from ordered_exit import ManagerBus, UnitRef, verified_end
++    p=None
++    ref=None
++    try:
++        r["phase"]="ROOT_BUILD"
++        helper=directory/"helper"
++        compile_native(HERE.parent/"initial-webui"/"inside.c",helper,include=HERE.parent/"checked-view-write")
++        try:
++            evidence=boundary_record(root)
++        except OSError:
++            raise Stop("MASK_REFERENCE") from None
++        binary=build(root,helper,evidence)
++        if binary != EXPECTED_ELF:
++            raise Stop("BINARY_PIN")
++        r["binary"]=binary
++        try:
++            known=catalog(root/"opt/google/chrome/resources.pak")
++        except (ValueError,OSError,struct.error):
++            raise Stop("MANIFEST_PACK_INVALID") from None
++        r["phase"]="SYSTEM_SERVICE"
++        with sentinels():
++            p=subprocess.Popen(unit_args(root),env=ENV,cwd="/",close_fds=True,stdin=subprocess.PIPE,
++                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
++            try:
++                w=Wire(p,r,known)
++                outcome=w.frame(b"\n",200)
++                if outcome.startswith(b"PBV1"):
++                    record_view_failure(outcome,r)
++                if outcome!=b"PB1 ISOLATED":
++                    label=outcome.removeprefix(b"PB1 ").decode("ascii")
++                    raise Stop(label if label in FIXED else "UNIT_OR_BROWSER_EXIT")
++                proven_main_pid=ordered_manager_proof(root)
++                candidate=UnitRef(ManagerBus.system(),UNIT,root)
++                candidate.bind(proven_main_pid)
++                ref=candidate
++                p.stdin.write(b"G")
++                p.stdin.flush()
++                r["inside_boundary"]=True
++                r["phase"]="CHROME"
++                w.exercise()
++                w.drain()
++                if not w.ended(): raise Stop("FINAL_COVERAGE")
++                r["path_coverage"]="FIXTURE_SESSION_RECONCILED"
++            finally:
++                rc=None
++                try:
++                    p.stdin.close()
++                    rc=p.wait(timeout=65)
++                    r["unit_exit"] = {0:"CLEAN",1:"FAILURE",203:"EXEC",210:"CHROOT",216:"GROUP",
++                                      217:"USER",225:"NETWORK",226:"NAMESPACE",
++                                      228:"SECCOMP"}.get(rc,"OTHER")
++                    if ref is not None and r["path_coverage"]=="FIXTURE_SESSION_RECONCILED":
++                        verified_end(rc,r,ref)
++                finally:
++                    try:
++                        p.stdout.close()
++                    finally:
++                        try:
++                            if ref is not None:
++                                ref.release()
++                        finally:
++                            if rc is not None:
++                                for _ in range(20):
++                                    if absent():
++                                        r["unit_collected"]=True
++                                        break
++                                    time.sleep(.1)
++                if not r["unit_collected"] or rc!=0 and r["terminal_verified"]:
++                    raise Stop("UNIT_CLEANUP")
++    finally:
++        # Keep runtime available until manager collection; never delete from under a running service.
++        if p is None or r["unit_collected"]:
++            try:
++                shutil.rmtree(directory)
++                r["root_removed"]=not directory.exists()
++            except OSError:
++                raise Stop("ROOT_CLEANUP")
++    if not r["root_removed"] or not r["unit_collected"]: raise Stop("UNIT_CLEANUP")
++    print("CLOSED_END_RELEASED COLLECTED ROOT_REMOVED",flush=True)

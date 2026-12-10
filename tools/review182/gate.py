@@ -27,7 +27,7 @@ def history_proof(history,head,run):
 
 
 def stage(api,env,mode,now):
-    require(mode in ('prepare','admit')
+    require(mode=='prepare'
             and env['GITHUB_WORKFLOW_SHA']==env['GITHUB_SHA'] and
             env['GITHUB_WORKFLOW_REF']==REPO+'/'+PATH+'@'+env['GITHUB_REF'],'WORKFLOW_CONTEXT')
     head,run=event(env)
@@ -38,19 +38,6 @@ def stage(api,env,mode,now):
     row=official(api,run,grant,now)
     from policy import instant
     grant.update(run=run,until=min(grant['until'],instant(row['created_at'])+3600))
-    if mode=='admit':
-        source_check(True)
-        require(json.loads(note_path(env,run,'prepare').read_bytes())==grant,'RECHECK')
-        d=Path(env['RUNNER_TEMP'])/f'pagebench-staging-{run}'
-        proof=json.loads((d/'closed.json').read_bytes())
-        require(proof==dict(run=str(run),head=head,attempt=1,job='staging',closed=True,profile=SERIES,
-                            product='Chrome/158.0.8127.107',binary=BINARY,pairWitness='OTHER_FETCH',
-                            inlineControl='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'),'NATIVE_CLOSED')
-        history=json.loads((Path(env['RUNNER_TEMP'])/'history-closed-summary.json').read_bytes())
-        history_proof(history,head,run)
-        issued=time.time()
-        require(now<=issued<grant['until'],'ADMISSION_EXPIRED')
-        create(d/'jit.json',dict(proof,issued=int(issued*1000)))
     create(note_path(env,run,mode),grant)
 
 
