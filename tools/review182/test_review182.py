@@ -73,9 +73,9 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=19,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=20,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench bound navigation 182 '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench closed history five '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -86,7 +86,7 @@ class Fixture:
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
-        for branch in (p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
+        for branch in (p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
             self.rows['git/matching-refs/heads/'+branch]=[
                 dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==branch+'/fixed-']
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
