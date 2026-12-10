@@ -48,7 +48,7 @@ def sync_directory(directory):
 def send_once(api,head,directory,submit,clock=time.time):
     note=preflight(api,head,clock())
     require(directory.is_absolute() and directory.resolve()==directory and directory.is_dir(),'LEDGER')
-    create(directory/'pagebench-closed-history-sent.json',note)
+    create(directory/'pagebench-stable107-182-sent.json',note)
     sync_directory(directory)
     require(note==preflight(api,head,clock()),'CHANGED')
     submit(note)
@@ -98,6 +98,6 @@ if __name__=='__main__':
     if args.mode=='preflight': print(json.dumps(preflight(api,args.head,time.time())))
     elif args.mode=='send-once': send_once(api,args.head,args.ledger,push)
     else:
-        note=json.loads((args.ledger/'pagebench-closed-history-sent.json').read_bytes())
+        note=json.loads((args.ledger/'pagebench-stable107-182-sent.json').read_bytes())
         require(note==reservation(args.head),'RECEIPT')
         print(json.dumps(resolve(api,note,time.time())))

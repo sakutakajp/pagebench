@@ -1,4 +1,5 @@
 """Marker-free classification. URL strings and identifiers never leave the controller."""
+from math import isfinite
 from timeline import Hold, need, document_timeline, project
 
 ONE="https://timeline.invalid/one"
@@ -28,51 +29,37 @@ def classify(events, log, initial, first, last, baseline, final):
     need(0<len(starts)<=128,"TRACE_COUNT")
     target=[e for e in starts if e["args"].get("data",{}).get("documentLoaderURL")==url and e["args"]["data"].get("navigationId")==l]
     need(len(target)==1,"TRACE_TARGET")
-    stamp=target[0]["ts"]; later=[]
-    for e in starts:
-        if e is target[0]:continue
-        d=e["args"].get("data",{})
-        if e["ts"]<=stamp:
-            need(e["ts"]<stamp and d.get("documentLoaderURL")=="about:blank" and d.get("navigationId")==initial["loader"]
-                 and sum(x["ts"]<stamp for x in starts)==1,"TRACE_PREFIX")
-        else: later.append(d)
+    stamp=target[0]["ts"]
+    need(all(type(e.get("ts")) in (int,float) and isfinite(e["ts"]) for e in starts),"TRACE_TIME")
+    empty=[e for e in starts if e["args"].get("data",{}).get("documentLoaderURL") == ""]
+    documents=1 if last["loader"]==l else 2
+    need(len(empty)<=documents,"EMPTY_COUNT")
+    for e in empty:
+        d=e["args"]["data"]; ident=d.get("navigationId")
+        need(isinstance(ident,str) and ident and ident not in (l,initial["loader"],last["loader"]) and
+             sum(other["args"].get("data",{}).get("navigationId")==ident for other in starts)==1,"EMPTY_ID")
+        need(d.get("isOutermostMainFrame") is True and d.get("isLoadingMainFrame") is True and
+             sum(other["ts"]==e["ts"] for other in starts)==1,"EMPTY_FRAME_OR_TIME")
+    meaningful=[e for e in starts if e not in empty and e is not target[0]]
+    prefix=[e for e in meaningful if e["ts"]<=stamp]
+    need(len(prefix)<=1 and all(e["ts"]<stamp and e["args"].get("data",{}).get("documentLoaderURL")=="about:blank" and
+         e["args"]["data"].get("navigationId")==initial["loader"] for e in prefix),"TRACE_PREFIX")
+    later=[e["args"].get("data",{}) for e in meaningful if e["ts"]>stamp]
     if last["loader"]!=l:
         # Cross-document proof uses the real second request, response, completed delivery,
         # commit, trace navigation and final top-frame readback, even when the URL is reused.
         need(last["url"] in (ONE,TWO),"FOREIGN_DOCUMENT")
-        for method in ("Network.requestWillBeSent","Network.responseReceived","Page.frameNavigated"):
-            rows=[p for m,p in log if m==method and (m=="Page.frameNavigated" or p.get("type")=="Document")]
-            need(len(rows)==2,"NEW_COUNT")
-            ids=[]
-            for p,a in zip(rows,(first,last)):
-                if method=="Page.frameNavigated":
-                    obj=p["frame"]
-                    need("parentId" not in obj and obj["id"]==f and obj["url"]==a["url"] and obj["loaderId"]==a["loader"],"NEW_COMMIT")
-                else:
-                    obj=p["request" if method.endswith("WillBeSent") else "response"]
-                    need(p["frameId"]==f and p["loaderId"]==a["loader"] and obj["url"]==a["url"]
-                         and "redirectResponse" not in p,"NEW_BINDING")
-                    ids.append(p["requestId"])
-                    if method.endswith("WillBeSent"):need(obj["method"]=="GET","NEW_METHOD")
-                    else:need(obj["status"]==200 and obj["mimeType"]=="text/html","NEW_RESPONSE")
-            if method.endswith("WillBeSent"):
-                request_ids=ids
-                need(len(set(ids))==2,"NEW_IDS")
-            if method.endswith("Received"):need(ids==request_ids,"NEW_IDS")
-        need(all(sum(m=="Network.loadingFinished" and p.get("requestId")==i for m,p in log)==1 for i in request_ids),"NEW_FINISH")
-        need(sum(d.get("documentLoaderURL")==last["url"] and d.get("navigationId")==last["loader"] for d in later)==1,"NEW_TRACE")
+        attempts=[i for i,(method,p) in enumerate(log) if method=="Page.frameStartedNavigating"]
+        need(len(attempts)==2 and attempts[0]<attempts[1],"NEW_COUNT")
+        ids=[]
+        for part,anchor in ((log[:attempts[1]],first),(log[attempts[1]:],last)):
+            need(document_timeline(part,anchor,anchor)==0,"NEW_HISTORY")
+            ids.append(next(p["requestId"] for m,p in part if m=="Network.requestWillBeSent" and p.get("type")=="Document"))
+        need(ids[0]!=ids[1],"NEW_IDS")
+        need(len(later)==1 and sum(d.get("documentLoaderURL")==last["url"] and d.get("navigationId")==last["loader"] for d in later)==1,"NEW_TRACE")
         return "NEW_SAME_URL" if last["url"]==url else "NEW_OTHER_URL"
-    result=stable_history(log,first,last,baseline,final)
-    # Pinned DevTools regards an explicit empty documentLoaderURL as a non-document
-    # mark. Missing fields and meaningful extra document navigations never qualify.
-    seen={l,initial["loader"]}
-    for d in later:
-        nav_id=d.get("navigationId")
-        need(isinstance(nav_id,str) and nav_id and nav_id not in seen,"AMBIGUOUS_LATE_ID")
-        seen.add(nav_id)
-        need(d.get("isOutermostMainFrame") is True and d.get("isLoadingMainFrame") is True,"LATE_FRAME")
-        need("documentLoaderURL" in d and d["documentLoaderURL"]=="","UNBOUND_LATE_URL")
-    return result
+    need(not later,"UNBOUND_LATE_URL")
+    return stable_history(log,first,last,baseline,final)
 
 def observation(events,log,initial,first,last,base,end):
     facts=project(events,log,initial,first,last)

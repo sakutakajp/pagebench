@@ -12,6 +12,8 @@ sys.path[:0]=[str(HERE),str(HERE.parent/"review182"),str(Path.cwd()/"tools/sitem
 from verdict import ONE,TWO,EXPECTED,observation
 from local182 import admit_child,create,event
 import native_closed
+from closed_queue_exit import NativeExits
+from navigation_evidence import project_documents
 from retire import Probe
 from protocol import Wire,SANDBOX
 from runtime import Stop
@@ -30,6 +32,7 @@ def run():
     cmd=['node','--input-type=module','-e','import {profile} from "./tools/sitemap-series/runtime/independent-speed.mjs";console.log(JSON.stringify(profile.categories))']
     categories=json.loads(subprocess.check_output(cmd,timeout=20))
     rows={}
+    exits=NativeExits()
     class Lab(Probe):
         testing=False
         def history(self):
@@ -132,6 +135,18 @@ def run():
             events=[e for e in json.loads(raw)["traceEvents"] if e.get("name")=="navigationStart"]
             require(not self.inline and not self.fulfill and self.permits==self.served and self.anchor(last["url"])==last,"TERMINAL")
             self.result=observation(events,self.record,initial,first,last,base,final)
+            sample=dict(events=events,log=project_documents(self.record),frame=first["frame"],
+                        loader=first["loader"],initialLoader=initial["loader"],url=first["url"])
+            encoded=canonical(sample)
+            require(len(encoded)<=262144,"HISTORY_LIMIT")
+            checker=Path.cwd()/"tools/sitemap-series/independent/closed-navigation.mjs"
+            checked=subprocess.run(["node",str(checker)],input=encoded,stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL,timeout=10,close_fds=True)
+            code=checked.stdout.decode("ascii") if len(checked.stdout)<=40 else ""
+            self.result["singleDocument"]=(checked.returncode==0 and code in
+                ("TARGET_ONLY","BOUND_INITIAL_BLANK","BOUND_SINGLE_DOCUMENT_CDP"))
+            self.result["secondDocumentRejected"]=(checked.returncode==1 and code=="NAV_EXTRA_DOCUMENT")
+            print("HISTORY_PROVISIONAL",role,json.dumps(self.result,separators=(",",":")),flush=True)
             self.testing=False;self.loader=None;self.load=False
             self.navigate("chrome://sandbox/");self.until(SANDBOX)
             require(self.frame_read("chrome://sandbox/")==(self.frame_key,self.loader),"FRAME")
@@ -148,16 +163,23 @@ def run():
         def factory(*args):
             w=Lab(*args);capture.append(w);return w
         service.Wire=factory
-        try:service.exercise(row)
+        try:exits.exercise(role,service,row)
         finally:
+            facts=exits.records.get(role,{})
+            print("HISTORY_EXIT",role,json.dumps({k:facts.get(k) for k in
+                  ("observation","result","mainCode","mainStatus","waitCode","waitStatus","closeAck","closeEof")}),flush=True)
             print("HISTORY_RETIRE",role,row.get("unit_exit"),row.get("unit_collected"),row.get("root_removed"),flush=True)
         require(len(capture)==1 and row["binary"]==producer.BINARY and row["chrome"]=="Chrome/158.0.8127.107" and
                 all(row[k] is True for k in ("inside_boundary","page_bound","renderer_sandbox","clean_protocol","unit_collected","root_removed"))
                 and row["unit_exit"]=="CLEAN" and all(row["shutdown"][k] is True for k in ("disposeAck","contextsEmpty","inventoryEmpty","rootSelf","ack","eof")),"CLEANUP")
-        result=capture[0].result;rows[role]=result
+        result=capture[0].result
+        result["retirement"]={"unitExit":row["unit_exit"],"unitCollected":row["unit_collected"],"rootRemoved":row["root_removed"]}
+        rows[role]=result
         print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
     head,run_id=event(os.environ)
-    ok=all(rows[k]["classification"]==v for k,v in EXPECTED.items())
+    ok=all(rows[k]["classification"]==v and
+           rows[k]["singleDocument"]==(k in ("CONTROL","REPLACE","PUSH")) and
+           rows[k]["secondDocumentRejected"]==(k in ("RELOAD","OTHER_URL")) for k,v in EXPECTED.items())
     summary=dict(head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED,cases=rows,closed=True,retired=5,passed=ok)
     create(Path(os.environ["RUNNER_TEMP"])/"history-closed-summary.json",summary)
     print("HISTORY_SUMMARY",hashlib.sha256(canonical(summary)).hexdigest(),flush=True)

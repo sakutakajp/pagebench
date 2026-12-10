@@ -55,7 +55,7 @@ def admit_child():
     control_checkout(head)
     source_check(True)
     args=sys.argv[1:]
-    require(args==['--closed'],'SINGLE_PAGE')
-    stage='prepare'
+    require(args in (['--closed'],['--pilot'],['--page','182']),'SINGLE_PAGE')
+    stage='prepare' if args==['--closed'] else 'admit'
     record=json.loads(note_path(env,run,stage).read_bytes())
     require(record['run']==run and record['head']==head and record['ref']==env['GITHUB_REF'] and time.time()<record['until'],'LOCAL_GRANT')

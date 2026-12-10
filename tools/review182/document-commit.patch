@@ -1,0 +1,290 @@
+diff --git a/tools/loading-lifetime/fourth.py b/tools/loading-lifetime/fourth.py
+index 4b229cbc05a365cd0200024ee5f385ab12d19ae6..143bfbc368864e8df6e8883bd2433f51931868ca 100644
+--- a/tools/loading-lifetime/fourth.py
++++ b/tools/loading-lifetime/fourth.py
+@@ -142,12 +142,14 @@ def fourth_gate(service,binary,row,witness,factory):
+             w.artifacts['frame']==w.frame_key and w.artifacts['loader']==w.loader,'PROCESS_BARRIER')
+     events=[e for e in w.artifacts['trace']['traceEvents'] if e.get('name')=='navigationStart']
+     require(len(events)<=128,'TRACE_LIMIT')
+-    sample=dict(events=events,frame=w.frame_key,loader=w.loader,initialLoader=w.initial_loader,url=DOC)
++    from navigation_evidence import project_documents
++    log=project_documents((e['method'],e['params']) for e in w.artifacts['log'])
++    sample=dict(log=log,events=events,frame=w.frame_key,loader=w.loader,initialLoader=w.initial_loader,url=DOC)
+     result=subprocess.run([shutil.which('node'),str(Path(__file__).resolve().parents[1] /
+         'sitemap-series/independent/closed-navigation.mjs')],input=json.dumps(sample).encode(),
+         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=10,close_fds=True,cwd='/',
+         env={'PATH':'/usr/bin:/bin','LANG':'C'})
+     code=result.stdout.decode('ascii') if len(result.stdout)<40 else ''
+-    allowed='TARGET_ONLY BOUND_INITIAL_BLANK NAV_CONTROL NAV_INITIAL_ID NAV_START_FIELDS NAV_TARGET_ABSENT NAV_TARGET_DUPLICATE NAV_TARGET_FRAME NAV_TARGET_LOADER NAV_OTHER_DOCUMENT NAV_AFTER_TARGET NAV_BLANK_LOADER NAV_BLANK_COUNT NAV_BLANK_ORDER NAV_PREFIX_NO_URL'.split()
++    allowed='TARGET_ONLY BOUND_INITIAL_BLANK BOUND_SINGLE_DOCUMENT_CDP NAV_EXTRA_DOCUMENT NAV_CDP_UNCONFIRMED NAV_CONTROL NAV_INITIAL_ID NAV_START_FIELDS NAV_TARGET_ABSENT NAV_TARGET_DUPLICATE NAV_TARGET_FRAME NAV_TARGET_LOADER NAV_OTHER_DOCUMENT NAV_AFTER_TARGET NAV_BLANK_LOADER NAV_BLANK_COUNT NAV_BLANK_ORDER NAV_PREFIX_NO_URL'.split()
+     print('CLOSED_NAV '+(code if code in allowed else 'NAV_CONTROL'),flush=True)
+-    require(result.returncode==0 and code in ('TARGET_ONLY','BOUND_INITIAL_BLANK'),'LOCAL_FIXTURE')
++    require(result.returncode==0 and code in ('TARGET_ONLY','BOUND_INITIAL_BLANK','BOUND_SINGLE_DOCUMENT_CDP'),'LOCAL_FIXTURE')
+diff --git a/tools/loading-lifetime/navigation_evidence.py b/tools/loading-lifetime/navigation_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..83a3a279665a1de4c37d21d6c8191f5a96229ea0
+--- /dev/null
++++ b/tools/loading-lifetime/navigation_evidence.py
+@@ -0,0 +1,26 @@
++"""Strip the sealed log down to the fields used by the offline document check."""
++def project_documents(events):
++    result = []
++    for method, params in events:
++        if method in ("Network.requestWillBeSent", "Network.responseReceived") and params.get("type") == "Document":
++            row = {k: params[k] for k in ("frameId", "loaderId", "type", "requestId")}
++            if method == "Network.requestWillBeSent":
++                row["request"] = {k: params["request"][k] for k in ("method", "url")}
++                if "redirectResponse" in params:
++                    row["redirectResponse"] = True
++            else:
++                row["response"] = {k: params["response"][k] for k in ("status", "mimeType", "url")}
++        elif method in ("Network.loadingFinished", "Network.loadingFailed"):
++            row = {"requestId": params.get("requestId")}
++        elif method == "Page.frameNavigated":
++            row = {"frame": {k: v for k, v in params["frame"].items() if k in ("id", "loaderId", "url", "parentId")}}
++        elif method == "Page.frameStartedNavigating":
++            row = {k: params.get(k) for k in ("frameId", "loaderId", "navigationType", "url")}
++        elif method == "Page.navigatedWithinDocument":
++            if set(params) != {"frameId", "navigationType", "url"}:
++                raise ValueError("NAV_CDP_UNCONFIRMED")
++            row = dict(params)
++        else:
++            continue
++        result.append({"method": method, "params": row})
++    return result
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index 15ea99953ba4fc13b2f9e63a8175bd32df92ae6f..f9acf00c29a44773fefd99e4fe6fbe2b74c6867f 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='a46f07d7a287e4b02f38e869c05473ca05f63887fb2c86aead7ba1cd88a316f6';
++const entryHash='6135822775ea758e6581c94ffbbbb056eb9d680d10c256ae8a64c9dfb1f21a96';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+     grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
+diff --git a/tools/sitemap-series/independent/committed-navigation.mjs b/tools/sitemap-series/independent/committed-navigation.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0856678d04389647b9cf1b2e88f4b8eb5a62bfeb
+--- /dev/null
++++ b/tools/sitemap-series/independent/committed-navigation.mjs
+@@ -0,0 +1,63 @@
++// Offline, after the trace and the log belonging to this session are sealed.
++import {navigationBinding} from './navigation.mjs';
++
++function requireBinding(condition) {
++  if (!condition) throw Error('NAV_CDP_UNCONFIRMED');
++}
++
++function singleDocument(log, frame, loader, url) {
++  requireBinding(Array.isArray(log));
++  function only(method, select = () => true) {
++    const rows = log.filter(e => e.method === method && select(e.params));
++    requireBinding(rows.length === 1);
++    return rows[0];
++  }
++  const document = p => p.type === 'Document';
++  const start = only('Network.requestWillBeSent', document);
++  const response = only('Network.responseReceived', document);
++  const commit = only('Page.frameNavigated');
++  const attempt = only('Page.frameStartedNavigating');
++  const request = start.params, reply = response.params;
++  const f = commit.params.frame, nav = attempt.params;
++  requireBinding(request.frameId === frame && request.loaderId === loader &&
++    request.request?.url === url && request.request.method === 'GET' &&
++    !Object.hasOwn(request, 'redirectResponse') && typeof request.requestId === 'string' && request.requestId.length > 0 &&
++    reply.requestId === request.requestId && reply.frameId === frame && reply.loaderId === loader &&
++    reply.response?.url === url && reply.response.status === 200 && reply.response.mimeType === 'text/html' &&
++    f?.id === frame && f.loaderId === loader && f.url === url && !Object.hasOwn(f, 'parentId') &&
++    nav.frameId === frame && nav.loaderId === loader && nav.url === url && nav.navigationType === 'differentDocument');
++  const finish = only('Network.loadingFinished', p => p.requestId === request.requestId);
++  const pos = e => log.indexOf(e);
++  requireBinding(pos(attempt) < pos(commit) && pos(start) < pos(response) &&
++    pos(response) < pos(commit) && pos(response) < pos(finish));
++  requireBinding(!log.some(e => e.method === 'Network.loadingFailed' && e.params.requestId === request.requestId));
++  for (const event of log.filter(e => e.method === 'Page.navigatedWithinDocument')) {
++    const p = event.params;
++    requireBinding(Object.keys(p).sort().join(',') === 'frameId,navigationType,url' &&
++      p.frameId === frame && p.url === url && p.navigationType === 'historyApi' &&
++      pos(event) > Math.max(pos(finish), pos(commit)));
++  }
++}
++
++export function committedNavigation(events, frame, loader, initialLoader, url, log) {
++  requireBinding(Array.isArray(log));
++  if (log.filter(e => e.method === 'Network.requestWillBeSent' && e.params.type === 'Document').length > 1) {
++    throw Error('NAV_EXTRA_DOCUMENT');
++  }
++  const marks = events.filter(e => e.name === 'navigationStart');
++  const empty = marks.filter(e => e.args?.frame === frame && e.args?.data?.documentLoaderURL === '');
++  requireBinding(marks.length <= 128 && empty.length <= 1);
++  const binding = navigationBinding(marks.filter(e => e !== empty[0]), frame, loader, initialLoader, url);
++  singleDocument(log, frame, loader, url);
++  if (!empty.length) return binding;
++
++  // The empty mark can occur without a history update. Never assign it to an operation.
++  const mark = empty[0], data = mark.args.data;
++  const target = marks.find(e => e.args?.frame === frame && e.args?.data?.documentLoaderURL === url);
++  requireBinding(Number.isFinite(mark.ts) && mark.ts !== target.ts &&
++    data.isOutermostMainFrame === true && data.isLoadingMainFrame === true &&
++    typeof data.navigationId === 'string' && data.navigationId.length > 0 &&
++    data.navigationId !== initialLoader && data.navigationId !== loader &&
++    marks.filter(e => e.args?.data?.navigationId === data.navigationId).length === 1);
++  return 'BOUND_SINGLE_DOCUMENT_CDP';
++}
+diff --git a/tools/sitemap-series/independent/committed-navigation.test.mjs b/tools/sitemap-series/independent/committed-navigation.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f41874f9ffe10f61ab851e2f501b6fdc422f0d77
+--- /dev/null
++++ b/tools/sitemap-series/independent/committed-navigation.test.mjs
+@@ -0,0 +1,42 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {verifyDocument} from './document.mjs';
++import {fixture} from './fixture.mjs';
++import {selectPage} from '../target.mjs';
++const page = selectPage(182);
++function sample(ts, historyCount = 0) {
++  const {input} = fixture(page,'normal');
++  const empty = {name:'navigationStart',ts,args:{frame:input.frame,data:{
++    documentLoaderURL:'',navigationId:'other-id',isOutermostMainFrame:true,isLoadingMainFrame:true}}};
++  input.trace.traceEvents.push(empty);
++  for (let i = 0; i < historyCount; i++) input.log.push({method:'Page.navigatedWithinDocument',
++    params:{frameId:input.frame,url:page.url,navigationType:'historyApi'}});
++  return {input,empty};
++}
++for (const [label,ts,histories] of [['no operation',0,0],['one history event after target',1.5,1],
++  ['one history event with prefix',0,1],['two history events after completion',0,2]]) {
++  test(label,() => assert.equal(verifyDocument(sample(ts,histories).input,page).navigation,'BOUND_SINGLE_DOCUMENT_CDP'));
++}
++for (const [label,change] of [
++  ['absent URL',(i,e) => delete e.args.data.documentLoaderURL],
++  ['wrong frame declaration',(i,e) => delete e.args.data.isOutermostMainFrame],
++  ['ambiguous time',(i,e) => e.ts=1],
++  ['initial loader reused',(i,e) => e.args.data.navigationId=i.initialLoader],
++  ['duplicate empty mark',(i,e) => i.trace.traceEvents.push(structuredClone(e))],
++  ['real second URL',(i,e) => e.args.data.documentLoaderURL=page.url+'other'],
++  ['missing target',i => i.trace.traceEvents.shift()],
++  ['extra request',i => i.log.push(structuredClone(i.log[1]))],
++  ['extra response',i => i.log.push(structuredClone(i.log[2]))],
++  ['changed commit loader',i => i.log[3].params.frame.loaderId='new'],
++  ['reload same URL',i => i.log.push(structuredClone(i.log[3]))],
++  ['cross-document request without empty mark',i => {i.trace.traceEvents.pop();i.log.push(structuredClone(i.log[1]));}],
++  ['redirect',i => i.log[1].params.redirectResponse={}],
++  ['missing finish',i => i.log.splice(4,1)],
++  ['early history',i => i.log.unshift(i.log.pop())],
++  ['failed request',i => i.log.push({method:'Network.loadingFailed',params:{requestId:'n'}})],
++  ['history different URL',i => i.log.at(-1).params.url+='?changed'],
++  ['history unknown type',i => i.log.at(-1).params.navigationType='other'],
++]) {
++  test(label,() => {const {input,empty}=sample(0,1);change(input,empty);
++    assert.throws(() => verifyDocument(input,page),/^(?:Error: )?(?:NAV_[A-Z_]+|HTTP_DOCUMENT)$/);});
++}
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+index 2ef9a431403ad42788e7483d53321516ffe9070a..da82956fd8455376bb3130ebb7a0dc0ae27fdafd 100644
+--- a/tools/sitemap-series/independent/document.mjs
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -1,4 +1,4 @@
+-import {navigationBinding} from './navigation.mjs';
++import {committedNavigation} from './committed-navigation.mjs';
+ // Runs offline. Input originates at the existing owned session after trace sealing.
+ import {createHash} from 'node:crypto';
+ import {documentFor} from '../target.mjs';
+@@ -41,7 +41,7 @@ export function verifyDocument(input, page) {
+   need(seen?.state==='READ' && seen.url===url && seen.lang===html.locale && typeof seen.heading==='string' &&
+     seen.heading.length<=256 && digest(seen.heading.replace(/[\t\n\r\f ]+/g,' ').trim())===html.heading,'LIVE_DOCUMENT');
+   need(input.headingGlyphs?.some(f=>Number.isSafeInteger(f.glyphCount) && f.glyphCount>0 && f.postScriptName),'DOCUMENT_FONT');
+-  const navigation=navigationBinding(input.trace.traceEvents,input.frame,input.loader,input.initialLoader,url);
++  const navigation=committedNavigation(input.trace.traceEvents,input.frame,input.loader,input.initialLoader,url,input.log);
+   need(Array.isArray(seen.crops) && seen.crops.length===2 && JSON.stringify(seen.crops[0])!==JSON.stringify(seen.crops[1]),'DOCUMENT_INK');
+   checkPaint(input.trace,input.frame,input.loader,{url,marker:'DOCUMENT',initial:[]},
+     {state:'READ',marker:'DOCUMENT',crops:seen.crops,functional:'NOT_VERIFIED_LIVE'});
+diff --git a/tools/sitemap-series/independent/fixture.mjs b/tools/sitemap-series/independent/fixture.mjs
+index 8e9cd1c89b82e6c88749d1c81b2bd3f44dab279c..7b26d0126710558543e99419a9ec55d04d668118 100644
+--- a/tools/sitemap-series/independent/fixture.mjs
++++ b/tools/sitemap-series/independent/fixture.mjs
+@@ -28,8 +28,12 @@ export function fixture(page,mode) {
+   const domFault={'transparent':'transparent-overlay','hidden-input':'hidden-input','missing-result':'no-output'}[mode];
+   const input={originalHTML:bytes.toString('base64'),frame,loader,initialLoader:'fixture-initial',trace:{traceEvents},
+     operations:[{network:'n',method:'GET',type:'Document',url:actual,mime:'text/html',bytes:bytes.length}],
+-    log:[{method:'Network.responseReceived',params:{frameId:frame,loaderId:loader,type:'Document',requestId:'n',
+-      response:{url:actual,status:mode==='nuxt'?500:200,mimeType:'text/html'}}}],
++    log:[{method:'Page.frameStartedNavigating',params:{frameId:frame,loaderId:loader,url:actual,navigationType:'differentDocument'}},
++      {method:'Network.requestWillBeSent',params:{frameId:frame,loaderId:loader,type:'Document',requestId:'n',request:{method:'GET',url:actual}}},
++      {method:'Network.responseReceived',params:{frameId:frame,loaderId:loader,type:'Document',requestId:'n',
++      response:{url:actual,status:mode==='nuxt'?500:200,mimeType:'text/html'}}},
++      {method:'Page.frameNavigated',params:{frame:{id:frame,loaderId:loader,url:actual}}},
++      {method:'Network.loadingFinished',params:{requestId:'n'}}],
+     brokerDeliveries:[{id:'n',reply:true,ack:true,response:true,terminal:true,disposed:true,documentBodyDigest:sha(bytes)}],
+     headingGlyphs:[{glyphCount:8,isCustomFont:false,postScriptName:'Fixture'}],
+     documentRead:{state:'READ',url:actual,lang:'ja',heading:title,crops:[[8,12,32,32],[110,12,144,32]]},
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index 463f8688dc4a9c2c30e41e8a0a6386172fd6b12a..77dec8cbf8a6f726e98ac639ee4ea86dd74c1438 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -19,7 +19,7 @@ def validate(report,base,reservation_digest):
+             re.fullmatch('[0-9a-f]{64}',reservation_digest),'AXES_REPORT')
+     validate_performance(report,axes_binding(base),PROFILE['product'])
+     doc=report['document']
+-    checked(set(doc)=={'state','documentDigest','navigation'} and doc['state']=='NORMAL' and doc['navigation'] in ('TARGET_ONLY','BOUND_INITIAL_BLANK') and
++    checked(set(doc)=={'state','documentDigest','navigation'} and doc['state']=='NORMAL' and doc['navigation'] in ('TARGET_ONLY','BOUND_INITIAL_BLANK','BOUND_SINGLE_DOCUMENT_CDP') and
+             re.fullmatch('[0-9a-f]{64}',doc['documentDigest']), 'DOCUMENT')
+     checked(report['operation']==dict(state='unknown',reason='NO_ISOLATED_USE_TRIAL') and
+             report['display'] in (dict(state='unknown',reason='READABILITY_UNCONFIRMED'),
+diff --git a/tools/sitemap-series/independent/navigation-controls.mjs b/tools/sitemap-series/independent/navigation-controls.mjs
+index b00d75e2fcdd006edb67e263df17ca73bb387b09..ed5865bba51ed98eaef2d4c66215baa0775c7f34 100644
+--- a/tools/sitemap-series/independent/navigation-controls.mjs
++++ b/tools/sitemap-series/independent/navigation-controls.mjs
+@@ -1,8 +1,9 @@
+ // Operate on copies of recorded metadata. Never change the trace fed to Lighthouse.
++import {committedNavigation} from './committed-navigation.mjs';
+ import {navigationBinding} from './navigation.mjs';
+-export function controls({events,frame,loader,initialLoader,url}) {
++export function controls({events,frame,loader,initialLoader,url,log}) {
+   const check=rows=>navigationBinding(rows,frame,loader,initialLoader,url);
+-  const observed=check(events);
++  const observed=committedNavigation(events,frame,loader,initialLoader,url,log);
+   const target=events.find(e=>e.name==='navigationStart'&&e.args.frame===frame&&e.args.data?.documentLoaderURL===url);
+   const blank={name:'navigationStart',ts:target.ts-1,args:{frame,data:{navigationId:initialLoader,documentLoaderURL:'about:blank'}}};
+   const change=(event,fields)=>({...event,args:{...event.args,data:{...event.args.data,...fields}}});
+diff --git a/tools/sitemap-series/independent/navigation.mjs b/tools/sitemap-series/independent/navigation.mjs
+index e8b3d7a628c89aa20482adea348a5516122e9abe..8035ae5285a7b3f313611d80dbcec249423e739f 100644
+--- a/tools/sitemap-series/independent/navigation.mjs
++++ b/tools/sitemap-series/independent/navigation.mjs
+@@ -1,7 +1,7 @@
+ // This runs offline on the sealed trace. initialLoader comes from the owned
+ // top frame observed at about:blank before tracing and before Page.navigate.
+ export const navigationFaults = Object.freeze([
+-  'NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE',
++  'NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE',
+   'NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET',
+   'NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL'
+ ]);
+diff --git a/tools/sitemap-series/independent/navigation.test.mjs b/tools/sitemap-series/independent/navigation.test.mjs
+index aea399d93fd34a4ede64b1f41755b4c699bdb510..5027a5dc190484268e738daeefe3cf4c9e98f681 100644
+--- a/tools/sitemap-series/independent/navigation.test.mjs
++++ b/tools/sitemap-series/independent/navigation.test.mjs
+@@ -10,7 +10,7 @@ test('twelve navigation controls using fixture IDs; original input stays unchang
+   const {input}=fixture(page,'normal');
+   const original=JSON.stringify(input);
+   assert.equal(controls({events:input.trace.traceEvents,frame:input.frame,loader:input.loader,
+-    initialLoader:input.initialLoader,url:page.url}),'TARGET_ONLY');
++    initialLoader:input.initialLoader,url:page.url,log:input.log}),'TARGET_ONLY');
+   assert.equal(JSON.stringify(input),original);
+ });
+ test('real document auditor accepts only the independently bound prefix; rejects missing ID or later document',()=>{
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 316a9a02da43094424940b5f0e315179a9a99dc4..141e13f423f9fd07a9afa03a577baf70a8871e75 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -175,7 +175,7 @@ def command_page(index,mode):
+         # A partial navigation cannot qualify as a score. Even an observed redirect is
+         # not followed. Unknown process/protocol cleanliness stops all further starts.
+         t=row.get('producer') or {}
+-        labels={'NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
++        labels={'NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)

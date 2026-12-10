@@ -73,9 +73,9 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=20,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=21,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench closed history five '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench single document 182 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -86,7 +86,7 @@ class Fixture:
 
     def active(self,started):
         self.rows['git/matching-refs/heads/'+p.OLD[0]]=[dict(ref=self.note['ref'],object=dict(type='commit',sha=self.head))] if started else []
-        for branch in (p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
+        for branch in (p.HISTORY_FIRST,p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
             self.rows['git/matching-refs/heads/'+branch]=[
                 dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==branch+'/fixed-']
         runs=[dict(id=i,run_attempt=1,status='completed') for i in p.SPENT]
@@ -147,6 +147,22 @@ class Checks(unittest.TestCase):
         (folder/'closed.json').write_bytes(p.canonical(proof))
         with patch.dict(self.a.rows,{'git/ref/heads/'+p.OLD[0]:{'ref':'unexpected'}}),self.assertRaisesRegex(ValueError,'OLD_REF'):
             self.step('admit')
+        with self.assertRaises(FileNotFoundError):self.step('admit')
+        expected={"CONTROL":"UNCHANGED","REPLACE":"SAME_REPLACE","PUSH":"SAME_PUSH","RELOAD":"NEW_SAME_URL","OTHER_URL":"NEW_OTHER_URL"}
+        history=dict(head=self.a.head,run=self.a.run,attempt=1,closed=True,sandboxProbe=True,passed=True,retired=5,expected=expected,
+                     cases={k:dict(classification=v,singleDocument=k in ("CONTROL","REPLACE","PUSH"),
+                     secondDocumentRejected=k in ("RELOAD","OTHER_URL"),retirement=dict(unitExit="CLEAN",unitCollected=True,rootRemoved=True))
+                     for k,v in expected.items()})
+        history_file=self.d/'history-closed-summary.json'
+        for obj,field,bad in ((history,'head','0'*40),(history,'run',0),(history,'passed',False),
+                              (history['cases']['OTHER_URL'],'secondDocumentRejected',False),
+                              (history['cases']['OTHER_URL']['retirement'],'unitExit','FAILURE'),
+                              (history['cases']['PUSH']['retirement'],'rootRemoved',False)):
+            with patch.dict(obj,{field:bad}):
+                history_file.write_bytes(p.canonical(history))
+                with self.assertRaisesRegex(ValueError,'HISTORY_PROOF'):self.step('admit')
+                self.assertFalse((folder/'jit.json').exists())
+        history_file.write_bytes(p.canonical(history))
         self.step('admit')
         with self.assertRaises(FileExistsError):self.step('admit')
         sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
