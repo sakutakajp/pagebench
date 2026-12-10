@@ -120,7 +120,10 @@ class Boundaries:
             def ended(self): return row['shutdown']['eof']
         return ClosedWire()
 
-    def exercise(self):
+    def verify_fixture_cleanup(self):
+        assert self.proc.returncode is not None and not Path(self.root).parent.exists()
+
+    def exercise(self,watch_class=ink_exit.Watch,judge=ink_exit.accepted_exit,install=None):
         log = io.StringIO()
         with contextlib.ExitStack() as stack, contextlib.redirect_stdout(log):
             def replace(obj,name,value):
@@ -133,12 +136,13 @@ class Boundaries:
             replace(ink_exit,'subprocess',self)
             replace(ink_exit,'Path',self.proc_path)
             replace(queue_final,'subprocess',self)
+            if install:install(stack)
             try:
-                hosted.observe_one(service,self.wire,ink_exit.Watch(),service.EXPECTED_ELF)
+                hosted.observe_one(service,self.wire,watch_class(),service.EXPECTED_ELF,judge)
                 status='PASS'
             except (hosted.Stop, ValueError) as exc:
                 status=str(exc)
-        assert self.proc.returncode is not None and not Path(self.root).parent.exists()
+        self.verify_fixture_cleanup()
         lines=log.getvalue().splitlines()
         assert len(lines)==1+(status=='PASS') and lines[0].startswith('INK_EXIT ')
         assert (lines[-1]=='INK_PASS CLOSED_COLLECTED')==(status=='PASS')

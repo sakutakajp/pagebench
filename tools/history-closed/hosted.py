@@ -32,14 +32,14 @@ def rendered_fixture(role):
     <link rel="icon" href="data:,"><main"""+error+"""><h1>"""+heading+"""</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
     <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文</p></div></div></main>"""+white+"</html>").encode()
 
-def run():
+def run(watch_class=Watch, judge=accepted_exit):
     admit_child()
     producer=native_closed.producer;configure(producer)
     service=producer.service;service.HERE=Path.cwd()/"tools/sitemap-series"
     cmd=['node','--input-type=module','-e','import {profile} from "./tools/sitemap-series/runtime/independent-speed.mjs";console.log(JSON.stringify(profile.categories))']
     categories=json.loads(subprocess.check_output(cmd,timeout=20))
     role='INK'
-    watch=Watch()
+    watch=watch_class()
     class Lab(CurrentCrop,Probe):
         current_fixture=False
 
@@ -152,9 +152,9 @@ def run():
             watch.start()
             self.owner.closing=True;self.call("Browser.close");self.r["clean_protocol"]=True
 
-    observe_one(service,Lab,watch,producer.BINARY)
+    observe_one(service,Lab,watch,producer.BINARY,judge)
 
-def observe_one(service,wire_class,watch,binary):
+def observe_one(service,wire_class,watch,binary,judge=accepted_exit):
     row=service.receipt()
     row['_inkExit']=watch
     capture=[]
@@ -173,7 +173,7 @@ def observe_one(service,wire_class,watch,binary):
     require(len(capture)==1 and row['binary']==binary and row['chrome']=='Chrome/158.0.8127.107' and
             all(row[k] is True for k in ('inside_boundary','page_bound','renderer_sandbox','clean_protocol','unit_collected','root_removed'))
             and row['unit_exit']=='CLEAN' and all(shutdown.get(k) is True for k in ('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof')),'CLEANUP')
-    require(accepted_exit(facts),'EXIT_UNCONFIRMED')
+    require(judge(facts),'EXIT_UNCONFIRMED')
     print('INK_PASS CLOSED_COLLECTED',flush=True)
 
 if __name__=="__main__":

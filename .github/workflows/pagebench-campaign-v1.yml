@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 28 && github.run_attempt == 1
+      github.run_number == 29 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -80,4 +80,4 @@ jobs:
       - name: Observe one isolated INK shutdown
         env:
           PB_HOSTED: ${{ runner.environment }}
-        run: /usr/bin/python3 -IB ../control/tools/history-closed/hosted.py --closed
+        run: /usr/bin/python3 -IB ../control/tools/history-closed/event_trial.py --closed

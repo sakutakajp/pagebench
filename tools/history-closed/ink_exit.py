@@ -22,7 +22,10 @@ def query(root,invocation):
     p=subprocess.run(['/usr/bin/systemctl','--system','--no-pager','show','--all','--property='+','.join(FIELDS),UNIT],
         stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=ENV,timeout=.7)
     if len(p.stdout)>2048:return 'UNAVAILABLE',None
-    rows=dict(line.split('=',1) for line in p.stdout.decode('ascii').splitlines() if '=' in line)
+    lines=p.stdout.decode('ascii').splitlines()
+    if any('=' not in line for line in lines):return 'UNBOUND',None
+    rows=dict(line.split('=',1) for line in lines)
+    if len(rows)!=len(lines):return 'UNBOUND',None
     if rows.get('LoadState')=='not-found':return 'COLLECTED',None
     key=rows.get('InvocationID','')
     if (p.returncode or rows.keys()!=set(FIELDS) or rows['Id']!=UNIT or rows['RootDirectory']!=root or
@@ -33,7 +36,9 @@ def query(root,invocation):
                 rows['ExecMainCode'],rows['ExecMainStatus'])==('1','0'):return 'INACTIVE_SUCCESS_ZERO',key
         if rows['Result']=='timeout':return 'UNIT_TIMEOUT',key
         return 'FINAL_FAILURE',key
+    if rows['Result']!='success':return 'MAIN_CONFLICT',key
     if rows['ExecMainCode']=='1' and rows['ExecMainStatus']=='0':return 'MAIN_ZERO',key
+    if rows['ExecMainCode']!='0' or rows['ExecMainStatus']!='0':return 'MAIN_CONFLICT',key
     return 'BOUND',key
 
 def client_pid(manager):
@@ -70,6 +75,8 @@ def client_labels(rows,pid,key):
             if started or message!='Running as unit: '+UNIT+'; invocation ID: '+key:
                 return 'CLIENT_UNCONFIRMED'
             started=True
+        if message.startswith('Main processes terminated with:') and message!='Main processes terminated with: code=exited/status=0':
+            return 'CLIENT_MAIN_CONFLICT'
         if message.startswith('Finished with result:'):
             if not started or ended or message!='Finished with result: success':
                 return 'CLIENT_UNCONFIRMED'
@@ -126,9 +133,12 @@ class Watch:
                     stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=2)
                 if not p.returncode and len(p.stdout)<=65536:label=client_labels([json.loads(v) for v in p.stdout.splitlines()],self.pid,self.key)
             except Exception:pass
-        from queue_final import final_result
-        terminal=final_result(self.key.encode()) if self.key else 'UNBOUND'
+        terminal=self.manager_record()
         return dict(self.data,binding=self.binding,managerRecord=terminal,sameInvocation=self.key is not None and self.key==self.terminal_key,live=self.live,mainZero=self.main_zero or self.live=='INACTIVE_SUCCESS_ZERO',client=label)
+
+    def manager_record(self):
+        from queue_final import final_result
+        return final_result(self.key.encode()) if self.key else 'UNBOUND'
 
 def accepted_exit(f):
     return (f['binding']=='BOUND' and f['sameInvocation'] is True and f['live']=='INACTIVE_SUCCESS_ZERO' and
