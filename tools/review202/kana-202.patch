@@ -1,0 +1,272 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index 79d1f7d..92fbc00 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='4161ec899b652a8f1cd9dceb1255fdd4c6bcf8608e100fe607ca76aafe984da5';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==198 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==202 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index a527280..c53e3cd 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(198,)
++SELECTION=(202,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+@@ -84,10 +84,10 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-point-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-kana-202-once-20261210/fixed-'):
+         import sys
+-        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review198'))
+-        from local198 import admit_child
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review202'))
++        from local202 import admit_child
+         service.admission = admit_child
+         return
+     def admission():
+diff --git a/tools/sitemap-series/html.mjs b/tools/sitemap-series/html.mjs
+index 0557a1f..654b2dd 100644
+--- a/tools/sitemap-series/html.mjs
++++ b/tools/sitemap-series/html.mjs
+@@ -65,7 +65,7 @@ export function renderProof(page,html,dom,platformFonts) {
+   const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+   need(dom.calculator === calculator,'RENDER_WITNESS');
+   if (calculator) proof.calculator = calculator;
+-  const tool = {198:'REMAINING_198_INITIAL',182:'REGEXP_INITIAL_TWO_MATCHES',194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
++  const tool = {202:'KANA_202_INITIAL',198:'REMAINING_198_INITIAL',182:'REGEXP_INITIAL_TWO_MATCHES',194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
+   need(dom.tool===tool,'RENDER_WITNESS');
+   if (tool) proof.tool=tool;
+   return proof;
+diff --git a/tools/sitemap-series/kana202.mjs b/tools/sitemap-series/kana202.mjs
+new file mode 100644
+index 0000000..7083f9f
+--- /dev/null
++++ b/tools/sitemap-series/kana202.mjs
+@@ -0,0 +1,37 @@
++import {pathToFileURL} from 'node:url';
++import {selectPage, documentFor} from './target.mjs';
++import {route, expression as ordinaryExpression} from '../navigation-performance/ordinary-profile.mjs';
++import {verifySource} from '../navigation-performance/source.mjs';
++import {verifyOrdinary} from '../navigation-performance/ordinary-document.mjs';
++import {checkPaint} from '../navigation-performance/profile.mjs';
++
++const url='https://staging.hirameki.dev/ja/text/hiragana-katakana/';
++const marker='KANA_202_INITIAL';
++export function spec(page) {
++  if (page.index!==202 || documentFor(page)!==url) throw Error('TARGET_202');
++  return route(page);
++}
++export function expression(page) {
++  spec(page);
++  let base=ordinaryExpression(page);
++  function exact(before, after) {
++    if(base.split(before).length!==2)throw Error('EXPRESSION_PIN');
++    base=base.replace(before,after);
++  }
++  exact("catch {return {state:'REJECT'};}","catch (e) {return {state:'REJECT',reason:e.message};}");
++  exact('if(ordinary.state!=="READ")return {state:"REJECT"};', 'if(ordinary.state!=="READ")return ordinary;');
++  exact('if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) fail();',
++        'if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) throw Error(e.closest(\'[aria-live="assertive"]\') ? "LIVE_REGION_BOX_OVERLAP" : "OTHER_BOX_OVERLAP");');
++
++  return '(()=>{const result='+base+';return result.state==="READ"?{...result,tool:"KANA_202_INITIAL"}:result})()';
++}
++export function verify202(input,page) {
++  const details=spec(page), dom=input.existingDocument;
++  if (dom.tool!==marker) throw Error('RENDER_WITNESS');
++  verifySource(Buffer.from(input.originalHTML,'base64'),details,input.operations);
++  verifyOrdinary(input.trace,input.frame,input.loader,details,dom.navigationView,checkPaint);
++}
++if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
++  if(process.argv.length!==3 || process.argv[2]!=='--expression')throw Error('ARGS');
++  process.stdout.write(expression(selectPage(202)));
++}
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index f041b7b..7807f0c 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -127,12 +127,20 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         ctx=answer.get('executionContextId');require(type(ctx) is int and ctx>0,'FRAME')
+         script=(HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
+         expression='(function()'+script+')()'
++        if INDEX==202:
++            expression=subprocess.check_output([shutil.which('node'),str(HERE/'kana202.mjs'),'--expression'],
++                env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/',stderr=subprocess.DEVNULL,timeout=10,text=True)
++            require(0<len(expression)<=64000,'RENDER_WITNESS')
+         if INDEX==198:
+             expression=subprocess.check_output([shutil.which('node'),str(HERE/'remaining198.mjs'),'--expression'],
+                 env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/',stderr=subprocess.DEVNULL,timeout=10,text=True)
+             require(0<len(expression)<=64000,'RENDER_WITNESS')
+         v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':expression,'timeout':2000,
+             'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
++        if INDEX==202:
++            from remaining_observation import fixed, KANA_CODES
++            dom=v.get('result',{}).get('value')
++            self.r['kanaObservation']=fixed(dom.get('reason'),KANA_CODES) if type(dom) is dict else 'UNOBSERVED'
+         if INDEX==198:
+             from remaining_observation import observed
+             self.r['remainingObservation']=observed(v,DOC)
+diff --git a/tools/sitemap-series/presentation.mjs b/tools/sitemap-series/presentation.mjs
+index 3b17152..f13d6a7 100644
+--- a/tools/sitemap-series/presentation.mjs
++++ b/tools/sitemap-series/presentation.mjs
+@@ -1,3 +1,4 @@
++import {verify202} from './kana202.mjs';
+ import {verify198} from './remaining198.mjs';
+ import {directoryProof} from './directory.mjs';
+ import {createHash} from 'node:crypto';
+@@ -33,6 +34,7 @@ export function verifyPresentation(input, page) {
+       checkMathLogoMime(page,classified,op.mime);
+     }
+   }
++  if(page.index===202)verify202(input,page);
+   if(page.index===198)verify198(input,page);
+   const h=htmlProof(page,bytes);
+   const proof=renderProof(page,h,input.existingDocument,input.headingGlyphs);
+diff --git a/tools/sitemap-series/remaining_observation.py b/tools/sitemap-series/remaining_observation.py
+index 54830d3..12f9650 100644
+--- a/tools/sitemap-series/remaining_observation.py
++++ b/tools/sitemap-series/remaining_observation.py
+@@ -32,13 +32,21 @@ def observed(reply, document):
+     return HEADING.get(state,'UNOBSERVED') if type(state) is str else 'UNOBSERVED'
+ 
+ 
++KANA_CODES = frozenset("NAV_VIEWPORT NAV_DOCUMENT DOCUMENT PANEL METHOD FIELD_BOUNDS LIVE_REGION_BOX_OVERLAP OTHER_BOX_OVERLAP UNOBSERVED".split())
++
++
+ def failure_detail(index, label, row):
++    if index==202 and label=='RENDER_WITNESS':
++        return {'kanaObservation':fixed(row.get('kanaObservation'),KANA_CODES)}
+     if index==198 and label=='RENDER_WITNESS':
+         return {'remainingObservation':fixed(row.get('remainingObservation'),PUBLIC)}
+     return {}
+ 
+ 
+ def take_public(index, receipt):
++    if index==202:
++        value=receipt.pop('kanaObservation',None)
++        return failure_detail(index,receipt.get('first'),{'kanaObservation':value}) if receipt.get('state')=='FAILED' else {}
+     value = receipt.pop('remainingObservation',None)
+     if receipt.get('state')=='FAILED':
+         return failure_detail(index,receipt.get('first'),{'remainingObservation':value})
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 17265f5..cce49f0 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{198:{'tool':'REMAINING_198_INITIAL'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{202:{'tool':'KANA_202_INITIAL'},198:{'tool':'REMAINING_198_INITIAL'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/review/202-witness.test.mjs b/tools/sitemap-series/review/202-witness.test.mjs
+new file mode 100644
+index 0000000..8dc7218
+--- /dev/null
++++ b/tools/sitemap-series/review/202-witness.test.mjs
+@@ -0,0 +1,76 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {runInNewContext} from 'node:vm';
++import {expression,spec,verify202} from '../kana202.mjs';
++import {selectPage} from '../target.mjs';
++import {fixture} from '../../navigation-performance/ordinary-document.mjs';
++import {verifySource} from '../../navigation-performance/source.mjs';
++const page=selectPage(202), details=spec(page);
++test('only fixed kana route, expected result and closed method',()=>{
++  assert.equal(details.url,'https://staging.hirameki.dev/ja/text/hiragana-katakana/');
++  assert.deepEqual([details.placeholder,...details.initial,details.method],['こんにちは','コンニチハ','ひらがな → カタカナ']);
++  for (const i of [198,201,203])assert.throws(()=>expression(selectPage(i)),/TARGET_202/);
++  assert.throws(()=>expression({...page,url:details.url+'?x'}),/CAMPAIGN_BINDING/);
++  const code=expression(page);
++  assert.ok(code.length<=64000);
++  assert.equal(runInNewContext(code,{window:{location:{href:'about:blank'}}}).state,'REJECT');
++});
++test('reject missing input, result, error, missing scripts and absent final render evidence',()=>{
++ const ops=[{type:'Script',method:'GET',url:new URL('/_nuxt/fixture.js',details.url).href,mime:'text/javascript',bytes:10}];
++ const {html}=fixture(details);const body=Buffer.from(html);
++ verifySource(body,details,ops);
++ for (const altered of [html.replace('コンニチハ','欠落'),html.replace('<textarea','<div'),html.replace('<main','<main data-nuxt-error')])
++   assert.throws(()=>verifySource(Buffer.from(altered),details,ops),/NAV_SOURCE/);
++ assert.throws(()=>verifySource(body,details,[]),/NAV_SOURCE/);
++ const packet={originalHTML:body.toString('base64'),operations:ops,existingDocument:{tool:'KANA_202_INITIAL',navigationView:{state:'REJECT'}},trace:{traceEvents:[]}};
++ assert.throws(()=>verify202(packet,page),/DOCUMENT/);
++});
++function read(fault){
++  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
++  const el=(name,r,textContent='')=>({localName:name,textContent,innerText:textContent,isConnected:true,
++    contains(n){return n===this;},closest(){return null;},checkVisibility(){return true;},
++    getBoundingClientRect:()=>r,clientWidth:r.width,clientHeight:r.height,clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0});
++  const h=el('h1',rect(10,6,200,26),details.heading),area=el('textarea',rect(15,68,360,260));
++  Object.assign(area,{rows:8,value:'',defaultValue:'',placeholder:details.placeholder});
++  const method=el('span',rect(52,433,163,24),fault==='method'?'?':details.method);
++  const button=el('button',rect(40,429,210,34));
++  button.getAttribute=()=>fault==='open'?'true':'false';
++  button.querySelectorAll=()=>[method];
++  method.scrollWidth=method.clientWidth;
++  const results=details.initial.map((s,i)=>el('p',rect(170,340+i*30,135,24),s));
++  if(fault==='result')results.pop();
++  const panel=el('div',rect(5,49,399,440)),main=el('main',rect(0,0,412,600));main.id='main-content';
++  const fields=[h,area,...results,method];
++  main.contains=n=>n===panel||fields.includes(n);panel.contains=n=>fields.includes(n)&&n!==h;
++  main.querySelectorAll=s=>s==='textarea'&&fault!=='input'?[area]:[];
++  area.closest=s=>s.includes('bg-surfaceContainer')?panel:null;
++  panel.closest=s=>s==='.prose'?main:null;
++  panel.querySelectorAll=s=>s===details.resultSelector?results:s==='button[aria-haspopup="listbox"]'?[button]:[];
++  panel.querySelector=()=>null;
++  const grid=el('div',rect(12,58,386,365));
++  grid.contains=n=>n===area||n===results[0];area.parentElement=el('div',area.getBoundingClientRect());
++  main.querySelectorAll=s=>s==='textarea'&&fault!=='input'?[area]:s==='div.grid.grid-cols-1'?[grid]:[];
++  const controls=panel.querySelectorAll;
++  panel.querySelectorAll=s=>s==='div.grid.grid-cols-1'?[grid]:controls(s);
++  const overlay=el('div',rect(0,0,412,823));overlay.closest=s=>s==='[aria-live="assertive"]'&&fault==='notice'?overlay:null;
++  const doc={URL:fault==='url'?page.url+'?x':page.url,visibilityState:'visible',documentElement:{lang:'ja'},
++    fonts:Object.assign(new Set(),{status:'loaded'}),querySelector:s=>fault==='nuxt'&&s.includes('nuxt-error-page')?main:null,
++    querySelectorAll:s=>s==='*'?['notice','cover'].includes(fault)?[...fields,overlay]:fields:
++      s==='h1'?[h]:s==='main'?[main]:s==='input,textarea,[contenteditable]'?[area]:[],
++    createTreeWalker:n=>{let done=false;return {nextNode(){if(done)return null;done=true;return {parentElement:n,textContent:n.textContent};}};},
++    createRange:()=>{let n;return {selectNodeContents(e){n=e.parentElement;},getClientRects(){return [n.getBoundingClientRect()];}};},
++    elementFromPoint:(x,y)=>fields.find(e=>{const r=e.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;})};
++  const win={document:doc,location:{href:doc.URL},innerWidth:412,innerHeight:823,scrollX:0,scrollY:0,devicePixelRatio:1.75,
++    visualViewport:{scale:1,offsetLeft:0,offsetTop:0,width:412,height:823},NodeFilter:{SHOW_TEXT:4},
++    getComputedStyle:()=>({opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',content:'none',
++      color:'rgb(20, 20, 20)',webkitTextFillColor:'rgb(20, 20, 20)',paddingLeft:'4px',paddingTop:'4px',lineHeight:'20px'})};
++  win.top=win;
++  return runInNewContext(expression(page),{window:win,document:doc});
++}
++
++test('full serialized kana witness with visible input, output and method',()=>{
++  const v=read();assert.equal(v.state,'READ');assert.equal(v.tool,'KANA_202_INITIAL');
++  assert.equal(v.navigationView.view.crops.length,4);
++});
++for(const [mode,reason] of Object.entries({input:'NAV_DOCUMENT',result:'NAV_DOCUMENT',open:'METHOD',method:'METHOD',nuxt:'DOCUMENT',cover:'OTHER_BOX_OVERLAP',notice:'LIVE_REGION_BOX_OVERLAP'}))
++  test(mode+' blocks before score',()=>assert.equal(read(mode).reason,reason));
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index 16257ac..aa4444f 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -54,6 +54,8 @@ def _validate_report(r,b,product):
+         witness['tool'] = 'DICE_INITIAL_ONE'
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 198:
+         witness['tool'] = 'REMAINING_198_INITIAL'
++    if product == 'Chrome/158.0.8127.107' and b['index'] == 202:
++        witness['tool'] = 'KANA_202_INITIAL'
+     directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
+         witness['directory'] = directories[b['index']]
