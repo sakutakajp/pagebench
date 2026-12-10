@@ -1,0 +1,6 @@
+tree d3eb610a207b32d978665c04a44ac9bca2126f2c
+parent 1c156151d47ee41e52786150f3ad44b78bbc8c91
+author Codex <codex@localhost> 1796898571 +0000
+committer Codex <codex@localhost> 1796898571 +0000
+
+Prototype a reserved single-URL display check and private glyph crop comparison

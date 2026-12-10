@@ -1,0 +1,543 @@
+diff --git a/tools/sitemap-series/readability/RESULTS.md b/tools/sitemap-series/readability/RESULTS.md
+new file mode 100644
+index 0000000..1920c2f
+--- /dev/null
++++ b/tools/sitemap-series/readability/RESULTS.md
+@@ -0,0 +1,28 @@
++# Pagebench 表示確認のローカル候補
++
++基準ワーカーの tree は `301e29962600761eb93309a215abcda5b7fc28c9`。新規ファイルはすべてこのディレクトリ内にある。正式な採点、ブラウザ権限、ブローカ、起動台帳、受領実装は基準のまま。
++
++## この候補の扱い
++
++- `node entry.mjs --dry-run <完全URL>` は既存の固定XML・プラン・マニフェストを検証し、文字列が完全一致する1件を選ぶ。引数からネットワークへ接続する経路はない。
++- ワーカー用の `prepare(url,reservedPage)` は、既存の別制御側が単回予約・ref・head・attempt・期限を照合した上で渡す選択と、明示URLの一致を要求する。この関数自身には認証・予約発行機能はない。198・202のみ表示アダプターがある。他のプラン項目には判定を流用しない。
++- 198のP7では、固定3要素・テキストノード・文字列、同一行の兄弟への限定された接触が成立した場合だけ判定を保留する。残りの入力、上限、両結果、可視性、後続の被覆検査を継続する。同一の組以外の交差は元どおり拒否する。全検査を通っても出力は `PENDING_PRIVATE_CROPS`。202は独自の入力・変換結果・選択方法・表示判定を使う。
++- 代替の合格基準は文字が読めること。独立した正常参照の六文字すべてについて濃い線と背景の分離、形の崩れ、兄弟の当たり領域が文字のインクに及ぶかを検査する。縁の小さな濃淡差は許容する。閾値は明背景・暗文字の固定フォント試験用で、一般の読解能力を測る尺度として校正されていない。
++- ロスレス入力は枠内の各文字範囲を外側に丸めた6個のPNGだけ。各画像はメモリ内で復号し、固定ChromeのDPR、期待寸法、サイズ上限を確認する。確認前後の文書・フレーム・loader・viewportと2回の安定した表示を要求する。画素・本文・座標はログや成果物に出さない。現在の撮影入口は隔離した自分の `about:blank` のみで、実URLを渡すと撮影前に停止する。
++- 参照の別ブラウザは固定フォントと既知のテキストで構成する。測定画面から参照画像を作ったり、測定画面にテスト用の文字や要素を加えたりしない。画面の見え方を裏付けるこの試験だけで、操作完了や実利用者による読解を証明することはできない。
++
++## 再現
++
++```sh
++node --test entry.test.mjs
++python -B test_private.py
++unshare --user --net python -B browser.py
++```
++
++最後のコマンドは固定Chromeと既設のサンドボックスを必要とする。この環境ではヘルパー所有者要件でページ作成前に停止。CDPのclip指定、同じ行の余白・被覆、誤ったURLや警告などのローカル契約試験は実施済み。今回の実ブラウザ切り出しの確認は0件。過去の標準ランナーでの全画面PNG成功は別の検証。
++
++## 次の一件
++
++198の標準ランナー閉域試験で、固定色・フォント・寸法と同じサブピクセル位置にある独立した参照に対し、六文字が欠けずに読める例と余白だけの交差を検証する。欠落・実被覆・pointer-events:noneの被覆、参照の不一致、ナビゲーション、レイアウト移動を拒否し、回収を確認する。この時点ではステージングに接続する必要はない。
++
++正式採点に接続する前に、既存制御から受けた予約と計測フレームへの帰属、実際に使用したフォント、参照の配置、採点トレース終了、撮影の前後を通じたページの不変性を確かめる。閉域専用撮影のガードを実URLで代用しない。追加の撮影が既存のブラウザ制御に安全に接続できるまでは正式受領を停止する。接続できたときも旧条件に落ちて新条件で採用となる例は、新しい表示判定版を記録し、従来128件の平均とは別集計にする。
+diff --git a/tools/sitemap-series/readability/browser.py b/tools/sitemap-series/readability/browser.py
+new file mode 100644
+index 0000000..5c8744d
+--- /dev/null
++++ b/tools/sitemap-series/readability/browser.py
+@@ -0,0 +1,91 @@
++"""Fixed, offline sandboxed Chrome integration. Emits only test labels; screenshots stay in memory."""
++from pathlib import Path
++import hashlib
++import os
++import sys
++from playwright.sync_api import sync_playwright, Error
++from private_crop import Hold,read_closed,compare,verify_pending_closed
++
++ROOT=Path(__file__).resolve().parents[5]
++EXE=Path(os.environ.get('PAGEBENCH_FIXTURE_CHROME',str(ROOT/'pagebench-chrome.IOd3vy/opt/google/chrome/chrome')))
++FONT=Path(__file__).resolve().parents[2]/'ja-font-roles/NotoSansJP-Regular.otf'
++def checked(path,digest):
++    data=path.read_bytes(); assert hashlib.sha256(data).hexdigest()==digest; return data
++
++def main():
++    import base64
++    assert [r.split(':')[0].strip() for r in Path('/proc/net/dev').read_text().splitlines()[2:]]==['lo']
++    assert not Path('/proc/net/route').read_text().splitlines()[1:]
++    checked(EXE,'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5')
++    font=base64.b64encode(checked(FONT,'34b41de3f65166440ea2ce40121eb1c9b9c2bb92d188bd32a8e6091cd92316db')).decode()
++    fixture="""<!doctype html><html lang=ja><meta name=viewport content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'">
++    <style>@font-face{font-family:F;src:url(data:font/otf;base64,FONT)}body{background:white;color:#222;font:20px/24px F}p{position:absolute;top:84px;left:48px;width:200px;height:30px;margin:0}span{display:block;position:absolute;top:0;white-space:pre}
++    span:nth-child(1){left:0}span:nth-child(2){left:76px;width:20px;text-align:right}span:nth-child(3){left:110px}</style>
++    <p><span>現在：</span><span>0</span><span>文字</span></p></html>""".replace('FONT',font)
++    geometry="""()=>[...document.querySelectorAll('p>span')].flatMap(s=>[...s.firstChild.data].map((_,i)=>{
++      const r=document.createRange();r.setStart(s.firstChild,i);r.setEnd(s.firstChild,i+1);const b=r.getBoundingClientRect();
++      return {box:[b.left,b.top,b.right,b.bottom],contacts:[]};
++    }))"""
++    with sync_playwright() as pw, pw.chromium.launch(executable_path=str(EXE),chromium_sandbox=True,args=['--disable-background-networking']) as browser:
++        assert browser.version=='158.0.8127.107'
++        for mode in ('reference','margin','hidden_character','transparent_pointer_cover'):
++            with browser.new_context(viewport={'width':412,'height':823},device_scale_factor=1.75,is_mobile=True,
++                                     has_touch=True,offline=True,service_workers='block') as ctx:
++                requests=[]
++                def block(route):
++                    requests.append(True);route.abort()
++                ctx.route('**/*',block); page=ctx.new_page();page.set_content(fixture)
++                assert page.evaluate("async()=>{await document.fonts.ready;return [...document.fonts][0].status==='loaded'}")
++                row=page.evaluate(geometry)
++                if mode!='reference':
++                    i=2 if mode=='margin' else 3; l,t,r,b=row[i]['box'];o=[l,t,r,b]
++                    if mode=='margin':
++                        # Expand the numeric sibling's unpainted left edge. Keep its own glyph
++                        # anchored to the same right edge as in the independent clean document.
++                        l,t,r,b=row[2]['box']
++                        hit=page.evaluate('''([l,t,r,b])=>{
++                          const p=document.querySelector('p'),number=p.children[1];
++                          const edge=number.getBoundingClientRect().right, left=r-4;
++                          number.style.left=(left-p.getBoundingClientRect().left)+'px';
++                          number.style.width=(edge-left)+'px';
++                          return document.elementFromPoint(r-2,(t+b)/2)===number;
++                        }''',[l,t,r,b])
++                        assert hit
++                        other=page.evaluate("()=>{const b=document.querySelector('p').children[1].getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}")
++                        o=[max(l,other[0]),max(t,other[1]),min(r,other[2]),min(b,other[3])]
++                        assert o[0]<o[2] and o[1]<o[3]
++                        row[2]['contacts']=[o]
++                    else:
++                        hit=page.evaluate('''([o,n])=>{
++                           const e=document.createElement('i');e.style.cssText='position:fixed;z-index:2;background:white';
++                           Object.assign(e.style,{left:o[0]+'px',top:o[1]+'px',width:(o[2]-o[0])+'px',height:(o[3]-o[1])+'px',
++                             pointerEvents:n==='transparent_pointer_cover'?'none':'auto'});document.body.append(e);
++                           return document.elementFromPoint((o[0]+o[2])/2,(o[1]+o[3])/2)===e;
++                        }''',[o,mode])
++                        assert hit==(mode!='transparent_pointer_cover')
++                    assert [v['box'] for v in page.evaluate(geometry)]==[v['box'] for v in row]
++                cdp=ctx.new_cdp_session(page)
++                def anchor():
++                    frame=cdp.send('Page.getFrameTree')['frameTree']['frame']
++                    v=page.evaluate('()=>[innerWidth,innerHeight,devicePixelRatio,visualViewport.scale,scrollX,scrollY]')
++                    return (frame['url'],*v,frame['id'],frame['loaderId'])
++                a=read_closed(cdp.send,anchor,row);b=read_closed(cdp.send,anchor,row)
++                if mode=='reference':ref,refrow=a,row
++                def observe():
++                    checked_row=page.evaluate(geometry)
++                    if mode=='margin':
++                        other=page.evaluate("()=>{const b=document.querySelector('p').children[1].getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}")
++                        ll,tt,rr,bb=checked_row[2]['box']
++                        checked_row[2]['contacts']=[[max(ll,other[0]),max(tt,other[1]),min(rr,other[2]),min(bb,other[3])]]
++                    return {'state':'PENDING_PRIVATE_CROPS','row':checked_row}
++                try:
++                    result=(verify_pending_closed(observe,cdp.send,anchor,ref,refrow) if mode=='margin' else
++                            compare(ref,a,b,row,refrow))
++                except Hold:result='HELD'
++                assert result==('CLOSED_READABLE' if mode in ('reference','margin') else 'HELD') and not requests
++                print(mode,result)
++if __name__=='__main__':
++    try:main()
++    except Error as exc:
++        print('SANDBOX_HELPER_BEFORE_PAGE' if 'SUID sandbox helper binary was found' in str(exc) else 'BROWSER_FAILED')
++        sys.exit(3)
+diff --git a/tools/sitemap-series/readability/entry.mjs b/tools/sitemap-series/readability/entry.mjs
+new file mode 100644
+index 0000000..df4784e
+--- /dev/null
++++ b/tools/sitemap-series/readability/entry.mjs
+@@ -0,0 +1,55 @@
++import {pathToFileURL} from 'node:url';
++import {selectPage,documentFor,planDigest} from '../target.mjs';
++import {expression as remaining} from '../remaining198.mjs';
++import {expression as kana} from '../kana202.mjs';
++import {rowEvidence} from './row.mjs';
++
++const adapters=new Map([[198,remaining],[202,kana]]);
++export function resolveURL(url) {
++  if(typeof url!=='string'||url.length>2048||/[\x00-\x20\x7f]/.test(url))throw Error('EXACT_URL');
++  for(let i=0;i<213;i++){
++    const page=selectPage(i);
++    if(documentFor(page)===url){
++      if(!adapters.has(i))throw Error('NO_DISPLAY_ADAPTER');
++      return page;
++    }
++  }
++  throw Error('OUTSIDE_PLAN');
++}
++function replaceOnce(s,needle,replacement){
++  if(s.split(needle).length!==2)throw Error('BASE_VERSION');
++  return s.replace(needle,()=>replacement);
++}
++// Called only after the owning controller validated its independent run reservation.
++// No run, network or storage capability is available to this module.
++function pageReady(doc,url,win) {
++  if (doc.URL!==url || win.location.href!==url || doc.documentURI!==url ||
++      doc.contentType!=='text/html' || doc.querySelector('[data-nuxt-error],#__nuxt_error,.nuxt-error-page,dialog[open]'))return false;
++  return ![...doc.querySelectorAll('[role="alert"],[aria-live="assertive"]')].some(e=>
++    e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && e.innerText.trim().length>0);
++}
++export function prepare(url,reservedPage){
++  const p=resolveURL(url);
++  if(documentFor(reservedPage)!==url||reservedPage.index!==p.index)throw Error('RESERVATION_MISMATCH');
++  let code=adapters.get(p.index)(p);
++  if(p.index===198){
++    code=replaceOnce(code,'(()=>{','(()=>{const pending=new Map();'+rowEvidence.toString()+';');
++    code=replaceOnce(code,"        if (role === 'CURRENT') {",
++      "        if (role==='CURRENT' && fx===.95 && fy===.12 && rowEvidence(win,nodes,el,hit,pending,false)) continue;\n        if (role === 'CURRENT') {");
++    code=replaceOnce(code,'        role=b.role;', "        if(b.role==='CURRENT' && rowEvidence(win,nodes,b.el,e,pending,true))continue;\n        role=b.role;");
++    code=replaceOnce(code,"    return {...heading,tool:'REMAINING_198_INITIAL',remainingView:reading};",
++      "    if(pending.size)return {state:'PENDING_PRIVATE_CROPS',row:rowEvidence(win,nodes,null,null,pending,false)};\n    return {...heading,tool:'REMAINING_198_INITIAL',remainingView:reading};");
++  }
++  const guarded='(()=>{'+pageReady.toString()+';if(!pageReady(document,'+JSON.stringify(url)+
++    ',window))return {state:"HELD_DOCUMENT"};return '+code+'})()';
++  return {index:p.index,plan:planDigest,expression:guarded};
++}
++if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
++  try{
++    if(process.argv.length!==4||process.argv[2]!=='--dry-run')throw Error('ARGS');
++    const p=resolveURL(process.argv[3]);
++    // Offline contract preview only. Cannot mint an official grant.
++    const built=prepare(process.argv[3],p);
++    console.log(JSON.stringify({index:p.index,plan:built.plan,state:'DRY_RUN_ONLY'}));
++  }catch{console.error('ROUTE_HELD');process.exitCode=1;}
++}
+diff --git a/tools/sitemap-series/readability/entry.test.mjs b/tools/sitemap-series/readability/entry.test.mjs
+new file mode 100644
+index 0000000..f93109d
+--- /dev/null
++++ b/tools/sitemap-series/readability/entry.test.mjs
+@@ -0,0 +1,81 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {runInNewContext} from 'node:vm';
++import {execFileSync} from 'node:child_process';
++import {fileURLToPath} from 'node:url';
++import {selectPage} from '../target.mjs';
++import {prepare,resolveURL} from './entry.mjs';
++const p=selectPage(198),k=selectPage(202);
++test('literal plan match and separate reserved selection',()=>{
++ for(const page of [p,k]){
++   assert.equal(resolveURL(page.url).index,page.index);
++   assert.equal(prepare(page.url,page).index,page.index);
++ }
++ for(const bad of [p.url+'?q',p.url+'#x',p.url+'%0A',p.url.slice(0,-1),p.url.replace('staging.',''),p.url.replace('staging.','evil.'),p.url.replace('https:','http:'),p.url.replace('https://','https://x@'),p.url+'\n',[p.url,k.url]])
++   assert.throws(()=>resolveURL(bad));
++ assert.throws(()=>prepare(p.url,k),/RESERVATION_MISMATCH/);
++ assert.throws(()=>prepare(p.url,{...p}),/CAMPAIGN_BINDING/);
++ assert.throws(()=>resolveURL(selectPage(199).url),/NO_DISPLAY_ADAPTER/);
++});
++function fixture(mode){
++ const rect=(x,y,w,h)=>({left:x,top:y,width:w,height:h,right:x+w,bottom:y+h});
++ const node=(tag,b,txt='')=>({localName:tag,nodeType:1,isConnected:true,textContent:txt,innerText:txt,
++   checkVisibility:()=>true,closest:()=>null,contains(n){return n===this;},getBoundingClientRect:()=>b,
++   clientWidth:b.width,clientHeight:b.height,clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0});
++ const title=node('h1',rect(20,5,195,24),'残り文字数カウント'),main=node('main',rect(0,0,412,800));
++ const panel=node('div',rect(8,44,396,520)),input=node('textarea',rect(16,60,370,255)),
++       limit=node('input',rect(45,450,99,32));
++ Object.assign(input,{rows:12,value:'',defaultValue:'',placeholder:'入力してください。'});
++ Object.assign(limit,{value:'100',type:'number',hasAttribute:()=>false});
++ const row=node('p',rect(160,332,180,40),'現在：0文字'),remaining=node('p',rect(160,401,160,22),'残り：100文字');
++ const terms=['現在：','0','文字'];const textBoxes=[rect(170,340,60,24),rect(264,337,14,22),rect(291,341,40,22)];
++ const spans=terms.map((t,i)=>node('span',i===1?rect(225,330,55,15):textBoxes[i],t));
++ for(const [i,s] of spans.entries()){s.parentElement=row;s.firstChild={nodeType:3,data:terms[i],textContent:terms[i],parentElement:s,length:terms[i].length};s.childNodes=[s.firstChild];}
++ row.children=spans;row.childNodes=spans;row.contains=n=>n===row||spans.includes(n);
++ const fields=[title,input,row,...spans,remaining,limit],unrelated=node('div',rect(0,0,412,823));
++ main.id='main-content';main.contains=n=>n===panel||fields.includes(n);panel.contains=n=>fields.includes(n)&&n!==title;
++ main.querySelectorAll=s=>s==='textarea'&&mode!=='missing-input'?[input]:[];
++ input.closest=s=>s.includes('bg-surfaceContainer')?panel:null;panel.closest=s=>s==='.prose'?main:null;
++ panel.querySelectorAll=s=>s==='p.text-xl'?[row,remaining]:s==='input[type=number]'?[limit]:[];
++ if(mode==='missing-result')remaining.textContent='';
++ if(mode==='bad-node')spans[1].firstChild.data='8';
++ const doc={contentType:'text/html',documentURI:p.url,URL:p.url,visibilityState:'visible',documentElement:{lang:'ja'},
++ fonts:Object.assign(new Set(),{status:'loaded'}),querySelector:s=>mode==='nuxt'&&s.includes('nuxt-error')?panel:null,
++ querySelectorAll:s=>s==='h1'?[title]:s==='main'?[main]:s==='*'?[...fields,...(mode==='later-cover'?[unrelated]:[])]:s==='input,textarea,[contenteditable]'?[input,limit]:s.includes('[role="alert"]')&&mode==='warning'?[{checkVisibility:()=>true,innerText:'warning'}]:[],
++ createTreeWalker:e=>{let list=e===row?spans.map(s=>s.firstChild):[{nodeType:3,textContent:e.textContent,parentElement:e}];return {nextNode:()=>list.shift()};},
++ createRange:()=>{let n,start,end;return {selectNodeContents(v){n=v;},setStart(v,i){n=v;start=i;},setEnd(v,i){end=i;},
++ getClientRects(){const ix=spans.indexOf(n.parentElement),b=ix<0?n.parentElement.getBoundingClientRect():textBoxes[ix];
++ return [start===undefined?b:rect(b.left+start*b.width/n.length,b.top,(end-start)*b.width/n.length,b.height)];}};},
++ elementFromPoint(x,y){const inside=b=>x>=b.left&&x<b.right&&y>=b.top&&y<b.bottom;
++   if(mode!=='normal'&&x>=225&&x<230&&y>=340&&y<345)return mode==='unrelated'?unrelated:spans[1];
++   for(const [i,b] of textBoxes.entries())if(inside(b))return spans[i];
++   return [title,input,remaining,limit].find(e=>inside(e.getBoundingClientRect()));}};
++ if(mode==='normal')spans[1].getBoundingClientRect=()=>textBoxes[1];
++ const win={document:doc,location:{href:mode==='wrong-url'?k.url:p.url},innerWidth:412,innerHeight:823,scrollX:0,scrollY:0,
++ devicePixelRatio:1.75,visualViewport:{scale:1,offsetLeft:0,offsetTop:0,width:412,height:823},NodeFilter:{SHOW_TEXT:4},
++ getComputedStyle:()=>({opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',content:'none',color:'rgb(22,22,22)',webkitTextFillColor:'rgb(22,22,22)',paddingLeft:'4px',paddingTop:'4px',lineHeight:'20px',direction:'ltr',writingMode:'horizontal-tb',textShadow:'none',textDecorationLine:'none',getPropertyValue:()=>'0px'})};
++ win.top=win;return {window:win,document:doc};
++}
++const code=prepare(p.url,p).expression;
++for(const [mode,expected] of Object.entries({normal:'READ',margin:'PENDING_PRIVATE_CROPS','bad-node':'TOOL','later-cover':'TOOL',unrelated:'TOOL','missing-input':'TOOL','missing-result':'TOOL',nuxt:'HELD_DOCUMENT',warning:'HELD_DOCUMENT','wrong-url':'HELD_DOCUMENT'})){
++ test(mode,()=>{
++   const result=runInNewContext(code,fixture(mode));
++   assert.equal(result.state,expected,result.reason);
++   if(mode==='margin'){
++     assert.deepEqual(Object.keys(result).sort(),['row','state']);assert.equal(result.row.length,6);
++     assert.ok(result.row.some(r=>r.contacts.length));
++   }
++ });
++}
++
++test('prepared pending result through the bounded in-memory crop reader',()=>{
++  const packet=runInNewContext(code,fixture('margin'));
++  const result=execFileSync('python',['-B',fileURLToPath(new URL('integrated_test.py',import.meta.url))],
++    {input:JSON.stringify(packet),encoding:'utf8'});
++  assert.equal(result.trim(),'MARGIN_CONFIRMED / COVER_HELD / MISSING_INPUT_HELD / NAVIGATION_HELD');
++});
++test('202 retains its distinct display implementation; no 198 margin exception',()=>{
++  const expr=prepare(k.url,k).expression;
++  assert.ok(!expr.includes('PENDING_PRIVATE_CROPS'));
++  assert.equal(runInNewContext(expr,fixture('normal')).state,'HELD_DOCUMENT');
++});
+diff --git a/tools/sitemap-series/readability/integrated_test.py b/tools/sitemap-series/readability/integrated_test.py
+new file mode 100644
+index 0000000..af5a08a
+--- /dev/null
++++ b/tools/sitemap-series/readability/integrated_test.py
+@@ -0,0 +1,31 @@
++import base64,io,json,sys
++from PIL import Image, ImageDraw
++from private_crop import bounds,verify_pending_closed,Hold
++
++packet=json.load(sys.stdin)
++# Independent fixture reference, not measured from the observed/provisional row.
++boxes=[[170,340,190,364],[190,340,210,364],[210,340,230,364],[264,337,278,359],[291,341,311,363],[311,341,331,363]]
++reference_rows=[dict(box=b,contacts=[]) for b in boxes]
++reference=[]
++for box in boxes:
++    x,y,r,b=bounds(box); image=Image.new('RGB',(int((r-x)*1.75),int((b-y)*1.75)),'white')
++    ImageDraw.Draw(image).rectangle((8,12,15,20),fill='#222')
++    reference.append(image)
++def run(cover=False,navigate=False,state=packet):
++    count=0
++    def probe():
++        return ('about:blank',412,823,1.75,1,0,0,'f','changed' if navigate and count>=6 else 'l')
++    def send(method,params):
++        nonlocal count
++        i=count%6;count+=1
++        assert method=='Page.captureScreenshot' and params['captureBeyondViewport'] is False
++        actual=Image.new('RGB',reference[i].size,'white') if cover and i==2 else reference[i]
++        buf=io.BytesIO(); actual.save(buf,'PNG')
++        return {'data':base64.b64encode(buf.getvalue()).decode()}
++    return verify_pending_closed(lambda:state,send,probe,reference,reference_rows)
++assert run()=='CLOSED_READABLE'
++for args in (dict(cover=True),dict(navigate=True),dict(state={'state':'TOOL','reason':'NAV_DOCUMENT'})):
++    try:run(**args)
++    except Hold:continue
++    raise AssertionError('expected hold')
++print('MARGIN_CONFIRMED / COVER_HELD / MISSING_INPUT_HELD / NAVIGATION_HELD')
+diff --git a/tools/sitemap-series/readability/private_crop.py b/tools/sitemap-series/readability/private_crop.py
+new file mode 100644
+index 0000000..8df027a
+--- /dev/null
++++ b/tools/sitemap-series/readability/private_crop.py
+@@ -0,0 +1,103 @@
++"""Closed-lab lossless crop reader. No live-site transport or public image output."""
++import base64
++import binascii
++import io
++import math
++from PIL import Image
++
++SCALE=1.75
++COUNT=6
++class Hold(ValueError): pass
++
++def require(ok, reason):
++    if not ok: raise Hold(reason)
++
++def bounds(box):
++    require(isinstance(box,(list,tuple)) and len(box)==4 and all(type(v) in (float,int) and math.isfinite(v) for v in box),'BOX')
++    x,y,r,b=box
++    require(0<=x<r<=412 and 0<=y<b<=823 and r-x<=44 and b-y<=54,'BOX')
++    # Minimal outward rounding to a CSS grid with integral device-pixel dimensions.
++    x=4*math.floor(x/4); y=4*math.floor(y/4); r=4*math.ceil(r/4); b=4*math.ceil(b/4)
++    require(b<=823 and r<=412,'VIEWPORT')
++    return x,y,r,b
++
++def capture_params(box):
++    x,y,r,b=bounds(box)
++    return dict(format='png',fromSurface=True,captureBeyondViewport=False,
++                clip=dict(x=x,y=y,width=r-x,height=b-y,scale=1))
++
++def decode(raw,clip):
++    require(type(raw) is str and len(raw)<=32768,'PNG_LIMIT')
++    try:
++        data=base64.b64decode(raw,validate=True)
++        with Image.open(io.BytesIO(data)) as im:
++            require(im.format=='PNG' and im.size==(int(clip['width']*SCALE),int(clip['height']*SCALE)) and im.mode in ('RGB','RGBA'),'PNG_PROFILE')
++            if im.mode=='RGBA':require(im.getextrema()[3]==(255,255),'ALPHA')
++            return im.convert('RGB')
++    except (OSError,binascii.Error) as exc: raise Hold('PNG') from exc
++
++def read_closed(send,probe,row):
++    require(type(row) is list and len(row)==COUNT,'REGIONS')
++    params=[capture_params(item['box']) for item in row]
++    anchor=probe()
++    require(anchor[0]=='about:blank' and anchor[1:5]==(412,823,1.75,1) and anchor[5:7]==(0,0)
++            and all(anchor[7:]) and len(anchor)==9,'CLOSED_CONTEXT')
++    images=[]
++    for p in params:
++        require(probe()==anchor,'BINDING')
++        reply=send('Page.captureScreenshot',p)
++        images.append(decode(reply['data'],p['clip']))
++        require(probe()==anchor,'BINDING')
++    return images
++
++def pixels(im):
++    require(im.mode=='RGB','MODE')
++    return list(im.get_flattened_data()) if hasattr(im,"get_flattened_data") else list(im.getdata())
++
++def compare(ref,observed,repeated,row,reference_row):
++    """Compare fixed-text reference crops on the same device grid. All ambiguous cases hold."""
++    require(len(ref)==len(observed)==len(repeated)==len(row)==len(reference_row)==COUNT,'COUNT')
++    for clean,actual,again,item,expected in zip(ref,observed,repeated,row,reference_row,strict=True):
++        require(item['box']==expected['box'] and not expected['contacts'],'LAYOUT')
++        x,y,r,b=bounds(item['box'])
++        require(clean.size==actual.size==again.size==(int((r-x)*SCALE),int((b-y)*SCALE)),'SIZE')
++        a=pixels(actual); z=pixels(again); c=pixels(clean); glyph=item['box']; core=paper=0
++        contacts=item['contacts']
++        require(type(contacts) is list and len(contacts)<=2,'CONTACTS')
++        for o in contacts:
++            bounds(o)
++            require(glyph[0]<=o[0]<o[2]<=glyph[2] and glyph[1]<=o[1]<o[3]<=glyph[3],'CONTACTS')
++        for i,(ref_rgb,actual_rgb,repeat_rgb) in enumerate(zip(c,a,z,strict=True)):
++            px=x+(i%clean.width)/SCALE; py=y+(i//clean.width)/SCALE
++            if px+1/SCALE<=glyph[0] or px>=glyph[2] or py+1/SCALE<=glyph[1] or py>=glyph[3]: continue
++            # A conservative fixture palette. Strong strokes and paper must remain distinguishable;
++            # antialias intensity may move. Unknown themes or very faint glyphs cannot qualify.
++            for color in (ref_rgb,actual_rgb,repeat_rgb):
++                require(max(color)-min(color)<=12,'PALETTE')
++            v=sum(ref_rgb)/3; u=sum(actual_rgb)/3; z2=sum(repeat_rgb)/3
++            require(abs(u-z2)<=24,'UNSTABLE')
++            if v<=96:
++                core+=1; require(max(u,z2)<=128,'MISSING_STROKE')
++            if v>=224:
++                paper+=1; require(min(u,z2)>=200,'EXTRA_PAINT')
++            if 96<v<224: require(max(abs(u-v),abs(z2-v))<=32,'STROKE_SHAPE')
++            if v<224 and any(px<rr and px+1/SCALE>ll and py<bb and py+1/SCALE>tt for ll,tt,rr,bb in contacts):
++                raise Hold('CONTACT_ON_INK')
++        require(core>=2 and paper>=2,'GLYPH_UNCONFIRMED')
++    return 'CLOSED_READABLE'
++
++def verify_pending_closed(observe,send,probe,reference,reference_row):
++    """Local controller integration; never returns READ or a report for the score receiver."""
++    first=observe()
++    require(isinstance(first,dict) and set(first)=={'state','row'} and first['state']=='PENDING_PRIVATE_CROPS','PENDING_ONLY')
++    require(reference is not None and reference_row is not None,'NO_REFERENCE')
++    anchor=probe()
++    def bound():
++        current=probe()
++        require(current==anchor,'BINDING')
++        return current
++    a=read_closed(send,bound,first['row'])
++    require(observe()==first,'STRUCTURE_CHANGED')
++    b=read_closed(send,bound,first['row'])
++    require(observe()==first and bound()==anchor,'STRUCTURE_CHANGED')
++    return compare(reference,a,b,first['row'],reference_row)
+diff --git a/tools/sitemap-series/readability/row.mjs b/tools/sitemap-series/readability/row.mjs
+new file mode 100644
+index 0000000..51009a2
+--- /dev/null
++++ b/tools/sitemap-series/readability/row.mjs
+@@ -0,0 +1,33 @@
++// Serialized into the same isolated-world read. No page writes or network operations.
++export function rowEvidence(win,nodes,owner,hit,pending,overlapOnly){
++  const row=nodes.results[0], labels=['現在：','0','文字'], spans=Array.from(row.children);
++  if(spans.length!==3||Array.from(row.childNodes).some(n=>n.nodeType!==1 && (n.nodeType!==3||n.data.trim())))return false;
++  if(!spans.every((s,i)=>s.localName==='span' && s.childNodes.length===1 &&
++      s.firstChild.nodeType===3 && s.firstChild.data===labels[i] && !s.shadowRoot))return false;
++  if(owner){
++    if(hit===owner||!spans.includes(owner)||!spans.includes(hit)||hit.closest('[aria-live]'))return false;
++    if(overlapOnly)return pending.get(owner)?.has(hit)===true;
++    const set=pending.get(owner)??new Set();set.add(hit);pending.set(owner,set);
++    return true;
++  }
++  const rect=b=>[b.left,b.top,b.right,b.bottom];
++  const result=[];
++  for(const span of spans){
++    const text=span.firstChild,style=win.getComputedStyle(span);
++    if(style.writingMode!=='horizontal-tb'||style.direction!=='ltr'||style.textShadow!=='none'||
++       style.textDecorationLine!=='none'||style.getPropertyValue('-webkit-text-stroke-width')!=='0px')throw Error('ROW_STYLE');
++    for(let i=0;i<text.length;i++){
++      const range=win.document.createRange();range.setStart(text,i);range.setEnd(text,i+1);
++      const boxes=Array.from(range.getClientRects());
++      if(boxes.length!==1)throw Error('ROW_GLYPH');
++      const b=boxes[0], contacts=[];
++      for(const other of pending.get(span)??[]){
++        const o=other.getBoundingClientRect();
++        const intersection=[Math.max(o.left,b.left),Math.max(o.top,b.top),Math.min(o.right,b.right),Math.min(o.bottom,b.bottom)];
++        if(intersection[0]<intersection[2] && intersection[1]<intersection[3])contacts.push(intersection);
++      }
++      result.push({box:rect(b),contacts});
++    }
++  }
++  return result;
++}
+diff --git a/tools/sitemap-series/readability/test_private.py b/tools/sitemap-series/readability/test_private.py
+new file mode 100644
+index 0000000..d6fb937
+--- /dev/null
++++ b/tools/sitemap-series/readability/test_private.py
+@@ -0,0 +1,73 @@
++import base64,io
++from pathlib import Path
++from unittest import TestCase, main
++from PIL import Image,ImageDraw,ImageFont
++from private_crop import compare,Hold,read_closed,decode,capture_params
++
++class Controls(TestCase):
++    def setUp(self):
++        self.font=ImageFont.truetype(str(Path(__file__).resolve().parents[2]/'ja-font-roles/NotoSansJP-Regular.otf'),28)
++        self.ref=[];self.rows=[]
++        for i,c in enumerate('現在：0文字'):
++            image=Image.new('RGB',(42,56),'white')
++            ImageDraw.Draw(image).text((2,0),c,font=self.font,fill='#222222')
++            self.ref.append(image); self.rows.append({'box':[4+i*24,40,28+i*24,72],'contacts':[]})
++        self.actual=[a.copy() for a in self.ref]
++        self.obs=[dict(r,contacts=[]) for r in self.rows]
++    def verdict(self):
++        return compare(self.ref,self.actual,[a.copy() for a in self.actual],self.obs,self.rows)
++    def test_clean(self):self.assertEqual(self.verdict(),'CLOSED_READABLE')
++    def test_sibling_margin(self):
++        l,t,r,b=self.obs[2]['box'];self.obs[2]['contacts']=[[r-2,t,r,t+4]]
++        self.assertEqual(self.verdict(),'CLOSED_READABLE')
++    def test_contact_on_strokes_even_with_identical_raster(self):
++        self.obs[1]['contacts']=[self.obs[1]['box']]
++        with self.assertRaisesRegex(Hold,'CONTACT_ON_INK'):self.verdict()
++    def test_minor_antialias_change(self):
++        im=self.actual[1];p=next((x,y) for y in range(im.height) for x in range(im.width) if 105<im.getpixel((x,y))[0]<185)
++        v=im.getpixel(p)[0]+8;im.putpixel(p,(v,v,v))
++        self.assertEqual(self.verdict(),'CLOSED_READABLE')
++        self.assertEqual(compare(self.ref,self.actual,self.ref,self.obs,self.rows),'CLOSED_READABLE')
++    def test_any_missing_character(self):
++        for i in range(6):
++            with self.subTest(i=i):
++                self.actual[i]=Image.new('RGB',(42,56),'white')
++                with self.assertRaisesRegex(Hold,'MISSING_STROKE|STROKE_SHAPE'):self.verdict()
++                self.actual[i]=self.ref[i].copy()
++    def test_opaque_or_pointer_transparent_cover(self):
++        for color in ['#fff','#181818']:
++            self.actual[3]=Image.new('RGB',(42,56),color)
++            with self.assertRaises(Hold):self.verdict()
++    def test_wrong_glyph_and_missing_punctuation(self):
++        self.actual[2]=self.actual[0].copy()
++        with self.assertRaises(Hold):self.verdict()
++    def test_unstable_frame(self):
++        late=self.actual.copy();late[0]=Image.new('RGB',(42,56),'white')
++        with self.assertRaisesRegex(Hold,'UNSTABLE'):compare(self.ref,self.actual,late,self.obs,self.rows)
++    def test_unknown_layout(self):
++        self.obs[3]['box']=[60,42,74,62]
++        with self.assertRaisesRegex(Hold,'LAYOUT'):self.verdict()
++    def test_crop_api_contract(self):
++        calls=[];anchor=('about:blank',412,823,1.75,1,0,0,'frame','loader')
++        def send(m,p):
++            self.assertEqual(m,'Page.captureScreenshot');self.assertIs(p['captureBeyondViewport'],False)
++            self.assertEqual(p['format'],'png');self.assertEqual(p['fromSurface'],True)
++            self.assertEqual(p['clip']['scale'],1);b=io.BytesIO();self.ref[len(calls)].save(b,'PNG')
++            calls.append(m);return {'data':base64.b64encode(b.getvalue()).decode()}
++        self.assertEqual(len(read_closed(send,lambda:anchor,self.rows)),6)
++        for bad in [anchor[:7]+('',''),('https://staging.hirameki.dev',)+anchor[1:]]:
++            with self.assertRaisesRegex(Hold,'CLOSED_CONTEXT'):read_closed(send,lambda:bad,self.rows)
++        self.assertEqual(len(calls),6)
++    def test_new_loader_during_capture(self):
++        def send(*args):
++            b=io.BytesIO();self.ref[0].save(b,'PNG')
++            return {'data':base64.b64encode(b.getvalue()).decode()}
++        def probe():return ('about:blank',412,823,1.75,1,0,0,'f',next(ids))
++        ids=iter(['l','l','different'])
++        with self.assertRaisesRegex(Hold,'BINDING'):read_closed(send,probe,self.rows)
++    def test_oversize_nonfinite_and_wrong_raster(self):
++        for box in [[0,0,412,823],[0,0,float('nan'),3],[-1,0,4,6]]:
++            with self.assertRaises(Hold):capture_params(box)
++        b=io.BytesIO();Image.new('RGB',(1,1)).save(b,'PNG')
++        with self.assertRaisesRegex(Hold,'PNG_PROFILE'):decode(base64.b64encode(b.getvalue()).decode(),capture_params(self.rows[0]['box'])['clip'])
++if __name__=='__main__': main()
