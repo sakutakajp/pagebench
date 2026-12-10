@@ -40,11 +40,13 @@ AXES_FIRST='diag/sitemap-axes-regexp-182-once-20261210'
 NAV_FIRST='diag/sitemap-axes-regexp-182-nav-once-20261210'
 HISTORY_FIRST='diag/closed-navigation-history-five-once-20261210'
 HISTORY_21='diag/sitemap-axes-regexp-182-history-once-20261210'
-OLD = ('diag/sitemap-axes-regexp-182-two-commits-once-20261210',HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+PAIR_22='diag/sitemap-axes-regexp-182-two-commits-once-20261210'
+OLD = ('diag/sitemap-axes-regexp-182-paint-once-20261210',PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48552727007,"73496d1e5fc64c6ebdc47d40481392beeeb6d62c",22,PAIR_22+"/fixed-"),
     (48550441232,"2ad354d4a674d8571cc719c707bbf657a9a79768",21,HISTORY_21+"/fixed-"),
     (48547267739,"72dbc85359c23bb9e2afac24fdd6483f60db301b",20,HISTORY_FIRST+"/fixed-"),
     (48542004102,"4736e26e56416f220a19e683d9a56fa60651806e",19,NAV_FIRST+"/fixed-"),
@@ -126,7 +128,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==68 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==69 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -150,7 +152,7 @@ def reservation(head):
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -165,9 +167,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==22 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==23 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench committed pair 182 '+note['head'] and
+            and row['display_title']=='Pagebench paint evidence 182 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     start=instant(row['created_at'])
     require(instant(START)<=start<=now and start<note['until'] and
