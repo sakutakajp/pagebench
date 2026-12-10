@@ -9,7 +9,8 @@ import time
 
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent/"review182"),str(Path.cwd()/"tools/sitemap-series")]
-from verdict import ONE,TWO,EXPECTED,observation
+from acceptance import EXPECTED_GATE, accepted
+from verdict import ONE,TWO,EXPECTED,observation,committed_pair
 from local182 import admit_child,create,event
 import native_closed
 from closed_queue_exit import NativeExits
@@ -135,6 +136,7 @@ def run():
             events=[e for e in json.loads(raw)["traceEvents"] if e.get("name")=="navigationStart"]
             require(not self.inline and not self.fulfill and self.permits==self.served and self.anchor(last["url"])==last,"TERMINAL")
             self.result=observation(events,self.record,initial,first,last,base,final)
+            self.result["committedPair"]=committed_pair(self.record,initial,first,last)
             sample=dict(events=events,log=project_documents(self.record),frame=first["frame"],
                         loader=first["loader"],initialLoader=initial["loader"],url=first["url"])
             encoded=canonical(sample)
@@ -177,10 +179,8 @@ def run():
         rows[role]=result
         print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
     head,run_id=event(os.environ)
-    ok=all(rows[k]["classification"]==v and
-           rows[k]["singleDocument"]==(k in ("CONTROL","REPLACE","PUSH")) and
-           rows[k]["secondDocumentRejected"]==(k in ("RELOAD","OTHER_URL")) for k,v in EXPECTED.items())
-    summary=dict(head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED,cases=rows,closed=True,retired=5,passed=ok)
+    ok=all(accepted(k,rows[k]) for k in EXPECTED_GATE)
+    summary=dict(head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
     create(Path(os.environ["RUNNER_TEMP"])/"history-closed-summary.json",summary)
     print("HISTORY_SUMMARY",hashlib.sha256(canonical(summary)).hexdigest(),flush=True)
     require(ok,"CLASSIFICATION")

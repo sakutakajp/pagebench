@@ -17,7 +17,8 @@ PREVIOUS_TREE = '10fb925ba2334eeccb9f1566f31a199679f934c6'
 AXES_TREE = '3edf87022bae94ae45371c8acec750085379e2dc'
 NAV_TREE = 'd1736dc0627151a533b9e76986b12c6855906512'
 DOCUMENT_TREE = 'd6552b275ee4583518cf39bbe53a585b2c7a605a'
-ACTIVE_TREE = '71db611e29a9f90cd5ad195d59e1c4ee2057c49e'
+HISTORY_TREE = '71db611e29a9f90cd5ad195d59e1c4ee2057c49e'
+ACTIVE_TREE = '4064d55643deba7520dc9f0c122f7a364f54a24f'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
 
 
@@ -75,6 +76,8 @@ def activate():
     git('apply','--index','-',data=delta)
     require(git('write-tree')==DOCUMENT_TREE,'DOCUMENT_TREE')
     git('apply','--index','-',data=(HERE/'history-ref.patch').read_bytes())
+    require(git('write-tree')==HISTORY_TREE,'HISTORY_TREE')
+    git('apply','--index','-',data=(HERE/'two-commits-ref.patch').read_bytes())
     source_check(True)
 
 

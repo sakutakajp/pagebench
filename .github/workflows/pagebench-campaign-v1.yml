@@ -1,8 +1,8 @@
 name: Pagebench campaign
-run-name: Pagebench single document 182 ${{ github.sha }}
+run-name: Pagebench committed pair 182 ${{ github.sha }}
 on:
   push:
-    branches: ['diag/sitemap-axes-regexp-182-history-once-20261210/fixed-*']
+    branches: ['diag/sitemap-axes-regexp-182-two-commits-once-20261210/fixed-*']
 permissions: {}
 concurrency:
   group: pagebench-staging-sitemap-series
@@ -12,11 +12,11 @@ jobs:
     if: >-
       github.repository_id == '1461221435' && github.event.repository.id == 1461221435 &&
       github.event_name == 'push' && github.event.sender.id == 316584704 &&
-      github.ref == format('refs/heads/diag/sitemap-axes-regexp-182-history-once-20261210/fixed-{0}', github.sha) &&
+      github.ref == format('refs/heads/diag/sitemap-axes-regexp-182-two-commits-once-20261210/fixed-{0}', github.sha) &&
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 21 && github.run_attempt == 1
+      github.run_number == 22 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:

@@ -71,3 +71,37 @@ def observation(events,log,initial,first,last,base,end):
     try: actual=classify(events,log,initial,first,last,base,end)
     except Hold as fault:actual="HOLD_"+str(fault)
     return {"classification":actual,"evidence":facts}
+
+
+def committed_pair(log, initial, first, last):
+    """Prove two completed top-level documents from their actual network/commit events."""
+    if not (initial["frame"] == first["frame"] == last["frame"] and initial["url"] == "about:blank"
+            and first["url"] == ONE and last["url"] in (ONE,TWO) and
+            all(isinstance(a["loader"],str) and a["loader"] for a in (initial,first,last)) and
+            len({a["loader"] for a in (initial,first,last)}) == 3):
+        return None
+    rows = [(m,p) for m,p in log if m in ("Page.frameNavigated","Network.loadingFinished","Network.loadingFailed",
+            "Page.navigatedWithinDocument") or
+            (m in ("Network.requestWillBeSent","Network.responseReceived") and p.get("type")=="Document")]
+    if len(rows) != 8:
+        return None
+    ids = set()
+    for offset, anchor in ((0,first), (4,last)):
+        group = rows[offset:offset+4]
+        if [m for m,p in group[:2]] != ["Network.requestWillBeSent","Network.responseReceived"] or {
+                m for m,p in group[2:]} != {"Page.frameNavigated","Network.loadingFinished"}:
+            return None
+        request, reply = group[0][1], group[1][1]
+        commit = dict(group)["Page.frameNavigated"].get("frame",{})
+        rid = request.get("requestId")
+        if not (isinstance(rid,str) and rid and rid not in ids and "redirectResponse" not in request and
+                request.get("request",{}).get("method")=="GET" and
+                request["request"].get("url")==reply.get("response",{}).get("url")==commit.get("url")==anchor["url"] and
+                reply["response"].get("status")==200 and reply["response"].get("mimeType")=="text/html" and
+                reply.get("requestId")==rid==dict(group)["Network.loadingFinished"].get("requestId") and
+                request.get("frameId")==reply.get("frameId")==commit.get("id")==anchor["frame"] and
+                "parentId" not in commit and
+                request.get("loaderId")==reply.get("loaderId")==commit.get("loaderId")==anchor["loader"]):
+            return None
+        ids.add(rid)
+    return "TWO_COMMITS_SAME_URL" if first["url"]==last["url"] else "TWO_COMMITS_OTHER_URL"

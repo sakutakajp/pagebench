@@ -13,20 +13,17 @@ from local182 import control_checkout, create, event, note_path
 from source import source_check
 
 
+sys.path.insert(0,str(HERE.parent/"history-closed"))
+from acceptance import EXPECTED_GATE, accepted
+
+
 def history_proof(history,head,run):
-    expected={"CONTROL":"UNCHANGED","REPLACE":"SAME_REPLACE","PUSH":"SAME_PUSH",
-              "RELOAD":"NEW_SAME_URL","OTHER_URL":"NEW_OTHER_URL"}
+    expected=EXPECTED_GATE
     require(history.get("head")==head and history.get("run")==run and history.get("attempt")==1 and
             history.get("passed") is True and history.get("closed") is True and history.get("sandboxProbe") is True
             and history.get("retired")==5 and history.get("expected")==expected and
             set(history.get("cases",{}))==set(expected),"HISTORY_PROOF")
-    for name,label in expected.items():
-        row=history["cases"][name]
-        same=name in ("CONTROL","REPLACE","PUSH")
-        retirement=row.get("retirement",{})
-        require(row.get("classification")==label and row.get("singleDocument") is same and
-                row.get("secondDocumentRejected") is (not same) and retirement.get("unitExit")=="CLEAN" and
-                retirement.get("unitCollected") is True and retirement.get("rootRemoved") is True,"HISTORY_PROOF")
+    require(all(accepted(name,history["cases"][name]) for name in expected),"HISTORY_PROOF")
 
 
 def stage(api,env,mode,now):
