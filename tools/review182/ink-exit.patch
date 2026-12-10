@@ -1,0 +1,53 @@
+diff --git a/tools/page-capability/run.py b/tools/page-capability/run.py
+index 1e670dc104b153262669f22a0660f44f75eff055..0017058eaea05e3c4b8bf20ad70bfbb2282abfb4 100644
+--- a/tools/page-capability/run.py
++++ b/tools/page-capability/run.py
+@@ -279,7 +279,9 @@ def exercise(r):
+             raise Stop("MANIFEST_PACK_INVALID") from None
+         r["phase"]="SYSTEM_SERVICE"
+         with sentinels():
+-            p=subprocess.Popen(unit_args(root),env=ENV,cwd="/",close_fds=True,stdin=subprocess.PIPE,
++            watch=r.get("_inkExit")
++            args=unit_args(root)
++            p=subprocess.Popen(watch.client_args(args) if watch else args,env=ENV,cwd="/",close_fds=True,stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+             try:
+                 w=Wire(p,r,known)
+@@ -290,6 +292,7 @@ def exercise(r):
+                     label=outcome.removeprefix(b"PB1 ").decode("ascii")
+                     raise Stop(label if label in FIXED else "UNIT_OR_BROWSER_EXIT")
+                 manager_proof(root)
++                if watch:watch.bind_observer(p)
+                 p.stdin.write(b"G")
+                 p.stdin.flush()
+                 r["inside_boundary"]=True
+@@ -301,7 +304,15 @@ def exercise(r):
+             finally:
+                 p.stdin.close()
+                 try:
+-                    rc=p.wait(timeout=65)
++                    if watch:watch.data['waitStartMs']=watch.ms()
++                    try:
++                        rc=p.wait(timeout=65)
++                        if watch:watch.data['waitStatus']=rc
++                    except subprocess.TimeoutExpired:
++                        if watch:watch.data['waitTimedOut']=True
++                        raise
++                    finally:
++                        if watch:watch.data['waitEndMs']=watch.ms()
+                     r["unit_exit"] = {0:"CLEAN",1:"FAILURE",203:"EXEC",210:"CHROOT",216:"GROUP",
+                                       217:"USER",225:"NETWORK",226:"NAMESPACE",
+                                       228:"SECCOMP"}.get(rc,"OTHER")
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 0123bb6a478b7600786e61584d036699b722226b..07542d2ca2ad9912359cc5ac1ba5ccfc29b5ff6c 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-queue-final-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/closed-ink-exit-once-20261210/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child

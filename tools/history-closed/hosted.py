@@ -1,31 +1,26 @@
-"""Five fresh, collected private-root Chrome services. The HTTP source is memory only."""
+"""One isolated INK fixture, a single signed Chrome, and a memory-only document."""
 import base64
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import time
 
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent/"review182"),str(Path.cwd()/"tools/sitemap-series")]
-from acceptance import EXPECTED_GATE, accepted, CURRENT, current_accepted
+from acceptance import CURRENT
 from independent.current import CurrentCrop, capture_current
-from verdict import ONE,TWO,EXPECTED,observation,committed_pair
-from local182 import admit_child,create,event
+from verdict import ONE
+from local182 import admit_child
 import native_closed
-from closed_queue_exit import NativeExits
-from navigation_evidence import project_documents
+from ink_exit import Watch, accepted_exit
 from retire import Probe
 from protocol import Wire,SANDBOX
 from runtime import Stop
 from signed_runtime import configure
 from authority import require
 from shutdown import unique,nonfinite
-from policy import canonical
-import hashlib
 
-HTML=b'<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; base-uri \'none\'; form-action \'none\'"><link rel="icon" href="data:,"><main>Fixture</main></html>'
 OBS={"Network.requestWillBeSent","Network.responseReceived","Network.loadingFinished","Page.navigatedWithinDocument","Page.frameStartedNavigating","Page.frameNavigated"}
 def rendered_fixture(role):
     # No scripts, remote styles, images or form data. The white overlay preserves DOM geometry.
@@ -43,26 +38,12 @@ def run():
     service=producer.service;service.HERE=Path.cwd()/"tools/sitemap-series"
     cmd=['node','--input-type=module','-e','import {profile} from "./tools/sitemap-series/runtime/independent-speed.mjs";console.log(JSON.stringify(profile.categories))']
     categories=json.loads(subprocess.check_output(cmd,timeout=20))
-    rows={}
-    exits=NativeExits()
+    role='INK'
+    watch=Watch()
     class Lab(CurrentCrop,Probe):
         current_fixture=False
 
-        def call(self,method,params=None,session=None):
-            reply=super().call(method,params,session)
-            if method=="Page.captureScreenshot" and self.current_fixture and role=="MOVE":
-                self.visit(TWO)
-            return reply
-
         testing=False
-        def history(self):
-            require(self.testing and self.owner.granted and not self.owner.closing and self.source is None,"HISTORY_OWNER")
-            cmd=Wire.send(self,"Page.getNavigationHistory",{},self.session)
-            value=None
-            while value is None:value=self.pump(cmd,self.session)
-            require(len(value["entries"])<=5,"HISTORY_LIMIT")
-            return value
-
         def anchor(self,url):
             f,l=self.frame_read(url)
             self.owner.prove(self.call,url)
@@ -90,7 +71,7 @@ def run():
                 self.seen_handles.add(p["requestId"]);self.served.append(request["url"])
                 params=dict(requestId=p["requestId"],responseCode=200,responseHeaders=[
                     dict(name="Content-Type",value="text/html; charset=utf-8"),dict(name="Cache-Control",value="no-store")],
-                    body=base64.b64encode(rendered_fixture(role) if self.current_fixture else HTML).decode())
+                    body=base64.b64encode(rendered_fixture(role)).decode())
                 self.fulfill.add(self.send("Fetch.fulfillRequest",params,self.session));return
             if m=="Network.requestWillBeSent" and p.get("request",{}).get("url")=="data:,":
                 require(p["frameId"]==self.frame_key and p["type"] in ("Other","Image")
@@ -114,39 +95,32 @@ def run():
                 raise Stop("NETWORK_SCOPE")
 
         def visit(self,url,reload=False):
+            require(url==ONE and not reload and not self.permits,"INK_ONLY")
             self.navigation=url;self.owner.urls.add(url);self.permits.append(url)
-            require(url in (ONE,TWO) and self.testing and self.owner.granted and not self.owner.closing
-                    and not self.source and len(self.permits)<=2,"DOCUMENT_SCOPE")
-            if reload:
-                require(self.permits==[ONE,ONE] and self.frame_read(ONE)[0]==self.frame_key,"RELOAD_SCOPE")
-                cmd=Wire.send(self,"Page.reload",{},self.session)
-            else:cmd=Wire.send(self,"Page.navigate",{"url":url},self.session)
+            require(self.testing and self.owner.granted and not self.owner.closing and not self.source,"DOCUMENT_SCOPE")
+            cmd=Wire.send(self,"Page.navigate",{"url":url},self.session)
             value=None
             while value is None:value=self.pump(cmd,self.session)
-            require(value=={} if reload else value.get("frameId")==self.frame_key and value.get("loaderId") and not value.get("errorText"),"NAV_ACK")
+            require(value.get("frameId")==self.frame_key and value.get("loaderId") and not value.get("errorText"),"NAV_ACK")
             count=len(self.permits)
             while (len(self.served)!=count or self.fulfill or sum(m=="Page.frameNavigated" for m,p in self.record)!=count
                    or sum(m=="Network.loadingFinished" for m,p in self.record)!=count):self.pump()
-            if self.current_fixture:self.until("document.readyState==='complete' && document.querySelectorAll('main label').length===4")
-            else:self.until("document.readyState==='complete' && document.querySelector('main')?.textContent==='Fixture'")
+            self.until("document.readyState==='complete' && document.querySelectorAll('main label').length===4")
             return self.anchor(url)
 
         def exercise(self):
-            self.bind();self.testing=True
+            self.bind()
+            self.navigate("chrome://sandbox/");self.until(SANDBOX)
+            require(self.frame_read("chrome://sandbox/")==(self.frame_key,self.loader),"FRAME")
+            self.owner.prove(self.call,"chrome://sandbox/");self.r["renderer_sandbox"]=True
+            self.testing=True
             self.inline=set();self.fulfill=set();self.seen_handles=set();self.served=[];self.permits=[];self.record=[]
             self.current_fixture=role in CURRENT
             if self.current_fixture:
                 self.call("Emulation.setDeviceMetricsOverride",dict(width=412,height=823,deviceScaleFactor=1.75,mobile=True),self.session)
-            initial=self.anchor("about:blank");base=self.history()
+            self.anchor("chrome://sandbox/")
             self.call("Tracing.start",dict(categories=",".join(categories),transferMode="ReturnAsStream",options="sampling-frequency=10000"),self.session)
             first=self.visit(ONE)
-            if role in ("REPLACE","PUSH"):
-                expr={"REPLACE":"history.replaceState(null,'',location.href);true","PUSH":"history.pushState(null,'',location.href);true"}[role]
-                require(self.evaluate(expr) is True,"ACTION")
-                while not any(m=="Page.navigatedWithinDocument" for m,p in self.record):self.pump()
-            if role in ("RELOAD","OTHER_URL"):last=self.visit(ONE if role=="RELOAD" else TWO,role=="RELOAD")
-            else:last=self.anchor(ONE)
-            final=self.history()
             self.call("Tracing.end",session=self.session)
             while not self.stream:self.pump()
             raw=bytearray()
@@ -165,77 +139,43 @@ def run():
                     if str(err) not in CURRENT.values():raise
                     label=str(err)
                 require(label==CURRENT[role],"CURRENT_EXPECTATION")
-                require(len(self.served)==(2 if role=="MOVE" else 1) and self.permits==self.served
+                require(len(self.served)==1 and self.permits==self.served
                         and not self.fulfill and not self.inline, "CURRENT_TERMINAL")
-                if role=="MOVE":
-                    moved=self.anchor(TWO)
-                    require(moved["frame"]==first["frame"] and moved["loader"]!=first["loader"],"CURRENT_MOVE")
                 self.result={"label":label}
                 self.finish()
                 return
-            events=[e for e in json.loads(raw)["traceEvents"] if e.get("name")=="navigationStart"]
-            require(not self.inline and not self.fulfill and self.permits==self.served and self.anchor(last["url"])==last,"TERMINAL")
-            self.result=observation(events,self.record,initial,first,last,base,final)
-            self.result["committedPair"]=committed_pair(self.record,initial,first,last)
-            sample=dict(events=events,log=project_documents(self.record),frame=first["frame"],
-                        loader=first["loader"],initialLoader=initial["loader"],url=first["url"])
-            encoded=canonical(sample)
-            require(len(encoded)<=262144,"HISTORY_LIMIT")
-            checker=Path.cwd()/"tools/sitemap-series/independent/closed-navigation.mjs"
-            checked=subprocess.run(["node",str(checker)],input=encoded,stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL,timeout=10,close_fds=True)
-            code=checked.stdout.decode("ascii") if len(checked.stdout)<=40 else ""
-            self.result["singleDocument"]=(checked.returncode==0 and code in
-                ("TARGET_ONLY","BOUND_INITIAL_BLANK","BOUND_SINGLE_DOCUMENT_CDP"))
-            self.result["secondDocumentRejected"]=(checked.returncode==1 and code=="NAV_EXTRA_DOCUMENT")
-            print("HISTORY_PROVISIONAL",role,json.dumps(self.result,separators=(",",":")),flush=True)
-            self.finish()
-
         def finish(self):
             self.testing=False;self.current_fixture=False;self.loader=None;self.load=False
             self.navigate("chrome://sandbox/");self.until(SANDBOX)
             require(self.frame_read("chrome://sandbox/")==(self.frame_key,self.loader),"FRAME")
             self.owner.prove(self.call,"chrome://sandbox/");self.r["renderer_sandbox"]=True
+            watch.start()
             self.owner.closing=True;self.call("Browser.close");self.r["clean_protocol"]=True
 
-    probe=service.receipt();service.Wire=Probe
-    service.exercise(probe)
-    require(probe["renderer_sandbox"] and probe["unit_exit"]=="CLEAN" and probe["unit_collected"] and
-            probe["root_removed"] and probe["clean_protocol"] and probe["shutdown"]["eof"],"SANDBOX_PROBE")
-    print("HISTORY_SANDBOX CLEAN",flush=True)
-    current_rows={}
-    for role in (*EXPECTED,*CURRENT):
-        capture=[];row=service.receipt()
-        def factory(*args):
-            w=Lab(*args);capture.append(w);return w
-        service.Wire=factory
-        try:exits.exercise(role,service,row)
-        finally:
-            facts=exits.records.get(role,{})
-            print("HISTORY_EXIT",role,json.dumps({k:facts.get(k) for k in
-                  ("observation","result","mainCode","mainStatus","waitCode","waitStatus","closeAck","closeEof")}),flush=True)
-            print("HISTORY_RETIRE",role,row.get("unit_exit"),row.get("unit_collected"),row.get("root_removed"),flush=True)
-        require(len(capture)==1 and row["binary"]==producer.BINARY and row["chrome"]=="Chrome/158.0.8127.107" and
-                all(row[k] is True for k in ("inside_boundary","page_bound","renderer_sandbox","clean_protocol","unit_collected","root_removed"))
-                and row["unit_exit"]=="CLEAN" and all(row["shutdown"][k] is True for k in ("disposeAck","contextsEmpty","inventoryEmpty","rootSelf","ack","eof")),"CLEANUP")
-        result=capture[0].result
-        if role in CURRENT:
-            current_rows[role]=dict(label=result["label"],collected=True)
-            print("CURRENT_CASE",role,result["label"],"COLLECTED",flush=True)
-            continue
-        result["retirement"]={"unitExit":row["unit_exit"],"unitCollected":row["unit_collected"],"rootRemoved":row["root_removed"]}
-        rows[role]=result
-        print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
-    head,run_id=event(os.environ)
-    ok=all(accepted(k,rows[k]) for k in EXPECTED_GATE)
-    ok=ok and current_accepted(current_rows)
-    summary=dict(current=current_rows,head=head,run=run_id,attempt=1,sandboxProbe=True,expected=EXPECTED_GATE,cases=rows,closed=True,retired=5,passed=ok)
-    create(Path(os.environ["RUNNER_TEMP"])/"history-closed-summary.json",summary)
-    print("HISTORY_SUMMARY",hashlib.sha256(canonical(summary)).hexdigest(),flush=True)
-    require(ok,"CLASSIFICATION")
+    row=service.receipt()
+    row['_inkExit']=watch
+    capture=[]
+    def factory(*args):
+        item=Lab(*args);capture.append(item);return item
+    service.Wire=factory
+    try:
+        service.exercise(row)
+    finally:
+        facts=watch.end()
+        shutdown=row.get('shutdown') or {}
+        facts.update(unitExit=row['unit_exit'],unitCollected=row['unit_collected'],rootRemoved=row['root_removed'],
+            closeAck=shutdown.get('ack'),closeEof=shutdown.get('eof'),serviceStderr='DEV_NULL',
+            ink=len(capture)==1 and getattr(capture[0],'result',None)=={'label':'CURRENT_INK'})
+        print('INK_EXIT',json.dumps(facts,separators=(',',':')),flush=True)
+    require(len(capture)==1 and row['binary']==producer.BINARY and row['chrome']=='Chrome/158.0.8127.107' and
+            all(row[k] is True for k in ('inside_boundary','page_bound','renderer_sandbox','clean_protocol','unit_collected','root_removed'))
+            and row['unit_exit']=='CLEAN' and all(shutdown.get(k) is True for k in ('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof')),'CLEANUP')
+    require(accepted_exit(facts),'EXIT_UNCONFIRMED')
+    print('INK_PASS CLOSED_COLLECTED',flush=True)
+
 if __name__=="__main__":
     try:run()
     except Exception as err:
         s=str(err)
-        print("HISTORY_STOP",s if s.isascii() and s.isupper() and s.replace("_","").isalnum() and len(s)<40 else "RUNTIME",flush=True)
+        print("INK_STOP",s if s.isascii() and s.isupper() and s.replace("_","").isalnum() and len(s)<40 else "RUNTIME",flush=True)
         sys.exit(1)

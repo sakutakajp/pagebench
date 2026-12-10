@@ -43,11 +43,13 @@ HISTORY_21='diag/sitemap-axes-regexp-182-history-once-20261210'
 PAIR_22='diag/sitemap-axes-regexp-182-two-commits-once-20261210'
 PAINT_23='diag/sitemap-axes-regexp-182-paint-once-20261210'
 CURRENT_24='diag/sitemap-axes-regexp-182-current-once-20261210'
-OLD = ('diag/sitemap-axes-regexp-182-queue-final-once-20261210',CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+QUEUE_25='diag/sitemap-axes-regexp-182-queue-final-once-20261210'
+OLD = ('diag/closed-ink-exit-once-20261210',QUEUE_25,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (48562238455,"00d59d43885cc928864a4b78b4879b5c0517ce88",25,QUEUE_25+"/fixed-"),
     (48559177180,"92ed358ca8a6971dc53298d374fc57526a81d3a3",24,CURRENT_24+"/fixed-"),
     (48555571016,"cbea4b5258d47b276843f2a795c873e196ac7062",23,PAINT_23+"/fixed-"),
     (48552727007,"73496d1e5fc64c6ebdc47d40481392beeeb6d62c",22,PAIR_22+"/fixed-"),
@@ -132,7 +134,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==71 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==72 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -152,11 +154,11 @@ def allocation(api, run=None):
 def reservation(head):
     require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
-                page=182,resultSeries='PAGEBENCH_INDEPENDENT_AXES_V1',url='https://staging.hirameki.dev/ja/regexp/',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+                case='INK',budgetBefore=228,maxStarts=1,resultSeries='PAGEBENCH_CLOSED_INK_EXIT',url='https://timeline.invalid/one',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],QUEUE_25,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -171,9 +173,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==25 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==26 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench queue final 182 '+note['head'] and
+            and row['display_title']=='Pagebench closed INK exit '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     start=instant(row['created_at'])
     require(instant(START)<=start<=now and start<note['until'] and
