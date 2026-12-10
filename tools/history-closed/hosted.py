@@ -31,9 +31,10 @@ def rendered_fixture(role):
     # No scripts, remote styles, images or form data. The white overlay preserves DOM geometry.
     white='<aside style="position:fixed;inset:0;background:white;pointer-events:none"></aside>' if role=="WHITE" else ""
     error=' data-nuxt-error' if role=="ERROR" else ""
+    heading="500 Internal Server Error" if role=="ERROR" else "表示試験"
     return ("""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-    <link rel="icon" href="data:,"><main"""+error+"""><h1>表示試験</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
+    <link rel="icon" href="data:,"><main"""+error+"""><h1>"""+heading+"""</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
     <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文</p></div></div></main>"""+white+"</html>").encode()
 
 def run():
