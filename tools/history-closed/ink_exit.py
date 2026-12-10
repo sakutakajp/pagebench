@@ -16,7 +16,7 @@ def client_args(args):
         raise ValueError('CLIENT_ARGS')
     # Only the launcher logs informational and error messages to the journal. Its FD 2
     # stays /dev/null and the Chrome execve environment is still the fixed environment.
-    return [*args[:3],'SYSTEMD_LOG_TARGET=journal',*args[3:5],*args[6:]]
+    return [*args[:2],'SYSTEMD_LOG_TARGET=journal',*args[2:5],*args[6:]]
 
 def query(root,invocation):
     p=subprocess.run(['/usr/bin/systemctl','--system','--no-pager','show','--all','--property='+','.join(FIELDS),UNIT],

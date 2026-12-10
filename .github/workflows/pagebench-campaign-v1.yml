@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 26 && github.run_attempt == 1
+      github.run_number == 27 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:

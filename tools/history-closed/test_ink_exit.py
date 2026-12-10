@@ -19,6 +19,8 @@ class ExitTests(unittest.TestCase):
         argv=['/usr/bin/sudo','-n','--','/usr/bin/systemd-run','--system','--quiet','--pipe','--wait','--collect','--unit='+UNIT,'--property=PrivateNetwork=yes','/canary','--chrome']
         got=client_args(argv)
         self.assertEqual([x for x in got if x!='SYSTEMD_LOG_TARGET=journal'],[x for x in argv if x!='--quiet'])
+        self.assertEqual(got[:5],['/usr/bin/sudo','-n','SYSTEMD_LOG_TARGET=journal','--','/usr/bin/systemd-run'])
+        self.assertEqual(got[got.index('--')+1:],[x for x in argv[3:] if x!='--quiet'])
         with self.assertRaises(ValueError):client_args(argv[:-1])
     def test_manager(self):
         for kv,want in [({},'INACTIVE_SUCCESS_ZERO'),({'LoadState':'not-found'},'COLLECTED'),({'InvocationID':'f'*32},'UNBOUND'),({'RootDirectory':'/tmp/other'},'UNBOUND'),({'Result':'timeout'},'UNIT_TIMEOUT'),({'ExecMainStatus':'1'},'FINAL_FAILURE'),({'ActiveState':'deactivating'},'MAIN_ZERO')]:
