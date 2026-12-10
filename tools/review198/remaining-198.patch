@@ -1,0 +1,363 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index 7d02d07..79d1f7d 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,10 +11,10 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='f515f419be3508b73b92e8bd349b93270802a0cb92bbabf340e9f244888943fb';
++const entryHash='4161ec899b652a8f1cd9dceb1255fdd4c6bcf8608e100fe607ca76aafe984da5';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==198 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index a00180c..728b7b3 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(182,)
++SELECTION=(198,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+@@ -84,10 +84,10 @@ def refused_style(raw):
+ 
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-regexp-182-observed-once-20261209/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-ja-remaining-198-once-20261210/fixed-'):
+         import sys
+-        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+-        from local182 import admit_child
++        sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review198'))
++        from local198 import admit_child
+         service.admission = admit_child
+         return
+     def admission():
+diff --git a/tools/sitemap-series/html.mjs b/tools/sitemap-series/html.mjs
+index 8c4bbe4..0557a1f 100644
+--- a/tools/sitemap-series/html.mjs
++++ b/tools/sitemap-series/html.mjs
+@@ -65,7 +65,7 @@ export function renderProof(page,html,dom,platformFonts) {
+   const calculator = {166:'DISCOUNT_1000_AT_0',170:'PERCENTAGE_1000_AT_0'}[page.index];
+   need(dom.calculator === calculator,'RENDER_WITNESS');
+   if (calculator) proof.calculator = calculator;
+-  const tool = {182:'REGEXP_INITIAL_TWO_MATCHES',194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
++  const tool = {198:'REMAINING_198_INITIAL',182:'REGEXP_INITIAL_TWO_MATCHES',194:'PASSWORD_INITIAL_GENERATED',181:'DICE_INITIAL_ONE'}[page.index];
+   need(dom.tool===tool,'RENDER_WITNESS');
+   if (tool) proof.tool=tool;
+   return proof;
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index 69aec15..9c8c8a7 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -8,6 +8,6 @@ try {
+   const input=JSON.parse(Buffer.concat(parts));const result=await audit(input,page);
+   process.stdout.write(JSON.stringify(result));
+ } catch(e) {
+-  const safe=['HTML_LOCALE','HTML_HEADING','HTML_CANONICAL','DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','RENDER_GLYPHS','RENDER_WITNESS','TRACE_BIND','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC','LH_TRACE'];
++  const safe=['NAV_PAINT','NAV_CONTRAST','NAV_SOURCE','FIELD_COVER','FIELD_GEOMETRY','FINAL_FRAME','HTML_LOCALE','HTML_HEADING','HTML_CANONICAL','DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','RENDER_GLYPHS','RENDER_WITNESS','TRACE_BIND','LH_FRAME','LH_ENGINE','LH_REPORT','LH_METRIC','LH_TRACE'];
+   process.stdout.write(JSON.stringify({fault:safe.includes(e.message)?e.message:'AUDIT_INPUT'}));process.exitCode=1;
+ }
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 2f6efa9..f041b7b 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -126,18 +126,23 @@ class ColdPage(DisposeNotice,RumEvents,CountedRetirement,ModulePage,CountedLocal
+         while (answer:=self.pump(cmd,self.session)) is None:pass
+         ctx=answer.get('executionContextId');require(type(ctx) is int and ctx>0,'FRAME')
+         script=(HERE/'witness.mjs').read_text().split('export function readExistingHeading()',1)[1]
+-        v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':'(function()'+script+')()','timeout':2000,
++        expression='(function()'+script+')()'
++        if INDEX==198:
++            expression=subprocess.check_output([shutil.which('node'),str(HERE/'remaining198.mjs'),'--expression'],
++                env={'PATH':'/usr/bin:/bin','LANG':'C'},cwd='/',stderr=subprocess.DEVNULL,timeout=10,text=True)
++            require(0<len(expression)<=64000,'RENDER_WITNESS')
++        v=self.call('Runtime.evaluate',{'contextId':ctx,'expression':expression,'timeout':2000,
+             'returnByValue':True,'allowUnsafeEvalBlockedByCSP':False},self.session)
+-        if INDEX==182:
+-            from regexp_observation import observed
+-            self.r['regexpObservation']=observed(v,DOC)
++        if INDEX==198:
++            from remaining_observation import observed
++            self.r['remainingObservation']=observed(v,DOC)
+         require('exceptionDetails' not in v,'RENDER_WITNESS')
+         self.presentation=v.get('result',{}).get('value',{})
+         require(self.presentation.get('state')=='READ' and self.presentation.get('documentURL')==DOC,'RENDER_WITNESS')
+         root=self.call('DOM.getDocument',{'depth':0},self.session)['root']['nodeId']
+         node=self.call('DOM.querySelector',{'nodeId':root,'selector':'h1'},self.session)['nodeId']
+-        if INDEX==182 and not (type(node) is int and node>0):
+-            self.r['regexpObservation']='HEADING_NODE'
++        if INDEX==198 and not (type(node) is int and node>0):
++            self.r['remainingObservation']='HEADING_NODE'
+         require(type(node) is int and node>0,'RENDER_WITNESS')
+         self.heading_glyphs=self.call('CSS.getPlatformFontsForNode',{'nodeId':node},self.session)['fonts']
+         require(isinstance(self.heading_glyphs,list) and 0<len(self.heading_glyphs)<=32 and
+diff --git a/tools/sitemap-series/presentation.mjs b/tools/sitemap-series/presentation.mjs
+index f57da7a..3b17152 100644
+--- a/tools/sitemap-series/presentation.mjs
++++ b/tools/sitemap-series/presentation.mjs
+@@ -1,3 +1,4 @@
++import {verify198} from './remaining198.mjs';
+ import {directoryProof} from './directory.mjs';
+ import {createHash} from 'node:crypto';
+ import {documentFor} from './target.mjs';
+@@ -32,6 +33,7 @@ export function verifyPresentation(input, page) {
+       checkMathLogoMime(page,classified,op.mime);
+     }
+   }
++  if(page.index===198)verify198(input,page);
+   const h=htmlProof(page,bytes);
+   const proof=renderProof(page,h,input.existingDocument,input.headingGlyphs);
+   const directory=directoryProof(page,bytes,input.existingDocument.directory,input);
+diff --git a/tools/sitemap-series/remaining198.mjs b/tools/sitemap-series/remaining198.mjs
+new file mode 100644
+index 0000000..87dca12
+--- /dev/null
++++ b/tools/sitemap-series/remaining198.mjs
+@@ -0,0 +1,53 @@
++// The same sealed DOM read and existing final trace frame as the ordinary-document gate.
++import {pathToFileURL} from 'node:url';
++import {readExistingHeading} from './witness.mjs';
++import {selectPage,documentFor} from './target.mjs';
++import {matchDocument,physicalViewport} from '../navigation-performance/witness.mjs';
++import {specFor,controlsFor,fieldPatch,verifyLimit,readOrdinary,verifyOrdinary} from '../navigation-performance/ordinary-document.mjs';
++import {verifySource} from '../navigation-performance/source.mjs';
++import {checkPaint} from '../navigation-performance/profile.mjs';
++
++const documentURL='https://staging.hirameki.dev/ja/text-length/remaining-characters/';
++const marker='REMAINING_198_INITIAL';
++export function spec(page){
++  if(page.index!==198 || documentFor(page)!==documentURL)throw Error('TARGET_198');
++  return specFor(page,documentFor);
++}
++function read198(win,details){
++  if(win.document.URL!==details.url || win.location.href!==details.url)return {state:'TOOL',reason:'DOCUMENT_BINDING'};
++  const heading=readExistingHeading();
++  if(heading.state!=='READ')return heading;
++  try {
++    const reading=readOrdinary(win,details,matchDocument,physicalViewport);
++    if(reading.state!=='READ')throw Error('NAV_DOCUMENT');
++    // Include the number field in the same overlap, hit-test and final-frame checks.
++    const {nodes,limit}=controlsFor(matchDocument(win.document,details),details);
++    const limitCrops=physicalViewport(win,{...nodes,area:limit});
++    reading.view.crops.push(limitCrops.at(-1));
++    return {...heading,tool:'REMAINING_198_INITIAL',remainingView:reading};
++  }catch(e){return {state:'TOOL',reason:e.message};}
++}
++function replaceOnce(fn,before,after){
++  const code=String(fn);
++  if(code.split(before).length!==2)throw Error('DISPLAY_SOURCE');
++  return code.replace(before,after);
++}
++export function expression(page){
++  const ordinary=replaceOnce(readOrdinary,'catch {return {state:\'REJECT\'};}','catch (e) {throw e;}');
++  const viewport=replaceOnce(physicalViewport,'if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) fail();',
++    `if (e !== b.el && !e.contains(b.el) && overlaps(rect,b.rect)) {
++       throw Error(e.closest('[aria-live="assertive"]') ? 'LIVE_REGION_BOX_OVERLAP' : 'OTHER_BOX_OVERLAP');
++     }`);
++  return '(()=>{'+[matchDocument,controlsFor,fieldPatch,verifyLimit,ordinary,viewport,readExistingHeading,read198].join('\n')+
++    '\nreturn read198(window,'+JSON.stringify(spec(page))+');})()';
++}
++export function verify198(input,page){
++  const details=spec(page),dom=input.existingDocument;
++  if(dom.tool!==marker)throw Error('RENDER_WITNESS');
++  verifySource(Buffer.from(input.originalHTML,'base64'),details,input.operations);
++  verifyOrdinary(input.trace,input.frame,input.loader,details,dom.remainingView,checkPaint);
++}
++if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
++  if(process.argv.length!==3 || process.argv[2]!=='--expression')throw Error('ARGS');
++  process.stdout.write(expression(selectPage(198)));
++}
+diff --git a/tools/sitemap-series/remaining_observation.py b/tools/sitemap-series/remaining_observation.py
+new file mode 100644
+index 0000000..a180edd
+--- /dev/null
++++ b/tools/sitemap-series/remaining_observation.py
+@@ -0,0 +1,40 @@
++"""Enum-only diagnostics. Values never authorize or retry a measurement."""
++TOOL_CODES = frozenset('NAV_DOCUMENT DOCUMENT PANEL LIMIT NAV_VIEWPORT LIVE_REGION_BOX_OVERLAP OTHER_BOX_OVERLAP FIELD_BOUNDS DOCUMENT_BINDING'.split())
++HEADING = {'COUNT': 'HEADING_COUNT', 'INVISIBLE': 'HEADING_HIDDEN', 'FONT_STATE': 'FONT_STATE',
++           'TEXT_BOUND': 'HEADING_TEXT'}
++PUBLIC = TOOL_CODES | set(HEADING.values()) | {'EVALUATION_EXCEPTION', 'DOCUMENT_BINDING',
++                                                'HEADING_NODE', 'DOM_READ_MATCHED_URL', 'UNOBSERVED'}
++
++
++def fixed(value, allowed):
++    return value if type(value) is str and value in allowed else 'UNOBSERVED'
++
++
++def observed(reply, document):
++    if not isinstance(reply,dict):
++        return 'UNOBSERVED'
++    if 'exceptionDetails' in reply:
++        return 'EVALUATION_EXCEPTION'
++    remote = reply.get('result')
++    dom = remote.get('value') if isinstance(remote,dict) else None
++    if not isinstance(dom,dict):
++        return 'UNOBSERVED'
++    state = dom.get('state')
++    if state == 'TOOL':
++        return fixed(dom.get('reason'),TOOL_CODES)
++    if state == 'READ':
++        return 'DOM_READ_MATCHED_URL' if dom.get('documentURL')==document else 'DOCUMENT_BINDING'
++    return HEADING.get(state,'UNOBSERVED') if type(state) is str else 'UNOBSERVED'
++
++
++def failure_detail(index, label, row):
++    if index==198 and label=='RENDER_WITNESS':
++        return {'remainingObservation':fixed(row.get('remainingObservation'),PUBLIC)}
++    return {}
++
++
++def take_public(index, receipt):
++    value = receipt.pop('remainingObservation',None)
++    if receipt.get('state')=='FAILED':
++        return failure_detail(index,receipt.get('first'),{'remainingObservation':value})
++    return {}
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index e536aad..17265f5 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{198:{'tool':'REMAINING_198_INITIAL'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/review/198-witness.test.mjs b/tools/sitemap-series/review/198-witness.test.mjs
+new file mode 100644
+index 0000000..6ecb7e3
+--- /dev/null
++++ b/tools/sitemap-series/review/198-witness.test.mjs
+@@ -0,0 +1,79 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {runInNewContext} from 'node:vm';
++import {expression,spec,verify198} from '../remaining198.mjs';
++import {selectPage} from '../target.mjs';
++import {fixture} from '../../navigation-performance/ordinary-document.mjs';
++import {verifySource} from '../../navigation-performance/source.mjs';
++
++const page=selectPage(198),details=spec(page),code=expression(page);
++function read(fault){
++  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
++  const el=(name,r,textContent='')=>({localName:name,textContent,innerText:textContent,isConnected:true,
++    contains(n){return n===this;},closest(){return null;},checkVisibility(){return true;},
++    getBoundingClientRect:()=>r,clientWidth:r.width,clientHeight:r.height,clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0});
++  const h=el('h1',rect(10,6,200,26),details.heading),area=el('textarea',rect(15,68,360,260));
++  Object.assign(area,{rows:12,value:'',defaultValue:'',placeholder:details.placeholder});
++  const limit=el('input',rect(60,440,90,32));Object.assign(limit,{value:fault==='limit'?'99':'100',type:'number',hasAttribute:()=>false});
++  const results=details.initial.map((s,i)=>el('p',rect(170,340+i*30,135,24),s));
++  if(fault==='result')results.pop();
++  const panel=el('div',rect(5,49,399,440)),main=el('main',rect(0,0,412,600));main.id='main-content';
++  const fields=[h,area,...results,limit];
++  main.contains=n=>n===panel||fields.includes(n);panel.contains=n=>fields.includes(n)&&n!==h;
++  main.querySelectorAll=s=>s==='textarea'&&fault!=='input'?[area]:[];
++  area.closest=s=>s.includes('bg-surfaceContainer')?panel:null;
++  panel.closest=s=>s==='.prose'?main:null;
++  panel.querySelectorAll=s=>s===details.resultSelector?results:s==='input[type=number]'?[limit]:[];
++  const overlay=el('div',rect(0,0,412,823));overlay.closest=s=>s==='[aria-live="assertive"]'&&fault==='notice'?overlay:null;
++  const doc={URL:fault==='url'?page.url+'?x':page.url,visibilityState:'visible',documentElement:{lang:'ja'},
++    fonts:Object.assign(new Set(),{status:'loaded'}),querySelector:s=>fault==='nuxt'&&s.includes('nuxt-error-page')?main:null,
++    querySelectorAll:s=>s==='*'?['notice','cover'].includes(fault)?[...fields,overlay]:fields:
++      s==='h1'?[h]:s==='main'?[main]:s==='input,textarea,[contenteditable]'?[area,limit]:[],
++    createTreeWalker:n=>{let done=false;return {nextNode(){if(done)return null;done=true;return {parentElement:n,textContent:n.textContent};}};},
++    createRange:()=>{let n;return {selectNodeContents(e){n=e.parentElement;},getClientRects(){return [n.getBoundingClientRect()];}};},
++    elementFromPoint:(x,y)=>fields.find(e=>{const r=e.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;})};
++  const win={document:doc,location:{href:doc.URL},innerWidth:412,innerHeight:823,scrollX:0,scrollY:0,devicePixelRatio:1.75,
++    visualViewport:{scale:1,offsetLeft:0,offsetTop:0,width:412,height:823},NodeFilter:{SHOW_TEXT:4},
++    getComputedStyle:()=>({opacity:'1',filter:'none',clipPath:'none',maskImage:'none',mixBlendMode:'normal',transform:'none',content:'none',
++      color:'rgb(20, 20, 20)',webkitTextFillColor:'rgb(20, 20, 20)',paddingLeft:'4px',paddingTop:'4px',lineHeight:'20px'})};
++  win.top=win;return runInNewContext(code,{window:win,document:doc});
++}
++test('only the issued plan member and exact document are admitted',()=>{
++  for(const i of [181,197,199,200])assert.throws(()=>expression(selectPage(i)),/TARGET_198/);
++  assert.throws(()=>expression({...page,url:page.url+'?x'}),/CAMPAIGN_BINDING/);
++  assert.equal(read('url').reason,'DOCUMENT_BINDING');
++});
++test('initial heading, empty area, number and both counts yield five final-frame crops',()=>{
++  const got=read();assert.equal(got.state,'READ');assert.equal(got.tool,'REMAINING_198_INITIAL');
++  assert.equal(got.remainingView.view.crops.length,5);
++});
++for(const [mode,label] of Object.entries({input:'NAV_DOCUMENT',limit:'NAV_DOCUMENT',result:'NAV_DOCUMENT',nuxt:'DOCUMENT',
++  notice:'LIVE_REGION_BOX_OVERLAP',cover:'OTHER_BOX_OVERLAP'}))
++  test(mode+' refuses',()=>assert.equal(read(mode).reason,label));
++test('auditor requires original source and the actual bound final frame',()=>{
++  const {html}=fixture(details);const body=Buffer.from(html);
++  const operations=[{type:'Script',url:new URL('/_nuxt/fixture.js',page.url).href,method:'GET',mime:'text/javascript',bytes:10}];
++  verifySource(body,details,operations);
++  const input={existingDocument:read(),originalHTML:body.toString('base64'),operations,trace:{traceEvents:[]},frame:'f',loader:'l'};
++  assert.throws(()=>verify198(input,page),/NAV_PAINT/);
++  assert.throws(()=>verify198({...input,operations:[]},page),/NAV_SOURCE/);
++});
++test('sealed contrast in each actual witness crop, including limit',async()=>{
++  const {createRequire}=await import('node:module');
++  const jpeg=createRequire(new URL('../../lighthouse-once/package.json',import.meta.url))('jpeg-js');
++  const dom=read(),w=412,h=823,data=Buffer.alloc(w*h*4,255);
++  const shot=ts=>({name:'Screenshot',ts,pid:1,tid:1,cat:'disabled-by-default-devtools.screenshot',
++    args:{source_id:1,snapshot:jpeg.encode({width:w,height:h,data},85).data.toString('base64')}});
++  function ink([l,t,r,b]){for(let y=Math.ceil(t);y<b;y++)for(let x=Math.ceil(l);x<r;x++)
++    if(x%8<3)data.fill(24,4*(w*y+x),4*(w*y+x)+3);}
++  const crops=dom.remainingView.view.crops;
++  crops.slice(0,-1).forEach(ink);
++  const nav={name:'navigationStart',ts:1,args:{frame:'f',data:{documentLoaderURL:page.url,navigationId:'l'}}};
++  const fcp={name:'firstContentfulPaint',ts:2,args:{frame:'f'}};
++  const packet={existingDocument:dom,originalHTML:Buffer.from(fixture(details).html).toString('base64'),
++    operations:[{type:'Script',url:new URL('/_nuxt/fixture.js',page.url).href,method:'GET',mime:'text/javascript',bytes:12}],
++    frame:'f',loader:'l',trace:{traceEvents:[nav,fcp,shot(3)]}};
++  assert.throws(()=>verify198(packet,page),/NAV_CONTRAST/);
++  ink(crops.at(-1));packet.trace.traceEvents.push(shot(4));verify198(packet,page);
++  data.fill(255);packet.trace.traceEvents.push(shot(5));assert.throws(()=>verify198(packet,page),/NAV_CONTRAST/);
++});
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 3a0feba..492bf35 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -170,11 +170,11 @@ def command_page(index,mode):
+         # A partial navigation cannot qualify as a score. Even an observed redirect is
+         # not followed. Unknown process/protocol cleanliness stops all further starts.
+         t=row.get('producer') or {}
+-        labels={'HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
++        labels={'NAV_PAINT','NAV_CONTRAST','NAV_SOURCE','FIELD_COVER','FIELD_GEOMETRY','FINAL_FRAME','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)
+-        from regexp_observation import failure_detail
++        from remaining_observation import failure_detail
+         return dict(**failure_detail(index,label,row),index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
+               retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
+               projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
+@@ -204,7 +204,7 @@ def pilot():
+             receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
+             from unit_evidence import public, verified_wait
+             unit=public(receipt.pop('unitEvidence',None))
+-            from regexp_observation import take_public
++            from remaining_observation import take_public
+             detail=take_public(index,receipt)
+             print(json.dumps(dict(index=index,unitEvidence=unit,**detail),separators=(',',':')),flush=True)
+             if receipt.get('clean') is True:
+diff --git a/tools/sitemap-series/store.py b/tools/sitemap-series/store.py
+index 23bf7d0..16257ac 100644
+--- a/tools/sitemap-series/store.py
++++ b/tools/sitemap-series/store.py
+@@ -52,6 +52,8 @@ def _validate_report(r,b,product):
+         witness['tool'] = 'REGEXP_INITIAL_TWO_MATCHES'
+     if product == 'Chrome/158.0.8127.107' and b['index'] == 181:
+         witness['tool'] = 'DICE_INITIAL_ONE'
++    if product == 'Chrome/158.0.8127.107' and b['index'] == 198:
++        witness['tool'] = 'REMAINING_198_INITIAL'
+     directories = {48:'IMAGE_EDITOR_TEXT_CARD',163:'MATH_RADIX_DIRECTORY_CARDS',176:'NETWORK_IP_CARDS',179:'RANDOM_DIRECTORY_CARDS',201:'TEXT_CONVERSION_CARDS',193:'SECURITY_PASSWORD_CARD',207:'UNICODE_CONVERTER_CARDS'}
+     if product == 'Chrome/158.0.8127.107' and b['index'] in directories:
+         witness['directory'] = directories[b['index']]
