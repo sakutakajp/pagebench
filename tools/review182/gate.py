@@ -57,11 +57,11 @@ def stage(api,env,mode,now):
 def main():
     mode,=sys.argv[1:]
     stage(GitHub(os.environ.pop('GITHUB_TOKEN')),os.environ,mode,time.time())
-    print('PAGEBENCH_181_ADMITTED')
+    print('PAGEBENCH_166_ADMITTED')
 
 
 if __name__=='__main__':
     try: main()
     except Exception:
-        print('PAGEBENCH_181_HOLD',file=sys.stderr)
+        print('PAGEBENCH_166_HOLD',file=sys.stderr)
         sys.exit(2)

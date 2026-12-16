@@ -39,7 +39,7 @@ def event(env):
 
 
 def note_path(env,run,stage):
-    return Path(env['RUNNER_TEMP'])/f'pagebench-181-review-{run}-{stage}.json'
+    return Path(env['RUNNER_TEMP'])/f'pagebench-166-review-{run}-{stage}.json'
 
 
 def control_checkout(head):
@@ -56,9 +56,10 @@ def admit_child():
     expected=reservation(head)
     bind_worker(expected)
     args=sys.argv[1:]
-    require(args in (['--closed'],['--pilot'],['--page','181']),'SINGLE_PAGE')
+    require(args in (['--closed'],['--pilot'],['--page','166']),'SINGLE_PAGE')
     stage='prepare' if args==['--closed'] else 'admit'
     record=json.loads(note_path(env,run,stage).read_bytes())
     deadline=record['until']
     require(type(deadline) in (int,float) and expected['validFrom']<=time.time()<deadline<=expected['until'] and
             canonical(record)==canonical(dict(expected,run=run,until=deadline)),'LOCAL_GRANT')
+    return expected

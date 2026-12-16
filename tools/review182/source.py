@@ -22,7 +22,8 @@ PAIR_TREE = '4064d55643deba7520dc9f0c122f7a364f54a24f'
 PAINT_TREE = '41d43db38f03bb91a8c689a9f9dff15a670d3558'
 CURRENT_TREE = 'a6238bc7a8a5dc76ef772b5968161adcb8a05293'
 V3_FIRST = '6e3eaadb50dae84ac1c40167e2f19a402e5ee5d5'
-ACTIVE_TREE = '912af2c763bf3282cd5b25f2fa466ddf39d9a06d'
+V3_DICE = '912af2c763bf3282cd5b25f2fa466ddf39d9a06d'
+ACTIVE_TREE = '927a03eef2f7b8f845f776b17954bcaf103d749b'
 V3_BASE_TREE = 'c110a6f5c2f6442baad62345cae72e232b991ef5'
 QUEUE_FINAL_TREE = '4b0fb00b9043e5cacdb0b36ab1e1f7d8beb4d3ea'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
@@ -107,6 +108,10 @@ def activate():
     require(git('write-tree')==V3_FIRST,'V3_FIRST')
     delta=(HERE/'dice-pilot.patch').read_bytes()
     require(hashlib.sha256(delta).hexdigest()=='6765a7a376e3ecada551d986cb6a472829748528892116fded8431c67e8f7ee2','DICE_PATCH')
+    git('apply','--index','-',data=delta)
+    require(git('write-tree')==V3_DICE,'V3_DICE')
+    delta=(HERE/'body-pilot.patch').read_bytes()
+    require(hashlib.sha256(delta).hexdigest()=='14b3f6b4196ad0b7ba62a6639327de375c161de3ed00e4b878d645c634c99129','BODY_PATCH')
     git('apply','--index','-',data=delta)
     source_check(True)
 

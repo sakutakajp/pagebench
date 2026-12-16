@@ -35,7 +35,7 @@ def rendered_fixture(role):
     return ("""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
     <link rel="icon" href="data:,"><main"""+error+"""><h1>"""+heading+"""</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
-    <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文</p></div></div></main>"""+white+"</html>").encode()
+    <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文の表示を調べる試験です。</p><input type="text"></div></div></main>"""+white+"</html>").encode()
 
 def run():
     admit_child()
@@ -127,7 +127,7 @@ def run():
             count=len(self.permits)
             while (len(self.served)!=count or self.fulfill or sum(m=="Page.frameNavigated" for m,p in self.record)!=count
                    or sum(m=="Network.loadingFinished" for m,p in self.record)!=count):self.pump()
-            if self.current_fixture:self.until("document.readyState==='complete' && document.querySelectorAll('main label').length===4")
+            if self.current_fixture:self.until("document.readyState==='complete' && document.querySelector('main p')!==null && document.querySelector('main input')!==null")
             else:self.until("document.readyState==='complete' && document.querySelector('main')?.textContent==='Fixture'")
             return self.anchor(url)
 
