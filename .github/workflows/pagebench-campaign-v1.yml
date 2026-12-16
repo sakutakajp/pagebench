@@ -1,5 +1,5 @@
 name: Pagebench campaign
-run-name: Pagebench v3 pilot 166 ${{ github.sha }}
+run-name: Pagebench v3 pilot 170 ${{ github.sha }}
 on:
   push:
     branches: ['diag/pagebench-series-v3/fixed-*']
@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 35 && github.run_attempt == 1
+      github.run_number == 36 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
