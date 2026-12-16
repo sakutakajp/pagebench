@@ -1,0 +1,168 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index bdcb79bb5b636e6d23bcae6b7cad94731cafad03..ddf8d98ada3737b3d313e54b588ec9571126fbc8 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='900de7a8b864c028a377b6cd037a3858041f518a381de5c23e7519311a03dbaf';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    ![52, 54, 56].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
++    ![58, 59, 61].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index fe41674ed7f04fbc944bf1d41dce53fad53d9aeb..8ff315bdd33f94bbbe5b667ac3ce8a0460d551fb 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(52, 54, 56)
++SELECTION=(58, 59, 61)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+diff --git a/tools/sitemap-series/independent/axes.mjs b/tools/sitemap-series/independent/axes.mjs
+index 15ecf7407621a64d18d79f20dd2848a505551c34..f759d062d7f7f0eb87fe1ebc3db6c522bdc84594 100644
+--- a/tools/sitemap-series/independent/axes.mjs
++++ b/tools/sitemap-series/independent/axes.mjs
+@@ -17,7 +17,7 @@ export function selectOne(index,url) {
+ }
+ 
+ export function display(input,page,documentProof) {
+-  if([52, 54, 56].includes(page.index)){
++  if([58, 59, 61].includes(page.index)){
+     if(documentProof?.displayHold)return unknown(documentProof.displayHold);
+     try { verifyPresentation(input,page); } catch {return unknown('READABILITY_UNCONFIRMED')}
+     return unknown('TEMPLATE_PENDING');
+diff --git a/tools/sitemap-series/independent/body.test.mjs b/tools/sitemap-series/independent/body.test.mjs
+index fa5a477f524918d54be46f93c8b51fbf72b2cf6a..f61896f38c4dfa97f798593156c485e2503a1606 100644
+--- a/tools/sitemap-series/independent/body.test.mjs
++++ b/tools/sitemap-series/independent/body.test.mjs
+@@ -4,7 +4,7 @@ import {readDocument} from './document-read.mjs';
+ import {verifyDocument,checkListBody} from './document.mjs';
+ import {sha} from './axes.mjs';
+ import {selectPage} from '../target.mjs';
+-for(const index of [52,54,56]){
++for(const index of [58,59,61]){
+ const page=selectPage(index),title='Test only',text='Synthetic list paragraph',expected=['example','label'];
+ function read(fault){
+   const el=innerText=>({innerText,isConnected:true,closest:()=>null,checkVisibility:()=>true,querySelector:()=>null});
+diff --git a/tools/sitemap-series/independent/current.py b/tools/sitemap-series/independent/current.py
+index dad117b16dfd0b38388e793262a9c86c838a2325..a980c256c37a5757b848877514b000b26ecc7860 100644
+--- a/tools/sitemap-series/independent/current.py
++++ b/tools/sitemap-series/independent/current.py
+@@ -6,7 +6,7 @@ from pathlib import Path
+ import subprocess
+ 
+ ROOT = Path(__file__).resolve().parent
+-REVIEWED = ('https://staging.hirameki.dev/ja/kaomoji/angel/', 'https://staging.hirameki.dev/ja/kaomoji/ase/', 'https://staging.hirameki.dev/ja/kaomoji/baibai/')
++REVIEWED = ('https://staging.hirameki.dev/ja/kaomoji/bear/', 'https://staging.hirameki.dev/ja/kaomoji/birthday/', 'https://staging.hirameki.dev/ja/kaomoji/buzz/')
+ LIVE = REVIEWED[0]
+ FIXTURE = "https://timeline.invalid/one"
+ 
+diff --git a/tools/sitemap-series/independent/document-read.mjs b/tools/sitemap-series/independent/document-read.mjs
+index b07193cc844ffb461c81a3ca95ed6f9285989650..f35b9e24fa670b3ad82f40222bc7c48ae2b81058 100644
+--- a/tools/sitemap-series/independent/document-read.mjs
++++ b/tools/sitemap-series/independent/document-read.mjs
+@@ -29,7 +29,7 @@ export function readDocument(doc, win) {
+     }
+   }
+   if (crops.length < 2) return {state:'DOCUMENT_UNKNOWN'};
+-  if(['https://staging.hirameki.dev/ja/kaomoji/angel/', 'https://staging.hirameki.dev/ja/kaomoji/ase/', 'https://staging.hirameki.dev/ja/kaomoji/baibai/'].includes(doc.URL) ||
++  if(['https://staging.hirameki.dev/ja/kaomoji/bear/', 'https://staging.hirameki.dev/ja/kaomoji/birthday/', 'https://staging.hirameki.dev/ja/kaomoji/buzz/'].includes(doc.URL) ||
+      doc.URL==='https://timeline.invalid/one'){
+     // Find non-interactive article prose in a tool body, never text from a form,
+     // related links, the title or the page shell. No value is read from a field.
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+index bf02a3b0b33ac7e90d12e5a0808c4141db0cb2c7..a9c93f678e68519e442df53b1bb25d57ccd76a3d 100644
+--- a/tools/sitemap-series/independent/document.mjs
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -22,7 +22,7 @@ export function verifyDocument(input, page) {
+   const url = documentFor(page);
+   // Only the adapter reviewed for this pilot can use this entry, even for another plan member.
+   // The historical 182 branch is used by the offline control suite only.
+-  need(([52, 54, 56].includes(page.index) && url===['https://staging.hirameki.dev/ja/kaomoji/angel/', 'https://staging.hirameki.dev/ja/kaomoji/ase/', 'https://staging.hirameki.dev/ja/kaomoji/baibai/'][[52, 54, 56].indexOf(page.index)]) || page.index === 182 || (page.index===181 && url==='https://staging.hirameki.dev/ja/random/dice/'), 'TEMPLATE_PENDING');
++  need(([58, 59, 61].includes(page.index) && url===['https://staging.hirameki.dev/ja/kaomoji/bear/', 'https://staging.hirameki.dev/ja/kaomoji/birthday/', 'https://staging.hirameki.dev/ja/kaomoji/buzz/'][[58, 59, 61].indexOf(page.index)]) || page.index === 182 || (page.index===181 && url==='https://staging.hirameki.dev/ja/random/dice/'), 'TEMPLATE_PENDING');
+   const docs = input.operations.filter(o=>o.type==='Document');
+   const doc = docs[0];
+   need(docs.length===1 && doc.method==='GET' && doc.url===url && doc.mime==='text/html', 'DOCUMENT_ROUTE');
+@@ -45,9 +45,9 @@ export function verifyDocument(input, page) {
+   need(input.headingGlyphs?.some(f=>Number.isSafeInteger(f.glyphCount) && f.glyphCount>0 && f.postScriptName),'DOCUMENT_FONT');
+   const navigation=committedNavigation(input.trace.traceEvents,input.frame,input.loader,input.initialLoader,url,input.log);
+   need(Array.isArray(seen.crops) && seen.crops.length===2 && JSON.stringify(seen.crops[0])!==JSON.stringify(seen.crops[1]),'DOCUMENT_INK');
+-  if([52, 54, 56].includes(page.index)){
++  if([58, 59, 61].includes(page.index)){
+     verifyResources(input,page);
+-    const pairHash = {"52": "d229724c580d8e8732e4a04ec9f32354222dcf26f27179d7ddb2156f66cc5472", "54": "87034c53e30b636ef5bd943ac9063995fb0c4895fe8517b7728cba0ca17402d2", "56": "2300c43b20f8b9133b2a3a516be6be26bacad0b76b6d1def1b6af2080a95e54a"}[page.index];
++    const pairHash = {"58": "12420ed7a362feb9090b47438d4da73ccffba48a9cd53f506b3d75003dce230b", "59": "1db4bfeef9b2c88fce67f7c3bdea82c16b11029c509df272d157a5a2312b1c5a", "61": "113af20188ee262e218be4e5a4aca60cb9ec1ee64fdf3d69bdf7cb4e809a2264"}[page.index];
+     checkListBody(bytes,seen,pairHash);
+   }
+   if(page.index===181){
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index b8c82cc08996234550153aeee1df3815a3147143..74c2b5644fcd4b9b664f84ae68cecc954caa1a48 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -5,7 +5,7 @@ import {selectPage} from '../target.mjs';
+ try {
+   const index=Number(process.argv[2]);
+   if (process.argv.length!==3 || String(index)!==process.argv[2])throw Error('INDEX');
+-  if(![52, 54, 56].includes(index))throw Error("INDEX");
++  if(![58, 59, 61].includes(index))throw Error("INDEX");
+   const page=selectPage(index),parts=[];let bytes=0;
+   for await(const chunk of process.stdin){bytes+=chunk.length;if(bytes>40*1024*1024)throw Error('INPUT_LIMIT');parts.push(chunk)}
+   const input=JSON.parse(Buffer.concat(parts));const result=await audit(input,page);
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 662ad76f5f261f1f17c5692178caa8b6733b93d3..a0aded940eb8a63df8d3c0896018868ffc8d2064 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{52:{},54:{},56:{},170:{'calculator':'PERCENTAGE_1000_AT_0'},166:{'calculator':'DISCOUNT_1000_AT_0'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{58:{},59:{},61:{},170:{'calculator':'PERCENTAGE_1000_AT_0'},166:{'calculator':'DISCOUNT_1000_AT_0'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/runtime/https.mjs b/tools/sitemap-series/runtime/https.mjs
+index 598b3d3dd3570ae1e7fa561b83383777ab51d512..ee44302c816e46124b338b466d7597fce3be35e1 100644
+--- a/tools/sitemap-series/runtime/https.mjs
++++ b/tools/sitemap-series/runtime/https.mjs
+@@ -26,7 +26,7 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
+         }
+         check(res.statusCode===200,res.statusCode>=300&&res.statusCode<400?'REDIRECT':'HTTP_STATUS');
+         const h=res.headersDistinct;
+-        if ((page?.index===170 || [52, 54, 56].includes(page?.index)) && (op.kind==='MAIN_HTML'||op.type==='Document')) {
++        if ((page?.index===170 || [58, 59, 61].includes(page?.index)) && (op.kind==='MAIN_HTML'||op.type==='Document')) {
+           check(op.kind==='MAIN_HTML' && op.type==='Document' && op.url===documentFor(page) &&
+                 op.method==='GET','NAVIGATION');
+           const versions=h['x-cache-version'];
+diff --git a/tools/sitemap-series/runtime/math-assets.mjs b/tools/sitemap-series/runtime/math-assets.mjs
+index 3f2b5cd06be5d02b9d1070b03433b5d728c723ed..fb585fc8079c281f10645bbfaa33b4a6b8d75eff 100644
+--- a/tools/sitemap-series/runtime/math-assets.mjs
++++ b/tools/sitemap-series/runtime/math-assets.mjs
+@@ -18,7 +18,7 @@ const image = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
+ const builtFile = /^\/_nuxt\/(?:[\w.-]+\/)*[\w.-]+\.(?:m?js|css|woff2?|ttf|otf|avif|gif|ico|jpe?g|png|svg|webp)$/i;
+ const buildMetadata = /^\/_nuxt\/builds\/(?:latest|meta\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.json$/;
+ const need = ok => {if (!ok) throw Error('SCOPE')};
+-export const isMath = page => page?.index === 166 || page?.index === 170 || [52, 54, 56].includes(page?.index);
++export const isMath = page => page?.index === 166 || page?.index === 170 || [58, 59, 61].includes(page?.index);
+ 
+ // Only literal image sources in the genuine first document. No JS, metadata, links or templates.
+ function declaredImages(bytes) {
+diff --git a/tools/sitemap-series/runtime/measure.test.mjs b/tools/sitemap-series/runtime/measure.test.mjs
+index b407a4919bd98e8254079211023651ab24d22d78..d38c97a8b1676ad7501d9a0a106d419055ff0ebd 100644
+--- a/tools/sitemap-series/runtime/measure.test.mjs
++++ b/tools/sitemap-series/runtime/measure.test.mjs
+@@ -35,7 +35,7 @@ const build='20a5a62751476dd33612cc914b0c2654d9d375ee';
+ for (const [name,values,expected] of [
+   ['match',[build],null],['missing',undefined,'BUILD_MISSING'],['duplicate',[build,build],'BUILD_DUPLICATE'],
+   ['different',['0'.repeat(40)],'BUILD_MISMATCH'],['merged',[build+','+build],'BUILD_MISMATCH']]) {
+- for(const ix of [170,...[52, 54, 56]]) test('reserved HTML build '+name+' '+ix,async()=>{
++ for(const ix of [170,...[58, 59, 61]]) test('reserved HTML build '+name+' '+ix,async()=>{
+    const target=selectPage(ix),ctx={...owner,campaignPage:target};
+    const replies=[],failures=[];let sends=0;
+    const req=(o,cb)=>response()(o,res=>{

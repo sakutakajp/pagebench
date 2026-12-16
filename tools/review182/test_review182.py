@@ -74,11 +74,11 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=40,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=41,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench v3 serial 52-54-56 '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench v3 serial 58-59-61 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
-                          run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355,49787229742,49791162847,49795390520,49799803380,49804524143) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
+                          run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355,49787229742,49791162847,49795390520,49799803380,49804524143,49808588135) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for run,release,_,aid,digest in p.PILOTS:
             self.rows[f'actions/runs/{run}/artifacts?per_page=100']=dict(total_count=1,artifacts=[
                 dict(id=aid,digest='sha256:'+digest,name='pagebench-staging-speed213-v3',expired=False,
@@ -132,14 +132,14 @@ class Checks(unittest.TestCase):
         (self.d/'event').write_bytes(p.canonical(self.event))
         self.a.active(True)
         n=self.a.note
-        self.ready=self.d/'serial-08-ready.json'
+        self.ready=self.d/'serial-09-ready.json'
         policy=p.contract(n)
-        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=7,
-            issued=self.now-15,expires=n['until'],release=policy['releases'][7],
+        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=8,
+            issued=self.now-15,expires=n['until'],release=policy['releases'][8],
             members=[[i,hashlib.sha256(u.encode()).hexdigest(),1] for i,u in p.ROUTES]))
-        (self.d/'serial-08-ticket.json').write_bytes(synthetic)
+        (self.d/'serial-09-ticket.json').write_bytes(synthetic)
         self.ready.write_bytes(p.canonical(dict(ticket=hashlib.sha256(synthetic).hexdigest(),reservation=n,verifiedDeployment=n['build'],verifiedSchema=n['schema'],
-                  independentReader=True,priorVerified=[164,165,166,167,168,169,170,171],available=n['budgetBefore'])))
+                  independentReader=True,priorVerified=[52,54,56,164,165,166,167,168,169,170,171],available=n['budgetBefore'])))
 
     def step(self,mode):
         gate.stage(self.a,self.env,mode,self.now)
@@ -191,55 +191,55 @@ class Checks(unittest.TestCase):
         import campaign
         (folder/'consumed').write_text('1')
         from serial_proof import make_lease
-        (folder/'lease-52').write_bytes(p.canonical(make_lease(52,campaign.signed_binding(52,str(self.a.run),self.a.head),self.now)))
+        (folder/'lease-58').write_bytes(p.canonical(make_lease(58,campaign.signed_binding(58,str(self.a.run),self.a.head),self.now)))
         def page(i,extra=None):
             env=dict(self.env,PB_SEALED_OWNER_CHECK='1',**(extra or {}))
             return subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(i)],
                                   env=env,capture_output=True,timeout=12)
-        lease=make_lease(54,campaign.signed_binding(54,str(self.a.run),self.a.head),self.now)
-        (folder/'lease-54').write_bytes(p.canonical(lease))
-        self.assertNotEqual(page(54).returncode,0)
+        lease=make_lease(59,campaign.signed_binding(59,str(self.a.run),self.a.head),self.now)
+        (folder/'lease-59').write_bytes(p.canonical(lease))
+        self.assertNotEqual(page(59).returncode,0)
         self.assertNotEqual(page(166).returncode,0)
         self.assertNotEqual(page(179).returncode,0)
         self.assertNotEqual(page(181).returncode,0)
         self.assertNotEqual(page(182).returncode,0)
         self.assertNotEqual(page(180).returncode,0)
-        self.assertNotEqual(page(52,{'GH_TOKEN':'fixture'}).returncode,0)
+        self.assertNotEqual(page(58,{'GH_TOKEN':'fixture'}).returncode,0)
         grant=local182.note_path(self.env,self.a.run,'admit')
         original=grant.read_bytes()
         for field,bad in [('page',182),('pages',list(reversed(self.a.note['pages']))),('pages',[dict(x,url=x['url']+'?x') for x in self.a.note['pages']]),('controlTree','1'*40),('workerTree','2'*40),
                           ('profileDigest','3'*64),('manifest','4'*64),('plan','5'*64),('until',self.now-1)]:
             grant.write_bytes(p.canonical(dict(json.loads(original),**{field:bad})))
-            self.assertNotEqual(page(52).returncode,0)
-            self.assertFalse((folder/'consumed-52').exists())
+            self.assertNotEqual(page(58).returncode,0)
+            self.assertFalse((folder/'consumed-58').exists())
         grant.write_bytes(original)
-        actual=page(52)
-        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=52,sealed=True,operations=0)))
-        self.assertNotEqual(page(52).returncode,0)
+        actual=page(58)
+        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=58,sealed=True,operations=0)))
+        self.assertNotEqual(page(58).returncode,0)
 
         import serial_proof,unit_evidence
         unit=unit_evidence.public(dict(primary='CLEAN',serviceResult='success',mainCode='EXITED',mainStatus=0,clientStatus=0,waitTimedOut=False,serviceFailure=False,timeoutResult=False))
-        outcome=dict(index=52,state='FAILED',first='RENDER_WITNESS',denialCount=0,projectedCount=0,clean=True,
+        outcome=dict(index=58,state='FAILED',first='RENDER_WITNESS',denialCount=0,projectedCount=0,clean=True,
             unitEvidence=unit,retirement=dict.fromkeys(('protocol','dispose','eof','broker','unit','root'),True))
         for bad in (dict(denialCount=1),dict(first='BUILD_MISMATCH'),dict(clean=False),dict(retirement={}),dict(state='UNCERTAIN')):
             self.assertFalse(serial_proof.allowed(dict(outcome,**bad)))
         (folder/'reports').mkdir()
         g=dict(run=str(self.a.run),head=self.a.head)
-        serial_proof.checkpoint(folder,g,52,outcome)
-        self.assertNotEqual(page(54).returncode,0)
+        serial_proof.checkpoint(folder,g,58,outcome)
+        self.assertNotEqual(page(59).returncode,0)
         time.sleep(5)
-        actual=page(54)
-        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=54,sealed=True,operations=0)))
-        self.assertNotEqual(page(54).returncode,0)
+        actual=page(59)
+        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=59,sealed=True,operations=0)))
+        self.assertNotEqual(page(59).returncode,0)
 
-        lease=make_lease(56,campaign.signed_binding(56,str(self.a.run),self.a.head),int(time.time()))
-        (folder/'lease-56').write_bytes(p.canonical(lease))
-        self.assertNotEqual(page(56).returncode,0)
-        serial_proof.checkpoint(folder,g,54,dict(outcome,index=54))
+        lease=make_lease(61,campaign.signed_binding(61,str(self.a.run),self.a.head),int(time.time()))
+        (folder/'lease-61').write_bytes(p.canonical(lease))
+        self.assertNotEqual(page(61).returncode,0)
+        serial_proof.checkpoint(folder,g,59,dict(outcome,index=59))
         time.sleep(5)
-        actual=page(56)
-        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=56,sealed=True,operations=0)))
-        self.assertNotEqual(page(56).returncode,0)
+        actual=page(61)
+        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=61,sealed=True,operations=0)))
+        self.assertNotEqual(page(61).returncode,0)
 
     def test_exact_push_and_reserved_ref(self):
         key='git/matching-refs/heads/'+p.OLD[0]
@@ -297,10 +297,10 @@ class Checks(unittest.TestCase):
         self.a.active(False)
         for now in (self.a.note['validFrom']-1,self.a.note['until']):
             with self.assertRaises(ValueError):operator182.preflight(self.a,self.a.head,now)
-        token=self.d/'serial-08-ticket.json'
+        token=self.d/'serial-09-ticket.json'
         original_token=token.read_bytes()
         for field,bad in [('members',[]),('slot',0),('approval','0'*64),('issued',self.now+1),
-                          ('release',dict(p.contract(self.a.note)['releases'][7],tree='1'*40))]:
+                          ('release',dict(p.contract(self.a.note)['releases'][8],tree='1'*40))]:
             token.write_bytes(p.canonical(dict(json.loads(original_token),**{field:bad})))
             with self.assertRaisesRegex(ValueError,'PILOT_TICKET'):
                 operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
@@ -397,17 +397,17 @@ class Checks(unittest.TestCase):
         sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
         import resume
         old=resume.history()
-        with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(old,(52, 54, 56))
+        with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(old,(58, 59, 61))
         same=p.series_history(self.a.note,old,str(self.a.run))
-        self.assertEqual(resume.select(same,(52, 54, 56),str(self.a.run)),(52, 54, 56))
-        for i in (164,165,166,167,168,169,170,171,181,182):
+        self.assertEqual(resume.select(same,(58, 59, 61),str(self.a.run)),(58, 59, 61))
+        for i in (52,54,56,164,165,166,167,168,169,170,171,181,182):
             with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(same,(i,))
         for i in ('49787229742','49779385525','49783074037','46873054198'):
             with self.assertRaises(ValueError):p.series_history(self.a.note,old,i)
         for series in ('legacy',''):
             with self.assertRaises(ValueError):p.series_history(dict(self.a.note,resultSeries=series),old,str(self.a.run))
         self.assertEqual(old,resume.history())
-        with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(old,(52, 54, 56))
+        with self.assertRaisesRegex(ValueError,'BATCH_SCOPE'):resume.select(old,(58, 59, 61))
         for i,*_ in p.PILOTS:
             art=self.a.rows[f'actions/runs/{i}/artifacts?per_page=100']['artifacts'][0]
             with patch.dict(art,digest='sha256:'+'a'*64),self.assertRaisesRegex(ValueError,'PILOT_IDENTITY'):
@@ -465,20 +465,20 @@ class Checks(unittest.TestCase):
                 z.writestr(f'{ix:03d}-1.json',raw)
                 z.writestr('coverage.json',p.canonical(coverage))
             return out.getvalue(),r
-        third,_=sample(56)
-        other,_=sample(54)
-        blob,r=sample(52)
+        third,_=sample(61)
+        other,_=sample(59)
+        blob,r=sample(58)
         self.a.row.update(status='completed',conclusion='success')
         job=dict(id=self.a.job,head_sha=self.a.head,run_id=self.a.run,run_attempt=1,name='staging',conclusion='success',
                  status='completed',steps=[dict(name=n,conclusion='success') for n in receive182.GATES])
-        a=dict(id=self.a.art,name=receive182.NAMESPACE+"-52",expired=False,size_in_bytes=len(blob),
+        a=dict(id=self.a.art,name=receive182.NAMESPACE+"-58",expired=False,size_in_bytes=len(blob),
                digest='sha256:'+hashlib.sha256(blob).hexdigest(),workflow_run=dict(id=self.a.run,head_sha=self.a.head,
                repository_id=p.REPO_ID,head_repository_id=p.REPO_ID,head_branch=self.a.branch))
         self.a.rows[f'actions/runs/{self.a.run}/attempts/1/jobs?per_page=100']=dict(total_count=1,jobs=[job])
         self.a.rows[f'actions/runs/{self.a.run}/artifacts?per_page=100']=dict(total_count=3,artifacts=[a,
-            dict(a,id=a['id']+2,name=receive182.NAMESPACE+"-56",size_in_bytes=len(third),digest='sha256:'+hashlib.sha256(third).hexdigest()),
-            dict(a,id=a['id']+1,name=receive182.NAMESPACE+"-54",size_in_bytes=len(other),digest='sha256:'+hashlib.sha256(other).hexdigest())])
-        ticket=json.loads((self.d/'serial-08-ticket.json').read_bytes())
+            dict(a,id=a['id']+2,name=receive182.NAMESPACE+"-61",size_in_bytes=len(third),digest='sha256:'+hashlib.sha256(third).hexdigest()),
+            dict(a,id=a['id']+1,name=receive182.NAMESPACE+"-59",size_in_bytes=len(other),digest='sha256:'+hashlib.sha256(other).hexdigest())])
+        ticket=json.loads((self.d/'serial-09-ticket.json').read_bytes())
         def receive(data):
             return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now,ticket=ticket)
         for change in (dict(issued=self.now),dict(slot=0),dict(slot=1),dict(slot=2),dict(members=[]),dict(approval='a'*64)):
@@ -487,7 +487,7 @@ class Checks(unittest.TestCase):
             return receive182.verify_job(self.a,self.a.note,self.a.run,self.a.job,archives,self.now,ticket=ticket)
         k=self.a.art
         pages=both({k+2:third,k+1:other,k:blob})['pages']
-        self.assertEqual([v['page'] for v in pages],[52,54,56])
+        self.assertEqual([v['page'] for v in pages],[58,59,61])
         self.assertEqual(len({v['expectedRow']['reservation_sha256'] for v in pages}),3)
         for bad in ({k:blob},{k:other,k+1:blob,k+2:third},{k:blob,k+1:blob,k+2:third}):
             with self.assertRaises(ValueError):both(bad)
@@ -510,12 +510,12 @@ class Checks(unittest.TestCase):
         changed=io.BytesIO()
         with zipfile.ZipFile(io.BytesIO(blob)) as z,zipfile.ZipFile(changed,'w') as bad:
             for filename in z.namelist():
-                bad.writestr(filename.replace('052-','52-'),z.read(filename))
+                bad.writestr(filename.replace('058-','58-'),z.read(filename))
         otherzip=changed.getvalue()
         with patch.dict(a,digest='sha256:'+hashlib.sha256(otherzip).hexdigest(),size_in_bytes=len(otherzip)):
             with self.assertRaisesRegex(ValueError,'ARCHIVE'):receive(otherzip)
         record=receive(blob)
-        self.assertEqual((record['speed'],record['page'],record['run']),(80,52,self.a.run))
+        self.assertEqual((record['speed'],record['page'],record['run']),(80,58,self.a.run))
         self.assertIs(record['qualified'],False)
         expected=record['expectedRow']
         self.assertEqual(len(expected),14)
@@ -540,7 +540,7 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):receive182.check_readback(record,rows)
         from independent.hosted_report import validate
         import campaign
-        binding=campaign.signed_binding(52,str(self.a.run),self.a.head)
+        binding=campaign.signed_binding(58,str(self.a.run),self.a.head)
         projected=dict(r, document=dict(r['document'],displayHold='PAINT_REGION_VIEWPORT'),
                        display=dict(state='unknown',reason='PAINT_REGION_VIEWPORT'))
         validate(projected,binding,r['reservationDigest'])
@@ -551,7 +551,7 @@ class Checks(unittest.TestCase):
                 validate(dict(projected,display=bad),binding,r['reservationDigest'])
         import campaign,signed_store
         with self.assertRaises(ValueError):
-            signed_store.validate_report(record['report'],campaign.signed_binding(52,str(self.a.run),self.a.head))
+            signed_store.validate_report(record['report'],campaign.signed_binding(58,str(self.a.run),self.a.head))
         with self.assertRaises(ValueError):receive(blob+b'changed')
         for changed in ({'run_attempt':2},{'conclusion':'failure'},{'steps':job['steps'][1:]}):
             with patch.dict(job,changed),self.assertRaises(ValueError):receive(blob)
