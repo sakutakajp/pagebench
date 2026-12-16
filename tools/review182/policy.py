@@ -2,6 +2,8 @@
 from datetime import datetime
 import json
 from pathlib import Path
+import hashlib
+import subprocess
 import re
 import sys
 from urllib.error import HTTPError
@@ -44,16 +46,22 @@ PAIR_22='diag/sitemap-axes-regexp-182-two-commits-once-20261210'
 PAINT_23='diag/sitemap-axes-regexp-182-paint-once-20261210'
 CURRENT_24='diag/sitemap-axes-regexp-182-current-once-20261210'
 INK='diag/closed-ink-exit-once-20261210'
-OLD = ('diag/sitemap-axes-regexp-182-queue-final-once-20261210',INK,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
+QUEUE_25='diag/sitemap-axes-regexp-182-queue-final-once-20261210'
+ORDERED_31='diag/closed-navigation-ref-once-20261210'
+WAIT32='diag/closed-navigation-wait-once-20261216'
+OLD = ('diag/pagebench-series-v3',WAIT32,ORDERED_31,QUEUE_25,INK,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY,'control/sitemap-182','control/sitemap-180','control/sitemap-181','control/sitemap-179-github-once-v1',
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
 PRIOR_RUNS = (
+    (49762607129,"a2a6b4f5615184be979cd7ac40bd093727e6db86",32,WAIT32+"/fixed-"),
+    (48580228340,"5e85dc7e6a04b66e1b3b30e93ff3c4f042d964ac",31,ORDERED_31+"/fixed-"),
+    (48575657740,"c85a7ab17420ab228cfc7ea587ffb288997e44b6",30,QUEUE_25+"/fixed-"),
     (48574009759,"29df7c5711c1a152f4a3802bba18d6e33ec344df",29,INK+"/fixed-"),
     (48570683929,"c1d18388de7b1b8b13c83baf196a17435afc1664",28,INK+"/fixed-"),
     (48568536453,"0bb782ea4e8a1ab1b04a466e27c1aaecbd4a0075",27,INK+"/fixed-"),
     (48567262729,"576a2531cc20af2fa74350a99ea21f8144398346",26,INK+"/fixed-"),
-    (48562238455,"00d59d43885cc928864a4b78b4879b5c0517ce88",25,BRANCH_PREFIX),
+    (48562238455,"00d59d43885cc928864a4b78b4879b5c0517ce88",25,QUEUE_25+"/fixed-"),
     (48559177180,"92ed358ca8a6971dc53298d374fc57526a81d3a3",24,CURRENT_24+"/fixed-"),
     (48555571016,"cbea4b5258d47b276843f2a795c873e196ac7062",23,PAINT_23+"/fixed-"),
     (48552727007,"73496d1e5fc64c6ebdc47d40481392beeeb6d62c",22,PAIR_22+"/fixed-"),
@@ -79,7 +87,8 @@ PRIOR_RUNS = (
     (48259076767,'5b36e90b7d4ffea4496d948d2adb50ee911fb646',2,PRIOR_PREFIX),
     (48254992302,'32ef4a461b862930a2cf31feb3913807e04c8d61',1,PRIOR_PREFIX),
 )
-EXPIRY = '2026-12-11T00:00:00Z'
+VALID_FROM = '2026-12-16T10:14:04Z'
+EXPIRY = '2026-12-23T10:14:04Z'
 START = '2026-12-01T13:58:52Z'
 SPENT = frozenset(json.loads((HERE/'consumed.json').read_bytes()))
 
@@ -138,7 +147,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==76 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==79 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -157,12 +166,62 @@ def allocation(api, run=None):
 
 def reservation(head):
     require(all(head!=previous for _,previous,_,_ in PRIOR_RUNS) and re.fullmatch('[a-f0-9]{40}',head),'HEAD')
+    from source import ACTIVE_TREE
+    root=HERE.parents[1]
+    tree=subprocess.check_output(['git','-C',str(root),'rev-parse','--verify',head+'^{tree}'],text=True).strip()
+    require(re.fullmatch('[0-9a-f]{40}',tree),'CONTROL_TREE')
+    prior=hashlib.sha256(canonical(sorted(SPENT))).hexdigest()
+    require(prior=='669dec97e365404329e4b80db3954c60cdb40d4cef6974c1889a8d02fabde477','PRIOR_SET')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
-                page=182,resultSeries='PAGEBENCH_INDEPENDENT_AXES_V1',url='https://staging.hirameki.dev/ja/regexp/',plan=PLAN,profile=SERIES,until=int(instant(EXPIRY)))
+                controlTree=tree,workerTree=ACTIVE_TREE,workflowHash=hashlib.sha256((root/PATH).read_bytes()).hexdigest(),
+                setHash='d055efb614b5130a0b3ee800e3c947e81f6baca739554c73e49204cd0f89a079',
+                prior=prior,budgetBefore=221,campaignLimit=100,maxStarts=1,number=33,attempt=1,pilot=1,
+                validFrom=int(instant(VALID_FROM)),until=int(instant(EXPIRY)),
+                page=182,resultSeries='PB_STAGING_SPEED_213_V3',url='https://staging.hirameki.dev/ja/regexp/',
+                plan=PLAN,manifest='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9',
+                rawSitemap='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51',
+                profile=SERIES,profileDigest='afbcbe32e2e2022cc9ac7cade344bb198a74f65b575a6c4b705fcd6cd7d388be',
+                method='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84',
+                schema='43907e95c638ae2482328bcc3a7acb05199c289984fea88ef8e3bc7cfd100fba',
+                build='20a5a62751476dd33612cc914b0c2654d9d375ee')
+
+
+def contract(note):
+    # One bounded release of the approved campaign. Future releases require real predecessor evidence.
+    return dict(series=note['resultSeries'],plan=PLAN,method=note['method'],browser={'assets': 'bba2569388da8fd19d0fdb6d36b90567aefaeb685340b8ea5dbf396d58269abd', 'binary': 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5', 'package': 'fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78', 'product': 'Chrome/158.0.8127.107', 'series': 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2', 'version': '158.0.8127.107-1'},
+                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=note['prior'],
+                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=1,visits=1,
+                build=note['build'],worker=hashlib.sha256(canonical(dict(tree=note['workerTree']))).hexdigest(),
+                workflowHash=note['workflowHash'],stable=[],releases=[dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
+
+
+def check_ticket(note,ticket,now):
+    policy=contract(note)
+    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=0,issued=ticket['issued'],
+                  expires=note['until'],release=policy['releases'][0],
+                  members=[[note['page'],hashlib.sha256(note['url'].encode()).hexdigest(),1]])
+    require(type(ticket['issued']) is int and note['validFrom']<=ticket['issued']<=now and
+            now+1920<note['until'] and canonical(ticket)==canonical(expected),'PILOT_TICKET')
+
+
+def bind_worker(note):
+    from source import ACTIVE_TREE, source_check
+    source_check(True)
+    sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
+    import campaign as c
+    from independent.hosted_report import SERIES as result_series
+    urls=[c.target(i)['target'] for i in range(213)]
+    require(c.SELECTION==(note['page'],) and len(set(urls))==213 and
+            hashlib.sha256(canonical([hashlib.sha256(u.encode()).hexdigest() for u in urls])).hexdigest()==note['setHash'] and
+            c.target(note['page'])['target']==note['url'] and note['resultSeries']==result_series and
+            (note['plan'],note['manifest'],note['rawSitemap'])==(c.PLAN,c.MANIFEST,c.XML) and
+            note['workerTree']==ACTIVE_TREE and note['profile']==c.PROFILE['series'] and contract(note)['browser']==c.PROFILE and
+            hashlib.sha256(canonical([note['method'],c.PROFILE,'13.6.0'])).hexdigest()==note['profileDigest'],
+            'RESERVED_WORKER')
 
 
 def check_refs(api,note,*,published):
-    for branch in (OLD[0],INK,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
+    for branch in (OLD[0],WAIT32,ORDERED_31,QUEUE_25,INK,CURRENT_24,PAINT_23,PAIR_22,HISTORY_21,HISTORY_FIRST,NAV_FIRST,AXES_FIRST,INPUT_PAINT,PILLOW,FIRST_CROP,KANA,PREVIOUS_POINT,PREVIOUS_VIEWPORT,PREVIOUS_198,NOTICE,OBS_REGEXP,DIAGNOSTIC,REGEXP,COIN,DICE,LEGACY):
         rows=api('git/matching-refs/heads/'+branch)
         known={'refs/heads/'+prefix+head:head for _,head,_,prefix in PRIOR_RUNS if prefix==branch+'/fixed-'}
         if branch==OLD[0] and published:
@@ -177,11 +236,13 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==30 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==33 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench queue final 182 '+note['head'] and
+            and row['display_title']=='Pagebench v3 pilot 182 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
+    commit=api('git/commits/'+note['head'])
+    require(commit['sha']==note['head'] and commit['tree']['sha']==note['controlTree'],'OFFICIAL_TREE')
     start=instant(row['created_at'])
-    require(instant(START)<=start<=now and start<note['until'] and
-            (finished or now<start+3600),'RUN_TIME')
+    require(note['validFrom']<=start<=now and start<note['until'] and
+            (finished or now<min(start+3600,note['until'])) and start+32*60<note['until'],'RUN_TIME')
     return row

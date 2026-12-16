@@ -10,7 +10,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from policy import BINARY, GitHub, PATH, REPO, SERIES, allocation, check_refs, official, reservation, require
 from local182 import control_checkout, create, event, note_path
-from source import source_check
+from policy import bind_worker
 
 
 sys.path.insert(0,str(HERE.parent/"history-closed"))
@@ -39,7 +39,7 @@ def stage(api,env,mode,now):
     from policy import instant
     grant.update(run=run,until=min(grant['until'],instant(row['created_at'])+3600))
     if mode=='admit':
-        source_check(True)
+        bind_worker(grant)
         require(json.loads(note_path(env,run,'prepare').read_bytes())==grant,'RECHECK')
         d=Path(env['RUNNER_TEMP'])/f'pagebench-staging-{run}'
         proof=json.loads((d/'closed.json').read_bytes())

@@ -1,0 +1,29 @@
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 0123bb6a478b7600786e61584d036699b722226b..94cce3c4ee97cc840d8ea9607861c13afeddf3e4 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -84,7 +84,7 @@ def refused_style(raw):
+
+ def install_launch_check(service):
+     """Retain push admission and pin every pilot input across this modifying child."""
+-    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/sitemap-axes-regexp-182-queue-final-once-20261210/fixed-'):
++    if os.environ.get('GITHUB_REF', '').startswith('refs/heads/diag/pagebench-series-v3/fixed-'):
+         import sys
+         sys.path.insert(0, str(HERE.parents[2] / 'control' / 'tools' / 'review182'))
+         from local182 import admit_child
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index 6e4dd28f8131003346d86e986e916a49970a82c6..b7a3f379eb85fdc7015d09c394d6f4c77a225bd9 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -3,9 +3,9 @@ import re
+ from campaign import PROFILE, signed_binding, checked
+ from store import validate_performance
+
+-SERIES='PAGEBENCH_INDEPENDENT_AXES_V1'
+-NAMESPACE='pagebench-staging-independent-axes-v1'
++SERIES='PB_STAGING_SPEED_213_V3'
++NAMESPACE='pagebench-staging-speed213-v3'
+ FIELDS=set('binding series reservationDigest settings score performance metrics observations uaProfile lighthouse chrome document speed display operation qualified markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split())
+
+
+ def axes_binding(base):

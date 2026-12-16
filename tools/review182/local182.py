@@ -10,7 +10,7 @@ import time
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from policy import BRANCH_PREFIX, OWNER, PATH, REPO, REPO_ID, canonical, positive, require
-from source import source_check
+from policy import reservation, bind_worker
 
 
 def create(path,obj):
@@ -53,9 +53,12 @@ def admit_child():
     require(not any(k in env for k in ('GITHUB_TOKEN','GH_TOKEN','GH_ENTERPRISE_TOKEN','GITHUB_PAT')),'CHILD_TOKEN')
     head,run=event(env)
     control_checkout(head)
-    source_check(True)
+    expected=reservation(head)
+    bind_worker(expected)
     args=sys.argv[1:]
     require(args in (['--closed'],['--pilot'],['--page','182']),'SINGLE_PAGE')
     stage='prepare' if args==['--closed'] else 'admit'
     record=json.loads(note_path(env,run,stage).read_bytes())
-    require(record['run']==run and record['head']==head and record['ref']==env['GITHUB_REF'] and time.time()<record['until'],'LOCAL_GRANT')
+    deadline=record['until']
+    require(type(deadline) in (int,float) and expected['validFrom']<=time.time()<deadline<=expected['until'] and
+            canonical(record)==canonical(dict(expected,run=run,until=deadline)),'LOCAL_GRANT')

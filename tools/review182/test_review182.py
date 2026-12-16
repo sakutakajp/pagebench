@@ -67,15 +67,16 @@ class Fixture:
         self.rows={}
         repo=dict(id=p.REPO_ID,full_name=p.REPO)
         self.note=p.reservation(head)
+        self.rows['git/commits/'+head]=dict(sha=head,tree=dict(sha=self.note['controlTree']))
         self.branch=p.BRANCH_PREFIX+head
         self.rows['git/ref/heads/main']=dict(ref='refs/heads/main',object=dict(type='commit',sha=p.BASE))
         for name in p.OLD:self.rows['git/ref/heads/'+name]=None
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=30,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=33,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench queue final 182 '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench v3 pilot 182 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -85,7 +86,7 @@ class Fixture:
         self.active(False)
 
     def active(self,started):
-        for branch in (p.OLD[0],p.INK,p.CURRENT_24,p.PAINT_23,p.PAIR_22,p.HISTORY_21,p.HISTORY_FIRST,p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
+        for branch in (p.OLD[0],p.WAIT32,p.ORDERED_31,p.QUEUE_25,p.INK,p.CURRENT_24,p.PAINT_23,p.PAIR_22,p.HISTORY_21,p.HISTORY_FIRST,p.NAV_FIRST,p.AXES_FIRST,p.INPUT_PAINT,p.PILLOW,p.FIRST_CROP,p.KANA,p.PREVIOUS_POINT,p.PREVIOUS_VIEWPORT,p.PREVIOUS_198,p.NOTICE,p.OBS_REGEXP,p.DIAGNOSTIC,p.REGEXP,p.COIN,p.DICE,p.LEGACY):
             self.rows['git/matching-refs/heads/'+branch]=[
                 dict(ref='refs/heads/'+prefix+head,object=dict(type='commit',sha=head)) for _,head,_,prefix in p.PRIOR_RUNS if prefix==branch+'/fixed-']
         if started:
@@ -122,6 +123,15 @@ class Checks(unittest.TestCase):
                         sender={'id':p.OWNER},created=True,deleted=False,forced=False,before='0'*40,after=head,head_commit={'id':head})
         (self.d/'event').write_bytes(p.canonical(self.event))
         self.a.active(True)
+        n=self.a.note
+        self.ready=self.d/'pilot-01-ready.json'
+        policy=p.contract(n)
+        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=0,
+            issued=self.now-15,expires=n['until'],release=policy['releases'][0],
+            members=[[n['page'],hashlib.sha256(n['url'].encode()).hexdigest(),1]]))
+        (self.d/'pilot-01-ticket.json').write_bytes(synthetic)
+        self.ready.write_bytes(p.canonical(dict(ticket=hashlib.sha256(synthetic).hexdigest(),reservation=n,verifiedDeployment=n['build'],verifiedSchema=n['schema'],
+                  independentReader=True,priorVerified=[],available=n['budgetBefore'])))
 
     def step(self,mode):
         gate.stage(self.a,self.env,mode,self.now)
@@ -129,7 +139,7 @@ class Checks(unittest.TestCase):
     def test_worker_and_sealed_native_page_entry(self):
         source.source_check(False)
         source.activate()
-        self.addCleanup(cmd,['git','restore','--staged','--worktree','tools/sitemap-series/campaign.py'],Path.cwd())
+        self.addCleanup(cmd,['git','restore','--staged','--worktree','.'],Path.cwd())
         self.step('prepare')
         with self.assertRaises(FileExistsError):self.step('prepare')
         # The real pilot CLI must hold before it can create leases or open the broker.
@@ -182,6 +192,14 @@ class Checks(unittest.TestCase):
         self.assertNotEqual(page(181).returncode,0)
         self.assertNotEqual(page(180).returncode,0)
         self.assertNotEqual(page(182,{'GH_TOKEN':'fixture'}).returncode,0)
+        grant=local182.note_path(self.env,self.a.run,'admit')
+        original=grant.read_bytes()
+        for field,bad in [('page',181),('url',self.a.note['url']+'?x'),('controlTree','1'*40),('workerTree','2'*40),
+                          ('profileDigest','3'*64),('manifest','4'*64),('plan','5'*64),('until',self.now-1)]:
+            grant.write_bytes(p.canonical(dict(json.loads(original),**{field:bad})))
+            self.assertNotEqual(page(182).returncode,0)
+            self.assertFalse((folder/'consumed-182').exists())
+        grant.write_bytes(original)
         actual=page(182)
         self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=182,sealed=True,operations=0)))
         self.assertNotEqual(page(182).returncode,0)
@@ -237,6 +255,41 @@ class Checks(unittest.TestCase):
                     self.step('prepare')
         with self.assertRaisesRegex(ValueError,'HEAD'):
             p.reservation(p.PRIOR_RUNS[0][1])
+
+    def test_readiness_and_approval(self):
+        self.a.active(False)
+        for now in (self.a.note['validFrom']-1,self.a.note['until']):
+            with self.assertRaises(ValueError):operator182.preflight(self.a,self.a.head,now)
+        token=self.d/'pilot-01-ticket.json'
+        original_token=token.read_bytes()
+        for field,bad in [('members',[]),('slot',1),('approval','0'*64),('issued',self.now+1),
+                          ('release',dict(p.contract(self.a.note)['releases'][0],tree='1'*40))]:
+            token.write_bytes(p.canonical(dict(json.loads(original_token),**{field:bad})))
+            with self.assertRaisesRegex(ValueError,'PILOT_TICKET'):
+                operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+        token.write_bytes(original_token)
+        original=json.loads(self.ready.read_bytes())
+        for k,v in [('verifiedDeployment','0'*40),('verifiedSchema','0'*64),('independentReader',False),
+                    ('reservation',dict(self.a.note,page=181)),('available',0)]:
+            self.ready.write_bytes(p.canonical(dict(original,**{k:v})))
+            with self.assertRaisesRegex(ValueError,'PILOT_NOT_READY'):
+                operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+        self.ready.unlink()
+        with self.assertRaises(FileNotFoundError):operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
+        self.assertFalse(list(self.d.glob('*-sent.json')))
+        self.assertEqual(self.a.sent,0)
+
+    def test_immutable_worker_and_remote_tree(self):
+        self.a.rows['git/commits/'+self.a.head]['tree']['sha']='f'*40
+        with self.assertRaisesRegex(ValueError,'OFFICIAL_TREE'):self.step('prepare')
+        with self.assertRaisesRegex(ValueError,'SOURCE_TREE'):source.source_check(True)
+        source.activate()
+        self.addCleanup(cmd,['git','restore','--staged','--worktree','.'],Path.cwd())
+        p.bind_worker(self.a.note)
+        with self.assertRaises(ValueError):p.bind_worker(dict(self.a.note,url='https://staging.hirameki.dev/'))
+        with self.assertRaises(ValueError):p.bind_worker(dict(self.a.note,page=181))
+        cmd(['git','restore','--staged','tools/sitemap-series/campaign.py'],Path.cwd())
+        with self.assertRaisesRegex(ValueError,'SOURCE_TREE'):p.bind_worker(self.a.note)
 
     def test_single_send_in_race(self):
         self.a.active(False)
@@ -315,7 +368,7 @@ class Checks(unittest.TestCase):
         r.pop('presentation')
         series=self.a.note['resultSeries']
         r['binding']['series']=series
-        r.update(series=series,document={'state':'NORMAL','navigation':'BOUND_INITIAL_BLANK','documentDigest':'c'*64},speed='pass',
+        r.update(series=series,build=self.a.note['build'],document={'state':'NORMAL','navigation':'BOUND_INITIAL_BLANK','documentDigest':'c'*64},speed='pass',
                  display={'state':'unknown','reason':'READABILITY_UNCONFIRMED'},
                  operation={'state':'unknown','reason':'NO_ISOLATED_USE_TRIAL'},qualified=False,
                  reservationDigest=hashlib.sha256(p.canonical(self.a.note)).hexdigest())
@@ -335,17 +388,42 @@ class Checks(unittest.TestCase):
                repository_id=p.REPO_ID,head_repository_id=p.REPO_ID,head_branch=self.a.branch))
         self.a.rows[f'actions/runs/{self.a.run}/attempts/1/jobs?per_page=100']=dict(total_count=1,jobs=[job])
         self.a.rows[f'actions/runs/{self.a.run}/artifacts?per_page=100']=dict(total_count=1,artifacts=[a])
+        ticket=json.loads((self.d/'pilot-01-ticket.json').read_bytes())
         def receive(data):
-            return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now)
+            return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now,ticket=ticket)
+        for change in (dict(issued=self.now),dict(slot=1),dict(members=[]),dict(approval='a'*64)):
+            with patch.dict(ticket,change),self.assertRaises(ValueError):receive(blob)
         record=receive(blob)
         self.assertEqual((record['speed'],record['page'],record['run']),(80,182,self.a.run))
         self.assertIs(record['qualified'],False)
+        expected=record['expectedRow']
+        self.assertEqual(len(expected),14)
+        import sqlite3
+        from contextlib import closing
+        ddl=(HERE/'speed213.sql').read_bytes()
+        self.assertEqual(hashlib.sha256(ddl).hexdigest(),self.a.note['schema'])
+        path=self.d/'isolated.db'
+        with closing(sqlite3.connect(path)) as db,db:
+            db.executescript(ddl.decode())
+            insert='INSERT INTO pagebench_staging_speed213_v3 VALUES ('+','.join('?' for _ in expected)+')'
+            db.execute(insert,tuple(expected.values()))
+            for conflict in (expected,dict(expected,idx=181),dict(expected,artifact_id='314159')):
+                with self.assertRaises(sqlite3.IntegrityError):db.execute(insert,tuple(conflict.values()))
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as ro:
+            ro.row_factory=sqlite3.Row
+            records=[dict(row) for row in ro.execute('SELECT * FROM pagebench_staging_speed213_v3 WHERE series=? AND build_sha=? AND plan_sha256=? AND profile_sha256=? AND idx=?',tuple(expected.values())[:5])]
+            self.assertTrue(receive182.check_readback(record,records))
+        self.assertTrue(receive182.check_readback(record,[dict(expected)]))
+        for rows in [[],[expected,expected]]+[[dict(expected,**{k:None})] for k in expected]:
+            with self.assertRaises(ValueError):receive182.check_readback(record,rows)
         from independent.hosted_report import validate
         import campaign
         binding=campaign.signed_binding(182,str(self.a.run),self.a.head)
         projected=dict(r, document=dict(r['document'],displayHold='PAINT_REGION_VIEWPORT'),
                        display=dict(state='unknown',reason='PAINT_REGION_VIEWPORT'))
         validate(projected,binding,r['reservationDigest'])
+        for altered in (dict(r,build='1'*40),{k:v for k,v in r.items() if k!='build'}):
+            with self.assertRaises(ValueError):validate(altered,binding,r['reservationDigest'])
         for bad in (dict(state='pass',reason='INITIAL_INPUTS_AND_TWO_MATCHES'),dict(state='unknown',reason='NAV_CONTRAST')):
             with self.assertRaises(ValueError):
                 validate(dict(projected,display=bad),binding,r['reservationDigest'])

@@ -1,0 +1,165 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index d53b93cc8b8d905828bf9da04975ad95cf3b9e3d..e5f7c96207d72494c1392af3adbbca2230475edc 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,7 +11,7 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='493bb460c0d0587fffc0fac18e112ceea8d4437884268f1e01759112f5fa9cf2';
++const entryHash='2b16270e721a859a511e0c605de266bd8e166cc911969cfe6c279ff6d94e82b2';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+     grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index b7a3f379eb85fdc7015d09c394d6f4c77a225bd9..46d8c94494051f2afecb465e647f9535a4b455c1 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -5,7 +5,7 @@ from store import validate_performance
+
+ SERIES='PB_STAGING_SPEED_213_V3'
+ NAMESPACE='pagebench-staging-speed213-v3'
+-FIELDS=set('binding series reservationDigest settings score performance metrics observations uaProfile lighthouse chrome document speed display operation qualified markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split())
++FIELDS=set('binding build series reservationDigest settings score performance metrics observations uaProfile lighthouse chrome document speed display operation qualified markedPrefetch peak externalBytes brokerWaitUs traceSha256 traceBytes logSha256 clean'.split())
+
+
+ def axes_binding(base):
+@@ -14,7 +14,7 @@ def axes_binding(base):
+
+
+ def validate(report,base,reservation_digest):
+-    checked(set(report)==FIELDS and report['series']==SERIES and report['speed']=='pass' and
++    checked(set(report)==FIELDS and report['build']=='20a5a62751476dd33612cc914b0c2654d9d375ee' and report['series']==SERIES and report['speed']=='pass' and
+             report['qualified'] is False and report['reservationDigest']==reservation_digest and
+             re.fullmatch('[0-9a-f]{64}',reservation_digest),'AXES_REPORT')
+     validate_performance(report,axes_binding(base),PROFILE['product'])
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 31f13f6843e3388c6d2214b7863298563fcdcf25..0141a2ae596773b5694a008e3bc506009e0cc1aa 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -61,6 +61,17 @@ class ScopedBroker(ModuleLive):
+         self.buf=bytearray();self.bound=False
+     def pop(self):
+         p=super().pop()
++        if p.get('error') in ('BUILD_MISSING','BUILD_DUPLICATE','BUILD_MISMATCH'):
++            raise Stop(p['error'])
++        if p.get('kind')=='MAIN_HTML':
++            page=self.page
++            rec=page.resources.get(page.handle_ids.get(p.get('handle')),{})
++            require(rec.get('url')==DOC and rec.get('type')=='Document' and rec.get('method')=='GET'
++                    and p.get('responseCode')==200 and p.get('mime')=='text/html'
++                    and not hasattr(page,'verified_build'),'BUILD_BINDING')
++            versions=[h['value'] for h in p['responseHeaders'] if h['name'].lower()=='x-cache-version']
++            require(versions==['20a5a62751476dd33612cc914b0c2654d9d375ee'],'BUILD_BINDING')
++            page.verified_build=versions[0]
+         if INDEX == 170 and p.get('error') == 'SCOPE' and 'imageScope' in p and hasattr(self,'page'):
+             h=p.get('handle')
+             rec=self.page.resources.get(self.page.handle_ids.get(h),{}) if ident(h) else {}
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index 73a3d9c537c469edab187128cc4174744cbade5f..8c6ba03580c7957bee8ce4a5d13be2314a3390f0 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -149,6 +149,9 @@ def command_page(index,mode):
+             unit=watch.snapshot(row,timeout)
+         c.checked(verified_wait(unit),'CLEANUP')
+         w=holders[0];refused=proof(row,w);cold.confirm_notice(row);barrier=True
++        from policy import reservation, canonical
++        note=reservation(g['head'])
++        c.checked(getattr(w,'verified_build',None)==note['build'],'BUILD_BINDING')
+         art=w.artifacts;result=cold.audit_artifacts(art, dict(profile=c.PROFILE["series"],product=row["chrome"],binary=row["binary"]))
+         t=row['producer'];obs=result['observations']
+         c.checked(obs['broker_operations']==obs['broker_acks']==obs['broker_terminals']==t['http'] and
+@@ -156,9 +159,8 @@ def command_page(index,mode):
+                   result['version']=='13.6.0' and result['settingsDigest']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and
+                   result.get('browserProof')==c.IDENTITY and result['traceFrameMatched'] is True and result['profile']==c.PROFILE['series'],'AUDIT_BOUNDARY')
+         from independent.hosted_report import axes_binding, validate, SERIES
+-        from policy import reservation, canonical
+-        note_sha=c.digest(canonical(reservation(g['head'])))
+-        record=dict(binding=axes_binding(bind),series=SERIES,reservationDigest=note_sha,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
++        note_sha=c.digest(canonical(note))
++        record=dict(binding=axes_binding(bind),build=w.verified_build,series=SERIES,reservationDigest=note_sha,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
+           performance=result['performance'],metrics=result['metrics'],observations=obs,
+           uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],document=result['presentation'],speed='pass',display=result['display'],
+           operation={'state':'unknown','reason':'NO_ISOLATED_USE_TRIAL'},qualified=False,
+@@ -175,7 +177,7 @@ def command_page(index,mode):
+         # A partial navigation cannot qualify as a score. Even an observed redirect is
+         # not followed. Unknown process/protocol cleanliness stops all further starts.
+         t=row.get('producer') or {}
+-        labels={'CURRENT_BINDING','CURRENT_REGION','CURRENT_CHANGED','CURRENT_CAPTURE','CURRENT_DOCUMENT','CURRENT_ERROR','CURRENT_IMAGE','CURRENT_BLANK','CURRENT_REUSE','PAINT_VIEW','PAINT_NAVIGATION','PAINT_FRAME_ABSENT','PAINT_FRAME_METADATA','PAINT_STREAM_MISMATCH','PAINT_FCP_ORDER','PAINT_FRAME_STALE','PAINT_DATA_SIZE','PAINT_BASE64','PAINT_JPEG_DECODE','PAINT_DIMENSIONS','PAINT_REGION_FORMAT','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','LH_FRAME','LH_METRIC','LH_TRACE','NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
++        labels={'BUILD_MISSING','BUILD_DUPLICATE','BUILD_MISMATCH','BUILD_BINDING','CURRENT_BINDING','CURRENT_REGION','CURRENT_CHANGED','CURRENT_CAPTURE','CURRENT_DOCUMENT','CURRENT_ERROR','CURRENT_IMAGE','CURRENT_BLANK','CURRENT_REUSE','PAINT_VIEW','PAINT_NAVIGATION','PAINT_FRAME_ABSENT','PAINT_FRAME_METADATA','PAINT_STREAM_MISMATCH','PAINT_FCP_ORDER','PAINT_FRAME_STALE','PAINT_DATA_SIZE','PAINT_BASE64','PAINT_JPEG_DECODE','PAINT_DIMENSIONS','PAINT_REGION_FORMAT','PAINT_REGION_VIEWPORT','PAINT_REGION_SMALL','LH_FRAME','LH_METRIC','LH_TRACE','NAV_EXTRA_DOCUMENT','NAV_CDP_UNCONFIRMED','NAV_INITIAL_ID','NAV_START_FIELDS','NAV_TARGET_ABSENT','NAV_TARGET_DUPLICATE','NAV_TARGET_FRAME','NAV_TARGET_LOADER','NAV_OTHER_DOCUMENT','NAV_AFTER_TARGET','NAV_BLANK_LOADER','NAV_BLANK_COUNT','NAV_BLANK_ORDER','NAV_PREFIX_NO_URL','DOCUMENT_FRAME','LIVE_DOCUMENT','DOCUMENT_INK','NAV_CONTRAST','NAV_PAINT','ERROR_PAGE','HTTP_DOCUMENT','DOCUMENT_ROUTE','HTML_HEADING','HTML_LOCALE','HTML_CANONICAL','REDIRECT','HTTP_STATUS','RENDER_WITNESS','RENDER_GLYPHS',
+                 'DOCUMENT_SOURCE','DOCUMENT_DELIVERY','FONT_ROLE','AUDIT_BOUNDARY','TRACE_BIND','LH_REPORT','LH_ENGINE'}
+         label=str(exc) if isinstance(exc,(cold.Stop,ValueError)) and str(exc) in labels|cold.prior.STOPS else 'UNKNOWN'
+         denials=public_denials(t, index, labels|cold.prior.STOPS)
+diff --git a/tools/sitemap-series/runtime/channel.mjs b/tools/sitemap-series/runtime/channel.mjs
+index 35d1e504c18745c931ee88670dd0f90705a7b243..759f2fc5a545965afdcf182ae82554164caa1d49 100644
+--- a/tools/sitemap-series/runtime/channel.mjs
++++ b/tools/sitemap-series/runtime/channel.mjs
+@@ -3,7 +3,7 @@ import {Scheduler,faults} from './scheduler.mjs';
+ import {check,pairFaults,nodePairFacts} from './operations.mjs';
+ import {profile} from '../../single-page-audit/audit.mjs';
+
+-const reasons=new Set('STYLE_HINT STYLE_DOCUMENT STYLE_MIME HEADER_DUPLICATE HEADER_SYNTAX HEADER_AUTHORITY HEADER_PURPOSE HEADER_SHAPE HEADER_COVERAGE REQUEST BODY METHOD REDIRECT MIME TLS HEADERS DNS STOPPED ORIGIN BEACON OWNER FRAME PAIR REPLAY LIMIT NAVIGATION CANCELLED BYTES RESPONSE_HEADERS ENCODING HTTP_STATUS HOP_HEADERS TRUNCATED REFERER UA UPGRADE TRANSPORT CONNECTION_LIMIT CREDENTIAL SCOPE CLEANUP RESOURCE_TYPE'.split(' '));
++const reasons=new Set('STYLE_HINT STYLE_DOCUMENT STYLE_MIME HEADER_DUPLICATE HEADER_SYNTAX HEADER_AUTHORITY HEADER_PURPOSE HEADER_SHAPE HEADER_COVERAGE REQUEST BODY METHOD REDIRECT MIME TLS HEADERS DNS STOPPED ORIGIN BEACON OWNER FRAME PAIR REPLAY LIMIT NAVIGATION CANCELLED BYTES RESPONSE_HEADERS ENCODING BUILD_MISSING BUILD_DUPLICATE BUILD_MISMATCH HTTP_STATUS HOP_HEADERS TRUNCATED REFERER UA UPGRADE TRANSPORT CONNECTION_LIMIT CREDENTIAL SCOPE CLEANUP RESOURCE_TYPE'.split(' '));
+ for(const reason of [...faults,...pairFaults])reasons.add(reason);
+ export async function serve(input,write,agent,read,expectedWitness='STRICT',campaignPage){
+   let scheduler,receipt,stopped=false;
+diff --git a/tools/sitemap-series/runtime/https.mjs b/tools/sitemap-series/runtime/https.mjs
+index 7654db08dbccc3210f3ea9a7eb39fb3e416099ff..c778fba3969e6f48e81f70920a12f8d55d238321 100644
+--- a/tools/sitemap-series/runtime/https.mjs
++++ b/tools/sitemap-series/runtime/https.mjs
+@@ -26,6 +26,14 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
+         }
+         check(res.statusCode===200,res.statusCode>=300&&res.statusCode<400?'REDIRECT':'HTTP_STATUS');
+         const h=res.headersDistinct;
++        if (page?.index===182 && (op.kind==='MAIN_HTML'||op.type==='Document')) {
++          check(op.kind==='MAIN_HTML' && op.type==='Document' && op.url===documentFor(page) &&
++                op.method==='GET','NAVIGATION');
++          const versions=h['x-cache-version'];
++          check(Array.isArray(versions) && versions.length>0,'BUILD_MISSING');
++          check(versions.length===1,'BUILD_DUPLICATE');
++          check(versions[0]==='20a5a62751476dd33612cc914b0c2654d9d375ee','BUILD_MISMATCH');
++        }
+         check(!h.location&&!h['set-cookie']&&!h['www-authenticate']&&!h['proxy-authenticate']&&!h.upgrade,'RESPONSE_HEADERS');
+         check(!h['content-encoding']||h['content-encoding'].length===1&&h['content-encoding'][0].toLowerCase()==='identity','ENCODING');
+         check(h['content-type']?.length===1,'MIME');
+diff --git a/tools/sitemap-series/runtime/measure.test.mjs b/tools/sitemap-series/runtime/measure.test.mjs
+index ae65823c61fa680a6fb17f438948fb18235443e5..2ca1a72844d2cca00742749cb63df0afc8764359 100644
+--- a/tools/sitemap-series/runtime/measure.test.mjs
++++ b/tools/sitemap-series/runtime/measure.test.mjs
+@@ -31,6 +31,36 @@ function response(status=200,location,body=bytes,mime='text/html') {
+  };
+ }
+ const okOp=()=>verifyPair(...pair(),owner);
++const build='20a5a62751476dd33612cc914b0c2654d9d375ee';
++for (const [name,values,expected] of [
++  ['match',[build],null],['missing',undefined,'BUILD_MISSING'],['duplicate',[build,build],'BUILD_DUPLICATE'],
++  ['different',['0'.repeat(40)],'BUILD_MISMATCH'],['merged',[build+','+build],'BUILD_MISMATCH']]) {
++ test('reserved HTML build '+name,async()=>{
++   const target=selectPage(182),ctx={...owner,campaignPage:target};
++   const replies=[],failures=[];let sends=0;
++   const req=(o,cb)=>response()(o,res=>{
++     sends++;
++     if (values) {
++       res.headersDistinct['x-cache-version']=values;
++       for(const v of values)res.rawHeaders.push('X-Cache-Version',v);
++     }
++     cb(res);
++   });
++   const q=new Scheduler(ctx,(op,s,charge)=>readResponse(op,s,charge,{ua:profile.ua,page:target,request:req}),
++      r=>replies.push(r),reason=>failures.push(reason),profile.ua);
++   q.add(...pair(target.url,'Document','doc',target.url));
++   await Promise.all([...q.tasks]);
++   assert.equal(sends,1);
++   assert.deepEqual(failures,expected?[expected]:[]);
++   assert.equal(replies.length,expected?0:1);
++   if(!expected){
++     assert.equal(replies[0].kind,'MAIN_HTML');
++     assert.equal(replies[0].responseHeaders.find(h=>h.name==='X-Cache-Version').value,build);
++     q.release('hdoc','doc');assert.equal(q.receipt().ops,1);
++   }else assert.equal(q.document,false);
++   q.stop();
++ });
++}
+ test('frozen article documents retain the existing content query and origin limits',()=>{
+   for(const index of [166,170]){
+     const page=selectPage(index), bound={...owner,campaignPage:page};
