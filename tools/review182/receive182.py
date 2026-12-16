@@ -21,6 +21,17 @@ GATES=['Check campaign authorization','Restore the reviewed worker payload','Att
        'Publish bounded pilot coverage and individual sealed reports']
 
 
+from policy import ROUTES,page_note
+GATES=GATES[:-1]+[GATES[-1]+' '+str(i) for i,u in ROUTES]
+
+def verify_job(api,note,run,job,archives,now,*,ticket):
+    require(len(archives)==len(ROUTES),'COUNT')
+    pages=[verify(api,note,run,job,k,v,now,ticket=ticket) for k,v in archives.items()]
+    pages.sort(key=lambda x:x['reservation']['ordinal'])
+    require([r['page'] for r in pages]==list(dict(ROUTES)),'PAGE_SET')
+    return dict(run=run,job=job,attempt=1,head=note['head'],series=note['resultSeries'],
+                ticket=ticket,reservation=note,pages=pages,stored=False)
+
 def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
     require(all(positive(n) for n in (run,job_id,artifact_id)) and 0<len(blob)<=200000,'ARTIFACT_INPUT')
     control_checkout(reservation['head'])
@@ -40,11 +51,18 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
     steps=[(s['name'],s['conclusion']) for s in job['steps'] if s['name'] in GATES]
     require(steps==[(name,'success') for name in GATES],'REQUIRED_STEPS')
     artifacts=api(f'actions/runs/{run}/artifacts?per_page=100')
-    require(artifacts['total_count']==len(artifacts['artifacts'])==1,'ARTIFACT_COUNT')
-    a=artifacts['artifacts'][0]
+    items=artifacts['artifacts']
+    mapping={NAMESPACE+'-'+str(i):i for i,u in ROUTES}
+    require(artifacts['total_count']==len(items)==len({a['id'] for a in items})==len(mapping) and
+            {a['name'] for a in items}==set(mapping),'ARTIFACT_COUNT')
+    a,=[item for item in items if item['id']==artifact_id]
+    idx=mapping[a['name']]
+    page=page_note(note,idx)
+    digest=hashlib.sha256(canonical(page)).hexdigest()
+    filename=f'{idx}-1.json'
     sha=hashlib.sha256(blob).hexdigest()
     leg=a['workflow_run']
-    require(a['id']==artifact_id and a['name']==NAMESPACE and a['expired'] is False and a['size_in_bytes']==len(blob)
+    require(a['id']==artifact_id and a['expired'] is False and a['size_in_bytes']==len(blob)
             and a['digest']=='sha256:'+sha and leg['id']==run and leg['head_sha']==note['head']
             and leg['repository_id']==leg['head_repository_id']==REPO_ID and leg['head_branch']==note['ref'].removeprefix('refs/heads/'),'ARTIFACT')
     # Use the independently restored, byte-pinned original validator and row contract.
@@ -53,29 +71,37 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
     import campaign, signed_store
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         members=z.infolist()
-        require(len(members)==2 and {m.filename for m in members}=={'coverage.json','170-1.json'} and
+        require(len(members)==len({m.filename for m in members}) and {m.filename for m in members} in ({'coverage.json',filename},{'coverage.json'}) and
                 all(m.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED) and not m.flag_bits&1
-                and 0<m.file_size<=(16384 if m.filename=='170-1.json' else 131072) for m in members),'ARCHIVE')
-        raw=z.read('170-1.json')
+                and 0<m.file_size<=(16384 if m.filename==filename else 131072) for m in members),'ARCHIVE')
+        raw=z.read(filename) if filename in z.namelist() else None
         cover=signed_store.parse(z.read('coverage.json'))
-    require(set(cover)=={'run','head','plan','series','outcomes'} and cover['run']==str(run) and
+    require(set(cover)=={'run','head','plan','series','outcomes','reservation','ordinal'} and cover['reservation']==digest and cover['ordinal']==page['ordinal'] and cover['run']==str(run) and
             cover['head']==note['head'] and cover['plan']==PLAN and cover['series']==note['resultSeries'] and len(cover['outcomes'])==1,'COVERAGE')
     o=cover['outcomes'][0]
+    if raw is None:
+        from serial_proof import allowed
+        from unit_evidence import verified_wait,public
+        require(o['state']=='FAILED' and o['index']==idx and allowed(o)
+                and public(o['unitEvidence'])==o['unitEvidence'] and verified_wait(o['unitEvidence']),'NOT_CLEAN')
+        return dict(reservation=page,series=note['resultSeries'],page=idx,url=page['url'],run=run,job=job_id,
+                    artifact=artifact_id,attempt=1,head=note['head'],zipSha256=sha,reportSha256=None,
+                    state='HELD',reason=o['first'],qualified=False,stored=False)
     report_sha=hashlib.sha256(raw).hexdigest()
-    require(set(o)=={'index','state','clean','report','retirement'} and o['index']==170 and
+    require(set(o)=={'index','state','clean','report','retirement'} and o['index']==idx and
             o['state']=='SCORED_AWAITING_OFFICIAL' and o['clean'] is True and
             campaign.completed_retirement(o) and o['report']==report_sha,'OUTCOME')
-    binding=campaign.signed_binding(170,str(run),note['head'])
+    binding=campaign.signed_binding(idx,str(run),note['head'])
     from independent.hosted_report import validate
     report=signed_store.parse(raw)
-    validate(report,binding,hashlib.sha256(canonical(note)).hexdigest())
+    validate(report,binding,digest)
     require(report['build']==note['build'] and raw==canonical(report) and report['settings']==note['method'] and
-            report['binding']['target']==note['url'],'CANONICAL_REPORT')
+            report['binding']['target']==page['url'],'CANONICAL_REPORT')
     expected=dict(series=note['resultSeries'],build_sha=note['build'],plan_sha256=PLAN,
-                  profile_sha256=note['profileDigest'],idx=note['page'],run_id=str(run),job_id=str(job_id),
+                  profile_sha256=note['profileDigest'],idx=idx,run_id=str(run),job_id=str(job_id),
                   attempt=1,head_sha=note['head'],reservation_sha256=report['reservationDigest'],
                   artifact_id=str(artifact_id),zip_sha256=sha,report_sha256=report_sha,report_json=raw.decode('utf-8'))
-    return dict(expectedRow=expected,series=note['resultSeries'],page=170,url=note['url'],run=run,job=job_id,artifact=artifact_id,
+    return dict(expectedRow=expected,series=note['resultSeries'],page=idx,reservation=page,state='READBACK_REQUIRED',url=page['url'],run=run,job=job_id,artifact=artifact_id,
                 attempt=1,head=note['head'],zipSha256=sha,reportSha256=report_sha,report=report,
                 speed=report['score'],display=report['display'],operation=report['operation'],qualified=False,
                 stored=False)
@@ -115,5 +141,5 @@ if __name__=='__main__':
         create(args.output,record)
         print('VERIFIED_INDEPENDENT_SPEED_ONLY')
     except Exception:
-        print('PAGEBENCH_170_RECEIVER_HOLD',file=sys.stderr)
+        print('PAGEBENCH_SERIAL_RECEIVER_HOLD',file=sys.stderr)
         sys.exit(2)

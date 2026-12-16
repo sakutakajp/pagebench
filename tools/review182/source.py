@@ -24,7 +24,8 @@ CURRENT_TREE = 'a6238bc7a8a5dc76ef772b5968161adcb8a05293'
 V3_FIRST = '6e3eaadb50dae84ac1c40167e2f19a402e5ee5d5'
 V3_DICE = '912af2c763bf3282cd5b25f2fa466ddf39d9a06d'
 V3_DISCOUNT = '927a03eef2f7b8f845f776b17954bcaf103d749b'
-ACTIVE_TREE = '7e3063ada60220b0890a1d02b309ab9e38a15175'
+V3_PERCENTAGE = '7e3063ada60220b0890a1d02b309ab9e38a15175'
+ACTIVE_TREE = '9d8078cd8f9a701d0ab67f283fbb3c60339006b0'
 V3_BASE_TREE = 'c110a6f5c2f6442baad62345cae72e232b991ef5'
 QUEUE_FINAL_TREE = '4b0fb00b9043e5cacdb0b36ab1e1f7d8beb4d3ea'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
@@ -117,6 +118,10 @@ def activate():
     require(git('write-tree')==V3_DISCOUNT,'V3_DISCOUNT')
     delta=(HERE/'percentage-pilot.patch').read_bytes()
     require(hashlib.sha256(delta).hexdigest()=='ecb58c03953dec2ae2c6bc6e843d917d70b11d4d13f62ffe8967c0375bbb2914','PERCENTAGE_PATCH')
+    git('apply','--index','-',data=delta)
+    require(git('write-tree')==V3_PERCENTAGE,'V3_PERCENTAGE')
+    delta=(HERE/'radix-series.patch').read_bytes()
+    require(hashlib.sha256(delta).hexdigest()=='a397b86637046c114165199116e548b11fe1e5cf69bc05c9ca8bf6eea6a903c8','RADIX_PATCH')
     git('apply','--index','-',data=delta)
     source_check(True)
 

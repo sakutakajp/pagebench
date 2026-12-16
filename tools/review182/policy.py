@@ -56,7 +56,10 @@ BRANCH_PREFIX = OLD[0]+'/fixed-'
 PREVIOUS=dict(head='f97fb65c00b0c5b9fcd17a18e08a9fc060d7552a',tree='b861098f39cef74124ed8d0edafa0a21fb1cb437',number=33)
 DICE_PILOT=dict(head='65c6660d56a2790bf067a0ecd0ca6dd37b236246',tree='2b1fe36b8bf9ad3f7d51a59b967e3ea9afeadba1',number=34)
 DISCOUNT_PILOT=dict(head='9323e9e04f0b5cb41622bfe05c1c5a25a04b181b',tree='5b8d2162c2de55da434167cb222f481f8ea77141',number=35)
+ROUTES=((164, 'https://staging.hirameki.dev/ja/math/binary/'), (169, 'https://staging.hirameki.dev/ja/math/octal/'))
+PERCENT_PILOT=dict(head='9ca89676073e6fd417c90856a176a041d2aacd37',tree='65956c1d7e45c63f17e028e361f115ed93cce396',number=36)
 PRIOR_RUNS = (
+    (49791162847,PERCENT_PILOT['head'],36,BRANCH_PREFIX),
     (49787229742,DISCOUNT_PILOT['head'],35,BRANCH_PREFIX),
     (49783074037,DICE_PILOT['head'],34,BRANCH_PREFIX),
     (49779385525,PREVIOUS['head'],33,BRANCH_PREFIX),
@@ -135,37 +138,68 @@ class GitHub:
             'X-GitHub-Api-Version':'2026-03-10','Accept':'application/vnd.github+json'})
         try:
             with self.http.open(req,timeout=12) as res:
-                require(res.status==200 and res.geturl()==url and 'rel="next"' not in res.headers.get('Link',''),'API_PAGE')
+                require(res.status==200 and res.geturl()==url,'API_PAGE')
                 data=res.read(4_000_001)
                 require(len(data)<=4_000_000,'API_SIZE')
-                return json.loads(data)
+                return paged(path,json.loads(data),'rel="next"' in res.headers.get('Link',''))
         except HTTPError as err:
             if err.code==404 and path in ['git/ref/heads/'+name for name in OLD]:
                 return None
             raise
 
 
+HISTORY_PATH='actions/runs?created=%3E%3D'+START+'&per_page=100'
+LANE_PATH=f'actions/workflows/{WORKFLOW}/runs?per_page=100'
+
+def paged(path,data,more):
+    if path.split('&page=')[0] in (HISTORY_PATH,LANE_PATH):
+        require('_more' not in data,'UNEXPECTED_PAGE')
+        return dict(data,_more=more)
+    require(not more,'API_PAGE')
+    return data
+
+def scan(api,path):
+    require(path in (HISTORY_PATH,LANE_PATH),'PAGE_PATH')
+    rows=[]
+    total=None
+    for n in range(1,4):
+        r=api(path if n==1 else path+'&page='+str(n))
+        if total is None:total=r['total_count']
+        require(type(total) is int and 0<total<=300 and total==r['total_count'] and
+                len(r['workflow_runs'])==min(100,total-len(rows)) and
+                r.get('_more',False) is (total>100*n),'PAGE_COUNT')
+        rows.extend(r['workflow_runs'])
+        if len(rows)==total:break
+    require(len({r['id'] for r in rows})==len(rows)==total,'PAGE_DUPLICATE')
+    return dict(total_count=total,workflow_runs=rows)
+
+def history_pages(api,path):
+    first=scan(api,path)
+    def signature(h):return [(r['id'],r['run_attempt'],r['status'],r.get('conclusion')) for r in h['workflow_runs']]
+    require(signature(first)==signature(scan(api,path)),'PAGE_CHANGED')
+    return first
+
 def allocation(api, run=None):
     for name in OLD:
         require(api('git/ref/heads/'+name) is None,'OLD_REF')
     for prefix in ('tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first'):
         require(api('git/matching-refs/'+prefix)==[],'OLD_RESERVATION')
-    history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
+    history=history_pages(api,HISTORY_PATH)
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==82 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==83 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=300 and len(SPENT)-79<100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
     require((wf['id'],wf['path'],wf['state'])==(WORKFLOW,PATH,'active'),'WORKFLOW')
-    lane=api('actions/workflows/'+str(WORKFLOW)+'/runs?per_page=100')
+    lane=history_pages(api,LANE_PATH)
     for prior_id,prior_head,number,prefix in PRIOR_RUNS:
         prior=api(f'actions/runs/{prior_id}')
         require(prior['id']==prior_id and prior['workflow_id']==WORKFLOW and prior['path']==PATH and
                 repo(prior['repository']) and repo(prior['head_repository']) and prior['head_sha']==prior_head and
                 prior['head_branch']==prefix+prior_head and prior['event']=='push' and
                 prior['run_attempt']==1 and prior['run_number']==number and prior['status']=='completed' and
-                prior['conclusion']==('success' if prior_id in (48266483568,48278909343,48290955080,48529154355,49787229742) else 'failure'),'PRIOR_RUN')
+                prior['conclusion']==('success' if prior_id in (48266483568,48278909343,48290955080,48529154355,49787229742,49791162847) else 'failure'),'PRIOR_RUN')
     for previous,release,_,artifact,digest in PILOTS:
         rows=api(f'actions/runs/{previous}/artifacts?per_page=100')
         require(rows['total_count']==len(rows['artifacts'])==1,'PILOT_ARCHIVE')
@@ -184,13 +218,13 @@ def reservation(head):
     tree=subprocess.check_output(['git','-C',str(root),'rev-parse','--verify',head+'^{tree}'],text=True).strip()
     require(re.fullmatch('[0-9a-f]{40}',tree),'CONTROL_TREE')
     prior=hashlib.sha256(canonical(sorted(SPENT))).hexdigest()
-    require(prior=='b07460fbe4adc7632fcdd7b40738d8ad6e292ad081ced5ced1c9aea04324b0e6','PRIOR_SET')
+    require(prior=='cf9cb04bfaebe0877d665fe31cfd861879027edca8e0fe965ae8e065f5c4d1d3','PRIOR_SET')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
                 controlTree=tree,workerTree=ACTIVE_TREE,workflowHash=hashlib.sha256((root/PATH).read_bytes()).hexdigest(),
                 setHash='d055efb614b5130a0b3ee800e3c947e81f6baca739554c73e49204cd0f89a079',
-                prior=prior,budgetBefore=218,campaignLimit=100,maxStarts=1,number=36,attempt=1,pilot=4,
+                prior=prior,budgetBefore=217,campaignLimit=100,maxStarts=1,number=37,attempt=1,pilot=5,
                 validFrom=int(instant(VALID_FROM)),until=int(instant(EXPIRY)),
-                page=170,resultSeries='PB_STAGING_SPEED_213_V3',url='https://staging.hirameki.dev/ja/math/percentage-calculator/',
+                pages=[dict(page=i,url=u) for i,u in ROUTES],resultSeries='PB_STAGING_SPEED_213_V3',
                 plan=PLAN,manifest='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9',
                 rawSitemap='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51',
                 profile=SERIES,profileDigest='afbcbe32e2e2022cc9ac7cade344bb198a74f65b575a6c4b705fcd6cd7d388be',
@@ -202,17 +236,23 @@ def reservation(head):
 def contract(note):
     # One bounded release of the approved campaign. Future releases require real predecessor evidence.
     return dict(series=note['resultSeries'],plan=PLAN,method=note['method'],browser={'assets': 'bba2569388da8fd19d0fdb6d36b90567aefaeb685340b8ea5dbf396d58269abd', 'binary': 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5', 'package': 'fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78', 'product': 'Chrome/158.0.8127.107', 'series': 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2', 'version': '158.0.8127.107-1'},
-                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=hashlib.sha256(canonical(sorted(SPENT-{49779385525,49783074037,49787229742}))).hexdigest(),
-                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=4,visits=4,
+                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=hashlib.sha256(canonical(sorted(SPENT-{49779385525,49783074037,49787229742,49791162847}))).hexdigest(),
+                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=5,visits=6,
                 build=note['build'],worker=hashlib.sha256(canonical(dict(tree=note['workerTree']))).hexdigest(),
-                workflowHash=note['workflowHash'],stable=[],releases=[PREVIOUS,DICE_PILOT,DISCOUNT_PILOT,dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
+                workflowHash=note['workflowHash'],stable=[164,169],releases=[PREVIOUS,DICE_PILOT,DISCOUNT_PILOT,PERCENT_PILOT,dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
 
+
+def page_note(note,index):
+    require(type(index) is int and note==reservation(note['head']) and index in dict(ROUTES),'SUBJECT')
+    return dict(reservation=hashlib.sha256(canonical(note)).hexdigest(),head=note['head'],
+                ordinal=list(dict(ROUTES)).index(index),page=index,url=dict(ROUTES)[index],visit=1)
 
 def check_ticket(note,ticket,now):
+    require(note==reservation(note['head']),'SUBJECT')
     policy=contract(note)
-    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=3,issued=ticket['issued'],
-                  expires=note['until'],release=policy['releases'][3],
-                  members=[[note['page'],hashlib.sha256(note['url'].encode()).hexdigest(),1]])
+    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=4,issued=ticket['issued'],
+                  expires=note['until'],release=policy['releases'][4],
+                  members=[[i,hashlib.sha256(u.encode()).hexdigest(),1] for i,u in ROUTES])
     require(type(ticket['issued']) is int and note['validFrom']<=ticket['issued']<=now and
             now+1920<note['until'] and canonical(ticket)==canonical(expected),'PILOT_TICKET')
 
@@ -236,9 +276,9 @@ def bind_worker(note):
     require(resume.select(series_history(release,resume.history(),selected),c.SELECTION,selected)==c.SELECTION,
             'PILOT_SCOPE')
     urls=[c.target(i)['target'] for i in range(213)]
-    require(c.SELECTION==(note['page'],) and len(set(urls))==213 and
+    require(c.SELECTION==tuple(dict(ROUTES)) and len(set(urls))==213 and
             hashlib.sha256(canonical([hashlib.sha256(u.encode()).hexdigest() for u in urls])).hexdigest()==note['setHash'] and
-            c.target(note['page'])['target']==note['url'] and note['resultSeries']==result_series and
+            all(c.target(i)['target']==u for i,u in ROUTES) and note['resultSeries']==result_series and
             (note['plan'],note['manifest'],note['rawSitemap'])==(c.PLAN,c.MANIFEST,c.XML) and
             note['workerTree']==ACTIVE_TREE and note['profile']==c.PROFILE['series'] and contract(note)['browser']==c.PROFILE and
             hashlib.sha256(canonical([note['method'],c.PROFILE,'13.6.0'])).hexdigest()==note['profileDigest'],
@@ -261,9 +301,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==36 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==37 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench v3 pilot 170 '+note['head'] and
+            and row['display_title']=='Pagebench v3 serial 164-169 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     commit=api('git/commits/'+note['head'])
     require(commit['sha']==note['head'] and commit['tree']['sha']==note['controlTree'],'OFFICIAL_TREE')
@@ -280,26 +320,27 @@ PILOTS = (
     (49779385525, PREVIOUS, 182, 16989791821, '931d086d65eaa79a82370aa467deef2db5291dcf7221d5389a5692ff34405829'),
     (49783074037, DICE_PILOT, 181, 16992442938, 'e0f87ecee237614d65993649b37f793026f2404afae59a662a88e9518ac3ef94'),
     (49787229742, DISCOUNT_PILOT, 166, 16995036913, 'd69be4234da365dd7ec66d12bf1fb75f4d1a1405c2404e837864188cda9479fe'),
+    (49791162847,PERCENT_PILOT,170,16997545343,'72523a606f2d5d60e5c1d015c3439d7a67a289d1bafa33b90f0377fb2917fe50'),
 )
 
 
 def series_history(note,legacy,run):
     import resume
     require(note==reservation(note['head']) and note['resultSeries']=='PB_STAGING_SPEED_213_V3'
-            and note['page']==170 and note['pilot']==4 and note['number']==36,'SERIES_BINDING')
+            and note['pages']==[dict(page=i,url=u) for i,u in ROUTES] and note['pilot']==5 and note['number']==37,'SERIES_BINDING')
     remaining,seen,_=resume.summary(legacy)
     require(legacy==resume.history() and remaining>0 and run not in legacy['runs']
             and all(r['kind']!='IN_PROGRESS' for r in legacy['runs'].values()),'PRIOR_HISTORY')
     # Migration pilot needs affirmative evidence of the previous, different
     # series being finished. No uncertain, open or unresolved predecessor.
-    statuses={k:r['states'][r['selection'].index(170)] for k,r in legacy['runs'].items() if 170 in r['selection']}
-    require(170 in seen and statuses=={'46848516675':'UNATTEMPTED','46854839752':'UNATTEMPTED',
-            '46860928251':'UNATTEMPTED','46867214979':'FAILED','46873054198':'STORED_READBACK'},'LEGACY_READBACK')
+    for ix,prior_id in ((164,'46793332333'),(169,'46799149611')):
+        statuses={k:r['states'][r['selection'].index(ix)] for k,r in legacy['runs'].items() if ix in r['selection']}
+        require(ix in seen and statuses=={prior_id:'STORED_READBACK'},'LEGACY_READBACK')
     require([r for r in PRIOR_RUNS if r[3]==BRANCH_PREFIX]==
             [(i,r['head'],r['number'],BRANCH_PREFIX) for i,r,_,_,_ in reversed(PILOTS)] and
             contract(note)['releases'][:-1]==[r for _,r,_,_,_ in PILOTS] and
             len(PILOTS)+1==note['pilot'] and run not in {str(i) for i in SPENT},'PILOT_HISTORY')
-    current=dict(plan=PLAN,runs={str(i):dict(selection=[ix],states=['STORED_READBACK' if i==49787229742 else 'FAILED'],archive=digest,
+    current=dict(plan=PLAN,runs={str(i):dict(selection=[ix],states=['STORED_READBACK' if i in (49787229742,49791162847) else 'FAILED'],archive=digest,
                  kind='JA_BATCH',head=release['head']) for i,release,ix,_,digest in PILOTS})
-    require(resume.summary(current)[:2]==(97,{166,181,182}),'PILOT_COVERAGE')
+    require(resume.summary(current)[:2]==(96,{166,170,181,182}),'PILOT_COVERAGE')
     return current

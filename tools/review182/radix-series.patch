@@ -1,0 +1,435 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index a5152df0c830c25fcbb38d5be351167064ccccd1..b54b865a4f031d6e37f1a67f751d16dfa86ca7ed 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -11,10 +11,10 @@ import {profile} from '../single-page-audit/audit.mjs';
+ import {selectPage,planDigest} from './target.mjs';
+ const root=fileURLToPath(new URL('../../',import.meta.url)).replace(/\/$/,'');
+ const entry='tools/sitemap-series/runner.py';
+-const entryHash='9e164afaf2199af5d8ddeb52708033e966b104a7686f66cd338fd9952cebd24c';
++const entryHash='900de7a8b864c028a377b6cd037a3858041f518a381de5c23e7519311a03dbaf';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==170 || grant.plan!==planDigest || mode!=='--page' ||
++    ![164, 169].includes(grant.index) || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 2cc6203fc8343bf64db14b06266d3f71e7719133..490906de81e44bfb882ab33f9e30a4c6f2f0d805 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(170,)
++SELECTION=(164, 169)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+diff --git a/tools/sitemap-series/independent/axes.mjs b/tools/sitemap-series/independent/axes.mjs
+index 9d630311e6c041e91a8e10e0bdee42f691ba229c..f39d22e3c42c830f3965e5b2294c52b665fe80b1 100644
+--- a/tools/sitemap-series/independent/axes.mjs
++++ b/tools/sitemap-series/independent/axes.mjs
+@@ -17,6 +17,11 @@ export function selectOne(index,url) {
+ }
+ 
+ export function display(input,page,documentProof) {
++  if([164, 169].includes(page.index)){
++    if(documentProof?.displayHold)return unknown(documentProof.displayHold);
++    try { verifyPresentation(input,page); } catch {return unknown('READABILITY_UNCONFIRMED')}
++    return unknown('TEMPLATE_PENDING');
++  }
+   if(page.index===170){
+     if(input.existingDocument?.state==='CALCULATOR')return outcome('fail','CONTROL_MISSING_HIDDEN_OR_WRONG');
+     if(documentProof?.displayHold)return unknown(documentProof.displayHold);
+diff --git a/tools/sitemap-series/independent/body.test.mjs b/tools/sitemap-series/independent/body.test.mjs
+index a9859ec9d04dea7eb26bfaae270b6321ca140b77..192d269339f4a707ef918b6069ea183903784a67 100644
+--- a/tools/sitemap-series/independent/body.test.mjs
++++ b/tools/sitemap-series/independent/body.test.mjs
+@@ -5,7 +5,8 @@ import {verifyDocument} from './document.mjs';
+ import {display,sha} from './axes.mjs';
+ import {fixture} from './fixture.mjs';
+ import {selectPage} from '../target.mjs';
+-const page=selectPage(170),title='パーセント計算ツール',text='計算例のある試験用の本文です。';
++for (const [i,title] of [[164,'2進数変換ツール'],[169,'8進数変換ツール']]){
++const page=selectPage(i),text='計算例のある試験用の本文です。';
+ function read(fault){
+   const el=innerText=>({innerText,isConnected:true,closest:()=>null,checkVisibility:()=>true,querySelector:()=>null});
+   const h=el(title),p=el(text),input=Object.assign(el(''),{getBoundingClientRect:()=>({left:20,top:200,width:66,height:20,right:86,bottom:220})});
+@@ -32,7 +33,7 @@ function sample(mode='normal'){
+   i.originalHTML=html.toString('base64');i.operations[0].bytes=html.length;
+   i.brokerDeliveries[0].documentBodyDigest=sha(html);
+   i.documentRead={...read(),currentPaint:'CURRENT_INK',crops:i.documentRead.crops};
+-  i.existingDocument={state:'READ',text:title,calculator:'PERCENTAGE_1000_AT_0',documentURL:page.url,lang:'ja',fontsSettled:true};
++  i.existingDocument={state:'READ',text:title,documentURL:page.url,lang:'ja',fontsSettled:true};
+   return i;
+ }
+ test('generic body has no field label dependency',()=>{
+@@ -43,9 +44,9 @@ test('generic body has no field label dependency',()=>{
+ });
+ test('normal article evidence and calculator status are independent',()=>{
+   const i=sample();const proof=verifyDocument(i,page);
+-  assert.equal(display(i,page,proof).reason,'INITIAL_PERCENTAGE_STATE');
++  assert.equal(display(i,page,proof).reason,'TEMPLATE_PENDING');
+   assert.ok(!JSON.stringify(proof).includes(text));
+-  for (const [state,expected] of [['CALCULATOR','fail'],['UNAVAILABLE','unknown']]){
++  for (const [state,expected] of [['CALCULATOR','unknown'],['UNAVAILABLE','unknown']]){
+     i.existingDocument={state};
+     assert.deepEqual(verifyDocument(i,page),proof);
+     assert.equal(display(i,page,proof).state,expected);
+@@ -58,3 +59,5 @@ for(const [label,alter] of Object.entries({
+   incorrectLoader:i=>i.log[2].params.loaderId='x',missingFrame:i=>i.trace.traceEvents.pop(),
+   delivery:i=>i.brokerDeliveries[0].ack=false,missingResource:i=>i.log.splice(1,1)
+ }))test('no speed on '+label,()=>{const i=sample();alter(i);assert.throws(()=>verifyDocument(i,page))});
++
++}
+diff --git a/tools/sitemap-series/independent/capture.py b/tools/sitemap-series/independent/capture.py
+index 4f2cad9cdb8946563427757cb643ffa74602a120..7b4e0f027604da607d5fa40c5dd2ff95e2f27003 100644
+--- a/tools/sitemap-series/independent/capture.py
++++ b/tools/sitemap-series/independent/capture.py
+@@ -2,7 +2,6 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+-URL = "https://staging.hirameki.dev/ja/math/percentage-calculator/"
+ 
+ 
+ def expression():
+@@ -21,6 +20,7 @@ def expression():
+ 
+ 
+ def capture(worker):
++    from stage_config import DOC as URL
+     from protocol import Wire
+     # Create an isolated world in this specific frame while it is held by the owner.
+     # The expression is compiled locally from the immutable worker tree, never from the page.
+diff --git a/tools/sitemap-series/independent/current.py b/tools/sitemap-series/independent/current.py
+index 6c43fa7391abeb7dbd6f38a84f7cd3fcb0f0499d..757a5926faf2afe855c5a1ab7a93281c8122a3bd 100644
+--- a/tools/sitemap-series/independent/current.py
++++ b/tools/sitemap-series/independent/current.py
+@@ -6,7 +6,8 @@ from pathlib import Path
+ import subprocess
+ 
+ ROOT = Path(__file__).resolve().parent
+-LIVE = "https://staging.hirameki.dev/ja/math/percentage-calculator/"
++REVIEWED = ('https://staging.hirameki.dev/ja/math/binary/', 'https://staging.hirameki.dev/ja/math/octal/')
++LIVE = REVIEWED[0]
+ FIXTURE = "https://timeline.invalid/one"
+ 
+ 
+@@ -22,7 +23,7 @@ def identity(page):
+ def scope(page, url):
+     closed = (url == FIXTURE and page.role == 'PROBE' and page.source is None and
+               getattr(page, 'current_fixture', False))
+-    measured = (url == LIVE and page.role == 'MEASURE' and page.source is not None and
++    measured = (url in REVIEWED and page.role == 'MEASURE' and page.source is not None and
+                 page.tally['stage'] == 'RENDER' and not page.cut)
+     return (page.trace_phase == 'SEALED' and page.r['trace_closed'] is True and
+             page.r['chrome'] == 'Chrome/158.0.8127.107' and page.r['page_bound'] and
+diff --git a/tools/sitemap-series/independent/document-read.mjs b/tools/sitemap-series/independent/document-read.mjs
+index 6f8fe617c17c305727db37eee270023ef0304c6f..1cb6b614e035a73e1af3400b7a5d4c95b7e78277 100644
+--- a/tools/sitemap-series/independent/document-read.mjs
++++ b/tools/sitemap-series/independent/document-read.mjs
+@@ -29,7 +29,7 @@ export function readDocument(doc, win) {
+     }
+   }
+   if (crops.length < 2) return {state:'DOCUMENT_UNKNOWN'};
+-  if(doc.URL==='https://staging.hirameki.dev/ja/math/percentage-calculator/' ||
++  if(['https://staging.hirameki.dev/ja/math/binary/', 'https://staging.hirameki.dev/ja/math/octal/'].includes(doc.URL) ||
+      doc.URL==='https://timeline.invalid/one'){
+     // Find non-interactive article prose in a tool body, never text from a form,
+     // related links, the title or the page shell. No value is read from a field.
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+index 5b8f4492f023818cc4daf4c63b44fd343f678fe7..811c5c232f6ee9f7fb6dcb35c09761c97d43f061 100644
+--- a/tools/sitemap-series/independent/document.mjs
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -22,7 +22,7 @@ export function verifyDocument(input, page) {
+   const url = documentFor(page);
+   // Only the adapter reviewed for this pilot can use this entry, even for another plan member.
+   // The historical 182 branch is used by the offline control suite only.
+-  need((page.index===170 && url==='https://staging.hirameki.dev/ja/math/percentage-calculator/') || page.index === 182 || (page.index===181 && url==='https://staging.hirameki.dev/ja/random/dice/'), 'TEMPLATE_PENDING');
++  need(([164, 169].includes(page.index) && url===['https://staging.hirameki.dev/ja/math/binary/', 'https://staging.hirameki.dev/ja/math/octal/'][[164, 169].indexOf(page.index)]) || page.index === 182 || (page.index===181 && url==='https://staging.hirameki.dev/ja/random/dice/'), 'TEMPLATE_PENDING');
+   const docs = input.operations.filter(o=>o.type==='Document');
+   const doc = docs[0];
+   need(docs.length===1 && doc.method==='GET' && doc.url===url && doc.mime==='text/html', 'DOCUMENT_ROUTE');
+@@ -45,7 +45,7 @@ export function verifyDocument(input, page) {
+   need(input.headingGlyphs?.some(f=>Number.isSafeInteger(f.glyphCount) && f.glyphCount>0 && f.postScriptName),'DOCUMENT_FONT');
+   const navigation=committedNavigation(input.trace.traceEvents,input.frame,input.loader,input.initialLoader,url,input.log);
+   need(Array.isArray(seen.crops) && seen.crops.length===2 && JSON.stringify(seen.crops[0])!==JSON.stringify(seen.crops[1]),'DOCUMENT_INK');
+-  if(page.index===170){
++  if([164, 169].includes(page.index)){
+     verifyResources(input,page);
+     need(seen.currentPaint==='CURRENT_INK' && Array.isArray(seen.bodyCrops) &&
+       seen.bodyCrops.length===2 && typeof seen.prose==='string' &&
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index 652e075d4ce354ae9225c5e0d552c4cda7c8162d..1e8c4448ef9eab61d521da757d47d3147178641a 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -9,7 +9,8 @@ FIELDS=set('binding build series reservationDigest settings score performance me
+ 
+ 
+ def axes_binding(base):
+-    checked(base==signed_binding(170,base['run'],base['head']), 'BINDING')
++    from campaign import SELECTION
++    checked(base['index'] in SELECTION and base==signed_binding(base['index'],base['run'],base['head']), 'BINDING')
+     return {**base,'series':SERIES}
+ 
+ 
+@@ -31,5 +32,5 @@ def validate(report,base,reservation_digest):
+             report['display'] in (dict(state='unknown',reason='PAINT_FRAME_STALE'),dict(state='unknown',reason='NAV_CONTRAST'),
+                 dict(state='unknown',reason='PAINT_REGION_VIEWPORT'),dict(state='unknown',reason='PAINT_REGION_SMALL'),
+                 dict(state='unknown',reason='READABILITY_UNCONFIRMED'),
+-                dict(state='unknown',reason='TEMPLATE_PENDING'),dict(state='pass',reason='INITIAL_PERCENTAGE_STATE'),
++                dict(state='unknown',reason='TEMPLATE_PENDING'),
+                 dict(state='fail',reason='CONTROL_MISSING_HIDDEN_OR_WRONG')), 'AXES_STATUS')
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index ecb08763d59f818f6289aa37f46fe39449439882..cc5a3d99ffed0a82aec07dc9239a54df5d8c8335 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -5,7 +5,7 @@ import {selectPage} from '../target.mjs';
+ try {
+   const index=Number(process.argv[2]);
+   if (process.argv.length!==3 || String(index)!==process.argv[2])throw Error('INDEX');
+-  if(index!==170)throw Error("INDEX");
++  if(![164, 169].includes(index))throw Error("INDEX");
+   const page=selectPage(index),parts=[];let bytes=0;
+   for await(const chunk of process.stdin){bytes+=chunk.length;if(bytes>40*1024*1024)throw Error('INPUT_LIMIT');parts.push(chunk)}
+   const input=JSON.parse(Buffer.concat(parts));const result=await audit(input,page);
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 154c3e10323f6ec9e90dc47a8221de53fcf4c131..f587c20a801cd1deccf8f4d673cc66ebc1b85f67 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -136,7 +136,8 @@ class ColdPage(CurrentCrop,DisposeNotice,RumEvents,CountedRetirement,ModulePage,
+         self.snapshot_owner=dict(page=self.owner.page,context=self.owner.context,session=self.session,frame=self.frame_key,loader=self.loader)
+         require(all(ident(x) for x in self.snapshot_owner.values()),'FRAME')
+         from independent.capture import capture
+-        require(INDEX == 170, 'PILOT_INDEX')
++        from campaign import SELECTION
++        require(INDEX in SELECTION, 'PILOT_INDEX')
+         evidence = capture(self)
+         self.document_read = {**evidence['documentRead'], 'currentPaint': evidence['currentPaint']}
+         self.presentation = evidence['existingDocument']
+diff --git a/tools/sitemap-series/resume_controls.py b/tools/sitemap-series/resume_controls.py
+index 321dbc076cada9160cd0aad48c3486e16e8732e3..548f7d4e82bff68454b7f92b98bf2bd1bf1f4803 100644
+--- a/tools/sitemap-series/resume_controls.py
++++ b/tools/sitemap-series/resume_controls.py
+@@ -39,7 +39,7 @@ def archive(states, *, edit_outcomes=None):
+                     lighthouse='13.6.0',chrome='Chrome/158.0.8127.107',clean=True,markedPrefetch=0,
+                     peak=1,externalBytes=300,brokerWaitUs=10,traceBytes=100,traceSha256='a'*64,logSha256='b'*64,
+                     presentation=dict(template=h['kind'],locale='ja',heading=h['heading_sha256'],
+-                                      **{170:{'calculator':'PERCENTAGE_1000_AT_0'},166:{'calculator':'DISCOUNT_1000_AT_0'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
++                                      **{164:{},169:{},170:{'calculator':'PERCENTAGE_1000_AT_0'},166:{'calculator':'DISCOUNT_1000_AT_0'},182:{'tool':'REGEXP_INITIAL_TWO_MATCHES'},181:{'tool':'DICE_INITIAL_ONE'},48:{'directory':'IMAGE_EDITOR_TEXT_CARD'},194:{'tool':'PASSWORD_INITIAL_GENERATED'},179:{'directory':'RANDOM_DIRECTORY_CARDS'}}[ix]),
+                     observations=dict(pauses=1,expected_fonts=0,complete_fonts=0,broker_operations=1,
+                     local_images=0,local_terminals=0,local_rendered=0,broker_acks=1,broker_terminals=1,
+                     observed_starts=1,rum_refused=0))
+diff --git a/tools/sitemap-series/runner.py b/tools/sitemap-series/runner.py
+index f9361eb7e7500cde5ccc5df8c180ed26b531d68b..0c40d937ecade542cfb34450aa7e10c0d4b6000e 100644
+--- a/tools/sitemap-series/runner.py
++++ b/tools/sitemap-series/runner.py
+@@ -104,8 +104,11 @@ def command_page(index,mode):
+     c.checked(current==closed_record==json.loads((directory/'closed.json').read_bytes()) and
+               (directory/'consumed').read_bytes()==b'1' and type(issued) is int and 0<=time.time()*1000-issued<=17*60000,'JIT')
+     lease=json.loads((directory/f'lease-{index}').read_bytes())
+-    c.checked(set(lease)=={'binding','issued','closed','jit'} and lease['binding']==bind and lease['closed'] is True and
++    c.checked(set(lease)=={'binding','issued','closed','jit','ordinal','reservation'} and lease['binding']==bind and lease['closed'] is True and
+               lease['jit'] is True and type(lease['issued']) is int and 0<=time.time()-lease['issued']<30,'LEASE')
++    from policy import page_note
++    from serial_proof import child_gate
++    child_gate(directory,g,index,bind,lease)
+     private(directory/f'consumed-{index}',data(bind))
+     brokergrant={**g,'index':index,'plan':c.PLAN,'binary':cold.prior.BINARY,'pairWitness':'OTHER_FETCH',
+                  'moduleWitness':'DYNAMIC_LITERAL_LOADED','endpointWitness':'CLOSED_JA_FONT_ROLES_AND_ENDPOINT'}
+@@ -148,10 +151,11 @@ def command_page(index,mode):
+         finally:
+             unit=watch.snapshot(row,timeout)
+         c.checked(verified_wait(unit),'CLEANUP')
+-        w=holders[0];refused=proof(row,w);cold.confirm_notice(row);barrier=True
+-        from policy import reservation, canonical
++        w=holders[0];refused=proof(row,w);cold.confirm_notice(row)
++        from policy import reservation, canonical, page_note
+         note=reservation(g['head'])
+         c.checked(getattr(w,'verified_build',None)==note['build'],'BUILD_BINDING')
++        barrier=True
+         art=w.artifacts;result=cold.audit_artifacts(art, dict(profile=c.PROFILE["series"],product=row["chrome"],binary=row["binary"]))
+         t=row['producer'];obs=result['observations']
+         c.checked(obs['broker_operations']==obs['broker_acks']==obs['broker_terminals']==t['http'] and
+@@ -159,7 +163,7 @@ def command_page(index,mode):
+                   result['version']=='13.6.0' and result['settingsDigest']=='e4a216ffab10c3f9bbb8202197b5586edf92523c7ab7ef27d7b92cf7be7d8d84' and
+                   result.get('browserProof')==c.IDENTITY and result['traceFrameMatched'] is True and result['profile']==c.PROFILE['series'],'AUDIT_BOUNDARY')
+         from independent.hosted_report import axes_binding, validate, SERIES
+-        note_sha=c.digest(canonical(note))
++        note_sha=c.digest(canonical(page_note(note,index)))
+         record=dict(binding=axes_binding(bind),build=w.verified_build,series=SERIES,reservationDigest=note_sha,settings=result['settingsDigest'],score=int(100*result['performance']+.5),
+           performance=result['performance'],metrics=result['metrics'],observations=obs,
+           uaProfile=[300,800,6],lighthouse=result['version'],chrome=row['chrome'],document=result['presentation'],speed='pass',display=result['display'],
+@@ -184,7 +188,7 @@ def command_page(index,mode):
+         from regexp_observation import failure_detail
+         return dict(**failure_detail(index,label,row),index=index,state='REDIRECT_ONLY' if 'redirect' in t else 'FAILED',first=label,redirect=t.get('redirect'),
+               retirement=c.retirement_facts(row),unitEvidence=unit,denials=denials[:1],denialLedger=denial_ledger(denials),
+-              projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and label in c.CLEAN_FAILURES)
++              projectedCount=len(denials),denialCount=len(t.get('denials',[])),coverage='OBSERVED_ONLY',unitCollected=row.get('unit_collected') is True,rootRemoved=row.get('root_removed') is True,clean=barrier and not denials and not t.get('denials') and label in c.CLEAN_FAILURES)
+ 
+ def pilot():
+     from native_closed import producer
+@@ -203,10 +207,11 @@ def pilot():
+     pending=d/'pending';pending.mkdir(mode=0o700)
+     from coordinator import open_ledger,batch
+     db=open_ledger(d/"campaign.sqlite")
++    from serial_proof import make_lease, checkpoint, finalized
+     def launch(index,number):
+         c.checked(number==1,"PILOT_ATTEMPT")
+         b=c.signed_binding(index,g['run'],g['head'])
+-        private(d/f'lease-{index}',data(dict(binding=b,issued=int(time.time()),closed=True,jit=True)))
++        private(d/f'lease-{index}',data(make_lease(index,b,int(time.time()))))
+         # Credentials are never inherited by the per-page process. Node receives a further reduced env.
+         keys=('PATH','HOME','LANG','RUNNER_TEMP','GITHUB_EVENT_PATH','GITHUB_REPOSITORY','GITHUB_ACTIONS','GITHUB_REF','GITHUB_RUN_ATTEMPT','GITHUB_EVENT_NAME','GITHUB_SHA','GITHUB_RUN_ID','GITHUB_JOB','PB_HOSTED','RUNNER_OS','RUNNER_ARCH')
+         env={k:os.environ[k] for k in keys if k in os.environ}
+@@ -214,7 +219,7 @@ def pilot():
+             x=subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(index)],
+                      env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=150,close_fds=True)
+             c.checked(x.returncode==0 and 0<len(x.stdout)<=65536,'CHILD')
+-            receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index,'CHILD')
++            receipt=json.loads(x.stdout);c.checked(receipt.get('index')==index and 'state' in receipt and type(receipt.get('clean')) is bool,'CHILD')
+             from unit_evidence import public, verified_wait
+             unit=public(receipt.pop('unitEvidence',None))
+             from regexp_observation import take_public
+@@ -228,19 +233,19 @@ def pilot():
+                 name=f'{index:03d}-1.json'
+                 body=(pending/name).read_bytes()
+                 c.checked(c.completed_retirement(receipt) and len(body)<=16384 and c.digest(body)==receipt.get('report'),'CHILD_REPORT')
+-                private(reports/name,body)
++                pass  # Checkpoint publishes only after the receipt and all retirement checks.
+         except subprocess.TimeoutExpired:
+             receipt={'index':index,'state':'UNCERTAIN','first':'PAGE_TIMEOUT','clean':False}
+         except (ValueError,OSError):
+             receipt={'index':index,'state':'UNCERTAIN','first':'CHILD','clean':False}
+-        private(d/f'outcome-{index}',data(receipt))
++        checkpoint(d,g,index,receipt)
+         return receipt
+     try:summary=batch(db,selection,g['run'],launch,time.monotonic()+17*60,explain=True)
+     finally:db.close()
+     from independent.hosted_report import SERIES
+-    private(reports/'coverage.json',data(dict(plan=c.PLAN,series=SERIES,run=g['run'],head=g['head'],outcomes=summary)))
++    ok=finalized(d,g,summary)
+     print(json.dumps(summary,separators=(',',':')),flush=True)
+-    return 0 if all(r['state']=='SCORED_AWAITING_OFFICIAL' for r in summary) else 1
++    return 0 if ok else 1
+ 
+ def main():
+     args=sys.argv[1:]
+diff --git a/tools/sitemap-series/runtime/https.mjs b/tools/sitemap-series/runtime/https.mjs
+index e6a9917a359f447c4f282d6188de1e7a30f84e58..2c00bffc3ab091d55831fc66953abdcf97b6e4ed 100644
+--- a/tools/sitemap-series/runtime/https.mjs
++++ b/tools/sitemap-series/runtime/https.mjs
+@@ -26,7 +26,7 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
+         }
+         check(res.statusCode===200,res.statusCode>=300&&res.statusCode<400?'REDIRECT':'HTTP_STATUS');
+         const h=res.headersDistinct;
+-        if (page?.index===170 && (op.kind==='MAIN_HTML'||op.type==='Document')) {
++        if ((page?.index===170 || [164, 169].includes(page?.index)) && (op.kind==='MAIN_HTML'||op.type==='Document')) {
+           check(op.kind==='MAIN_HTML' && op.type==='Document' && op.url===documentFor(page) &&
+                 op.method==='GET','NAVIGATION');
+           const versions=h['x-cache-version'];
+diff --git a/tools/sitemap-series/runtime/math-assets.mjs b/tools/sitemap-series/runtime/math-assets.mjs
+index 86de56f2d15b2836d9384f40cf413fe515b7d872..25837767273b464796dd2a81dbdb6208bf19650d 100644
+--- a/tools/sitemap-series/runtime/math-assets.mjs
++++ b/tools/sitemap-series/runtime/math-assets.mjs
+@@ -18,7 +18,7 @@ const image = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
+ const builtFile = /^\/_nuxt\/(?:[\w.-]+\/)*[\w.-]+\.(?:m?js|css|woff2?|ttf|otf|avif|gif|ico|jpe?g|png|svg|webp)$/i;
+ const buildMetadata = /^\/_nuxt\/builds\/(?:latest|meta\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.json$/;
+ const need = ok => {if (!ok) throw Error('SCOPE')};
+-export const isMath = page => page?.index === 166 || page?.index === 170;
++export const isMath = page => page?.index === 166 || page?.index === 170 || [164, 169].includes(page?.index);
+ 
+ // Only literal image sources in the genuine first document. No JS, metadata, links or templates.
+ function declaredImages(bytes) {
+diff --git a/tools/sitemap-series/runtime/measure.test.mjs b/tools/sitemap-series/runtime/measure.test.mjs
+index 729f6500a6b885ca99a1adc573e065cc3eeaecc5..edaf53f5d14d80fa566a153420181f54b6ef94dd 100644
+--- a/tools/sitemap-series/runtime/measure.test.mjs
++++ b/tools/sitemap-series/runtime/measure.test.mjs
+@@ -35,8 +35,8 @@ const build='20a5a62751476dd33612cc914b0c2654d9d375ee';
+ for (const [name,values,expected] of [
+   ['match',[build],null],['missing',undefined,'BUILD_MISSING'],['duplicate',[build,build],'BUILD_DUPLICATE'],
+   ['different',['0'.repeat(40)],'BUILD_MISMATCH'],['merged',[build+','+build],'BUILD_MISMATCH']]) {
+- test('reserved HTML build '+name,async()=>{
+-   const target=selectPage(170),ctx={...owner,campaignPage:target};
++ for(const ix of [170,...[164, 169]]) test('reserved HTML build '+name+' '+ix,async()=>{
++   const target=selectPage(ix),ctx={...owner,campaignPage:target};
+    const replies=[],failures=[];let sends=0;
+    const req=(o,cb)=>response()(o,res=>{
+      sends++;
+diff --git a/tools/sitemap-series/serial_proof.py b/tools/sitemap-series/serial_proof.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..449f1ffc9c06118b1dc8e5df5d799dbd095ca973
+--- /dev/null
++++ b/tools/sitemap-series/serial_proof.py
+@@ -0,0 +1,67 @@
++"""One reservation for the run and one derived digest per ordered member."""
++import time
++import campaign as c
++from policy import reservation, page_note, canonical
++from independent.hosted_report import validate,SERIES
++
++def make_lease(ix,b,issued):
++    return dict(binding=b,issued=issued,closed=True,jit=True,ordinal=c.SELECTION.index(ix),
++                reservation=c.digest(canonical(page_note(reservation(b['head']),ix))))
++
++def allowed(o):
++    return (c.completed_retirement(o) and
++            (o['state']=='SCORED_AWAITING_OFFICIAL' or
++             (o['state']=='FAILED' and o.get('first') in c.CLEAN_FAILURES and o.get('denialCount')==0 and
++              o.get('projectedCount')==0 and not o.get('denials') and o.get('redirect') is None and 'report' not in o)))
++
++def verify(d,g,i,o):
++    from store import parse
++    from unit_evidence import verified_wait
++    c.checked(o['index']==i and allowed(o),'UNCONFIRMED')
++    if o['state']=='FAILED':
++        c.checked(verified_wait(o['unitEvidence']),'WAIT')
++    else:
++        body=(d/'pending'/f'{i:03d}-1.json').read_bytes()
++        c.checked(0<len(body)<=16384 and c.digest(body)==o['report'],'REPORT')
++        report=parse(body)
++        c.checked(canonical(report)==body,'CANONICAL')
++        validate(report,c.signed_binding(i,g['run'],g['head']),
++                 c.digest(canonical(page_note(reservation(g['head']),i))))
++        return body
++
++def child_gate(d,g,i,b,lease):
++    from store import parse
++    c.checked(canonical(lease)==canonical(make_lease(i,b,lease['issued'])),'RESERVED_PAGE')
++    for prev in c.SELECTION[:lease['ordinal']]:
++        stamp=d/f'outcome-{prev}'
++        o=parse(stamp.read_bytes())
++        verify(d,g,prev,o)
++        c.checked((d/f'consumed-{prev}').read_bytes()==canonical(c.signed_binding(prev,g['run'],g['head'])),
++                  'ORDER')
++        c.checked(time.time()>=stamp.stat().st_mtime+5,'GAP')
++
++def checkpoint(d,g,i,o):
++    from runner import private
++    leaf=d/'reports'/str(i)
++    leaf.mkdir(mode=0o700)
++    if allowed(o):
++        body=verify(d,g,i,o)
++        if body is not None:private(leaf/f'{i:03d}-1.json',body)
++    else:
++        c.checked(o['state']!='SCORED_AWAITING_OFFICIAL','UNCONFIRMED')
++    note=page_note(reservation(g['head']),i)
++    public=dict(index=i,state=o['state'],clean=o['clean'])
++    for name in ('report','retirement','first','denialCount','denialLedger','projectedCount','unitEvidence'):
++        if name in o:public[name]=o[name]
++    private(leaf/'coverage.json',canonical(dict(plan=c.PLAN,series=SERIES,run=g['run'],head=g['head'],
++            reservation=c.digest(canonical(note)),ordinal=note['ordinal'],outcomes=[public])))
++    private(d/f'outcome-{i}',canonical(o))
++
++def finalized(d,g,summary):
++    c.checked([r['index'] for r in summary]==list(c.SELECTION),'ORDER')
++    for r in summary:
++        i=r['index']
++        if not allowed(r):return False
++        c.checked((d/f'outcome-{i}').read_bytes()==canonical(r),'CHECKPOINT')
++        verify(d,g,i,r)
++    return True

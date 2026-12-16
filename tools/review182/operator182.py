@@ -23,9 +23,10 @@ class Cli:
         status=int(first[1]) if len(first)>=2 and first[0].startswith(b'HTTP/') else 0
         if status==404 and path in ['git/ref/heads/'+n for n in OLD]:
             return None
-        require(sep and result.returncode==0 and status==200 and b'rel="next"' not in headers.lower()
+        require(sep and result.returncode==0 and status==200
                 and len(data)<=4_000_000,'API_RESPONSE')
-        return json.loads(data)
+        from policy import paged
+        return paged(path,json.loads(data),b'rel="next"' in headers.lower())
 
 
 def preflight(api,head,now):
@@ -48,21 +49,21 @@ def sync_directory(directory):
 def ready(directory,note,now):
     # Input from independent preflight. This program must never issue its own release or DB proof.
     from policy import canonical, check_ticket
-    token=(directory/'pilot-04-ticket.json').read_bytes()
+    token=(directory/'serial-05-ticket.json').read_bytes()
     ticket=json.loads(token)
     require(canonical(ticket)==token,'TICKET_ENCODING')
     check_ticket(note,ticket,now)
     import hashlib
     expected=dict(ticket=hashlib.sha256(token).hexdigest(),reservation=note,verifiedDeployment=note['build'],verifiedSchema=note['schema'],
-                  independentReader=True,priorVerified=[166],available=note['budgetBefore'])
-    require((directory/'pilot-04-ready.json').read_bytes()==canonical(expected),'PILOT_NOT_READY')
+                  independentReader=True,priorVerified=[166,170],available=note['budgetBefore'])
+    require((directory/'serial-05-ready.json').read_bytes()==canonical(expected),'PILOT_NOT_READY')
 
 
 def send_once(api,head,directory,submit,clock=time.time):
     note=preflight(api,head,clock())
     require(directory.is_absolute() and directory.resolve()==directory and directory.is_dir(),'LEDGER')
     ready(directory,note,clock())
-    create(directory/'pagebench-speed213-v3-p04-sent.json',note)
+    create(directory/'pagebench-speed213-v3-s05-sent.json',note)
     sync_directory(directory)
     require(note==preflight(api,head,clock()),'CHANGED')
     ready(directory,note,clock())
@@ -113,6 +114,6 @@ if __name__=='__main__':
     if args.mode=='preflight': print(json.dumps(preflight(api,args.head,time.time())))
     elif args.mode=='send-once': send_once(api,args.head,args.ledger,push)
     else:
-        note=json.loads((args.ledger/'pagebench-speed213-v3-p04-sent.json').read_bytes())
+        note=json.loads((args.ledger/'pagebench-speed213-v3-s05-sent.json').read_bytes())
         require(note==reservation(args.head),'RECEIPT')
         print(json.dumps(resolve(api,note,time.time())))

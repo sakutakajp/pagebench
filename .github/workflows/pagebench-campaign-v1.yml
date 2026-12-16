@@ -1,5 +1,5 @@
 name: Pagebench campaign
-run-name: Pagebench v3 pilot 170 ${{ github.sha }}
+run-name: Pagebench v3 serial 164-169 ${{ github.sha }}
 on:
   push:
     branches: ['diag/pagebench-series-v3/fixed-*']
@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 36 && github.run_attempt == 1
+      github.run_number == 37 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -169,12 +169,21 @@ jobs:
         env:
           PB_HOSTED: ${{ runner.environment }}
         run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot
-      - name: Publish bounded pilot coverage and individual sealed reports
+      - name: Publish bounded pilot coverage and individual sealed reports 164
         if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-speed213-v3
-          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/
+          name: pagebench-staging-speed213-v3-164
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/164/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false
+      - name: Publish bounded pilot coverage and individual sealed reports 169
+        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pagebench-staging-speed213-v3-169
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/169/
           if-no-files-found: error
           retention-days: 7
           overwrite: false
