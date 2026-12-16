@@ -59,7 +59,7 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
     idx=mapping[a['name']]
     page=page_note(note,idx)
     digest=hashlib.sha256(canonical(page)).hexdigest()
-    filename=f'{idx}-1.json'
+    filename=f'{idx:03d}-1.json'
     sha=hashlib.sha256(blob).hexdigest()
     leg=a['workflow_run']
     require(a['id']==artifact_id and a['expired'] is False and a['size_in_bytes']==len(blob)
