@@ -48,21 +48,21 @@ def sync_directory(directory):
 def ready(directory,note,now):
     # Input from independent preflight. This program must never issue its own release or DB proof.
     from policy import canonical, check_ticket
-    token=(directory/'pilot-01-ticket.json').read_bytes()
+    token=(directory/'pilot-02-ticket.json').read_bytes()
     ticket=json.loads(token)
     require(canonical(ticket)==token,'TICKET_ENCODING')
     check_ticket(note,ticket,now)
     import hashlib
     expected=dict(ticket=hashlib.sha256(token).hexdigest(),reservation=note,verifiedDeployment=note['build'],verifiedSchema=note['schema'],
                   independentReader=True,priorVerified=[],available=note['budgetBefore'])
-    require((directory/'pilot-01-ready.json').read_bytes()==canonical(expected),'PILOT_NOT_READY')
+    require((directory/'pilot-02-ready.json').read_bytes()==canonical(expected),'PILOT_NOT_READY')
 
 
 def send_once(api,head,directory,submit,clock=time.time):
     note=preflight(api,head,clock())
     require(directory.is_absolute() and directory.resolve()==directory and directory.is_dir(),'LEDGER')
     ready(directory,note,clock())
-    create(directory/'pagebench-speed213-v3-p01-sent.json',note)
+    create(directory/'pagebench-speed213-v3-p02-sent.json',note)
     sync_directory(directory)
     require(note==preflight(api,head,clock()),'CHANGED')
     ready(directory,note,clock())
@@ -113,6 +113,6 @@ if __name__=='__main__':
     if args.mode=='preflight': print(json.dumps(preflight(api,args.head,time.time())))
     elif args.mode=='send-once': send_once(api,args.head,args.ledger,push)
     else:
-        note=json.loads((args.ledger/'pagebench-speed213-v3-p01-sent.json').read_bytes())
+        note=json.loads((args.ledger/'pagebench-speed213-v3-p02-sent.json').read_bytes())
         require(note==reservation(args.head),'RECEIPT')
         print(json.dumps(resolve(api,note,time.time())))

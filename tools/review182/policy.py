@@ -53,7 +53,9 @@ OLD = ('diag/pagebench-series-v3',WAIT32,ORDERED_31,QUEUE_25,INK,CURRENT_24,PAIN
        'control/sitemap-179-single-review-v2','control/sitemap-179-preauthorized-v3','control/sitemap-campaign-worker-v1')
 BRANCH_PREFIX = OLD[0]+'/fixed-'
 # Most recent first, all terminal.
+PREVIOUS=dict(head='f97fb65c00b0c5b9fcd17a18e08a9fc060d7552a',tree='b861098f39cef74124ed8d0edafa0a21fb1cb437',number=33)
 PRIOR_RUNS = (
+    (49779385525,PREVIOUS['head'],33,BRANCH_PREFIX),
     (49762607129,"a2a6b4f5615184be979cd7ac40bd093727e6db86",32,WAIT32+"/fixed-"),
     (48580228340,"5e85dc7e6a04b66e1b3b30e93ff3c4f042d964ac",31,ORDERED_31+"/fixed-"),
     (48575657740,"c85a7ab17420ab228cfc7ea587ffb288997e44b6",30,QUEUE_25+"/fixed-"),
@@ -147,7 +149,7 @@ def allocation(api, run=None):
     history=api('actions/runs?created=%3E%3D'+START+'&per_page=100')
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==79 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==80 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -171,13 +173,13 @@ def reservation(head):
     tree=subprocess.check_output(['git','-C',str(root),'rev-parse','--verify',head+'^{tree}'],text=True).strip()
     require(re.fullmatch('[0-9a-f]{40}',tree),'CONTROL_TREE')
     prior=hashlib.sha256(canonical(sorted(SPENT))).hexdigest()
-    require(prior=='669dec97e365404329e4b80db3954c60cdb40d4cef6974c1889a8d02fabde477','PRIOR_SET')
+    require(prior=='45a3eb304e17208b6c99fe27fe1bfaa164001d41ecf70f33ba562979815caf65','PRIOR_SET')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
                 controlTree=tree,workerTree=ACTIVE_TREE,workflowHash=hashlib.sha256((root/PATH).read_bytes()).hexdigest(),
                 setHash='d055efb614b5130a0b3ee800e3c947e81f6baca739554c73e49204cd0f89a079',
-                prior=prior,budgetBefore=221,campaignLimit=100,maxStarts=1,number=33,attempt=1,pilot=1,
+                prior=prior,budgetBefore=220,campaignLimit=100,maxStarts=1,number=34,attempt=1,pilot=2,
                 validFrom=int(instant(VALID_FROM)),until=int(instant(EXPIRY)),
-                page=182,resultSeries='PB_STAGING_SPEED_213_V3',url='https://staging.hirameki.dev/ja/regexp/',
+                page=181,resultSeries='PB_STAGING_SPEED_213_V3',url='https://staging.hirameki.dev/ja/random/dice/',
                 plan=PLAN,manifest='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9',
                 rawSitemap='5bd7c94068273cd94c0a0ebc0ade31394a253034ca322c258a0a8f2816b4bc51',
                 profile=SERIES,profileDigest='afbcbe32e2e2022cc9ac7cade344bb198a74f65b575a6c4b705fcd6cd7d388be',
@@ -189,16 +191,16 @@ def reservation(head):
 def contract(note):
     # One bounded release of the approved campaign. Future releases require real predecessor evidence.
     return dict(series=note['resultSeries'],plan=PLAN,method=note['method'],browser={'assets': 'bba2569388da8fd19d0fdb6d36b90567aefaeb685340b8ea5dbf396d58269abd', 'binary': 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5', 'package': 'fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78', 'product': 'Chrome/158.0.8127.107', 'series': 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2', 'version': '158.0.8127.107-1'},
-                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=note['prior'],
-                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=1,visits=1,
+                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=hashlib.sha256(canonical(sorted(SPENT-{49779385525}))).hexdigest(),
+                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=2,visits=2,
                 build=note['build'],worker=hashlib.sha256(canonical(dict(tree=note['workerTree']))).hexdigest(),
-                workflowHash=note['workflowHash'],stable=[],releases=[dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
+                workflowHash=note['workflowHash'],stable=[],releases=[PREVIOUS,dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
 
 
 def check_ticket(note,ticket,now):
     policy=contract(note)
-    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=0,issued=ticket['issued'],
-                  expires=note['until'],release=policy['releases'][0],
+    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=1,issued=ticket['issued'],
+                  expires=note['until'],release=policy['releases'][1],
                   members=[[note['page'],hashlib.sha256(note['url'].encode()).hexdigest(),1]])
     require(type(ticket['issued']) is int and note['validFrom']<=ticket['issued']<=now and
             now+1920<note['until'] and canonical(ticket)==canonical(expected),'PILOT_TICKET')
@@ -236,9 +238,9 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==33 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==34 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
-            and row['display_title']=='Pagebench v3 pilot 182 '+note['head'] and
+            and row['display_title']=='Pagebench v3 pilot 181 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
     commit=api('git/commits/'+note['head'])
     require(commit['sha']==note['head'] and commit['tree']['sha']==note['controlTree'],'OFFICIAL_TREE')

@@ -1,0 +1,271 @@
+diff --git a/tools/sitemap-series/broker.mjs b/tools/sitemap-series/broker.mjs
+index e5f7c96..e45879c 100644
+--- a/tools/sitemap-series/broker.mjs
++++ b/tools/sitemap-series/broker.mjs
+@@ -14,7 +14,7 @@ const entry='tools/sitemap-series/runner.py';
+ const entryHash='2b16270e721a859a511e0c605de266bd8e166cc911969cfe6c279ff6d94e82b2';
+ export function owner(pid,grant,env,mode='--page') {
+   if(!grant||Object.keys(grant).sort().join(',')!=='attempt,binary,closed,endpointWitness,head,index,job,moduleWitness,pairWitness,plan,product,profile,run' ||
+-    grant.index!==182 || grant.plan!==planDigest || mode!=='--page' ||
++    grant.index!==181 || grant.plan!==planDigest || mode!=='--page' ||
+     grant.attempt!==1 || grant.closed!==true || grant.job!=='staging' ||
+     grant.moduleWitness!=='DYNAMIC_LITERAL_LOADED'||grant.endpointWitness!=='CLOSED_JA_FONT_ROLES_AND_ENDPOINT'||
+     grant.pairWitness!=='OTHER_FETCH'||grant.run!==env.PB_RUN||!/^[1-9][0-9]{0,14}$/.test(grant.run)||
+diff --git a/tools/sitemap-series/campaign.py b/tools/sitemap-series/campaign.py
+index 94cce3c..dc6acf3 100644
+--- a/tools/sitemap-series/campaign.py
++++ b/tools/sitemap-series/campaign.py
+@@ -10,7 +10,7 @@ ORIGIN='https://staging.hirameki.dev'
+ PILOT=(3,1,51,42,205,0)
+ PILOT_BRANCH='diag/sitemap-pilot-branch-only-once-20261201'
+ PILOT_PARENT='cb981cc0358495567c1503cab97a0c7237f7f49f'
+-SELECTION=(182,)
++SELECTION=(181,)
+ PARENT='486e670cd799de8487b024dc08eae5886a9d06d2'
+ BRANCH='diag/sitemap-ja-random-directory-179-once-20261209'
+ WORKFLOW='.github/workflows/sitemap-bound-pilot-once-20261201.yml'
+diff --git a/tools/sitemap-series/independent/axes.mjs b/tools/sitemap-series/independent/axes.mjs
+index 715ccf0..6b2663a 100644
+--- a/tools/sitemap-series/independent/axes.mjs
++++ b/tools/sitemap-series/independent/axes.mjs
+@@ -27,6 +27,8 @@ export function display(input,page,documentProof) {
+   if (documentProof?.displayHold) return unknown(documentProof.displayHold);
+   try {
+     const proof=verifyPresentation(input,page);
++    if(page.index===181) return proof.tool==='DICE_INITIAL_ONE'
++      ? outcome('pass','INITIAL_DICE_ONE') : unknown('TEMPLATE_PENDING');
+     return proof.tool==='REGEXP_INITIAL_TWO_MATCHES'
+       ? outcome('pass','INITIAL_INPUTS_AND_TWO_MATCHES') : unknown('TEMPLATE_PENDING');
+   } catch { return unknown('READABILITY_UNCONFIRMED'); }
+diff --git a/tools/sitemap-series/independent/capture.py b/tools/sitemap-series/independent/capture.py
+index 728666e..bb81ef1 100644
+--- a/tools/sitemap-series/independent/capture.py
++++ b/tools/sitemap-series/independent/capture.py
+@@ -2,7 +2,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+-URL = "https://staging.hirameki.dev/ja/regexp/"
++URL = "https://staging.hirameki.dev/ja/random/dice/"
+ 
+ 
+ def expression():
+diff --git a/tools/sitemap-series/independent/current.py b/tools/sitemap-series/independent/current.py
+index 2b0d714..c8ee9b5 100644
+--- a/tools/sitemap-series/independent/current.py
++++ b/tools/sitemap-series/independent/current.py
+@@ -6,7 +6,7 @@ from pathlib import Path
+ import subprocess
+ 
+ ROOT = Path(__file__).resolve().parent
+-LIVE = "https://staging.hirameki.dev/ja/regexp/"
++LIVE = "https://staging.hirameki.dev/ja/random/dice/"
+ FIXTURE = "https://timeline.invalid/one"
+ 
+ 
+diff --git a/tools/sitemap-series/independent/dice.test.mjs b/tools/sitemap-series/independent/dice.test.mjs
+new file mode 100644
+index 0000000..96b8bb1
+--- /dev/null
++++ b/tools/sitemap-series/independent/dice.test.mjs
+@@ -0,0 +1,65 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {fixture} from './fixture.mjs';
++import {selectPage} from '../target.mjs';
++import {readDocument} from './document-read.mjs';
++import {verifyDocument} from './document.mjs';
++import {createHash} from 'node:crypto';
++import {display} from './axes.mjs';
++import {readExistingHeading} from '../witness.mjs';
++import {runInNewContext} from 'node:vm';
++const page=selectPage(181),title='サイコロを振るツール';
++const box=(x,y)=>({left:x,top:y,right:x+14,bottom:y+18,width:14,height:18});
++function sample(fault=''){
++  const text={nodeType:3,data:'個数'}, htext={data:title};
++  const el=(x,y,innerText='')=>({innerText,isConnected:true,closest:()=>null,
++    checkVisibility:()=>true,getClientRects:()=>[box(x,y)],getBoundingClientRect:()=>box(x,y),contains(v){return this===v}});
++  const label=Object.assign(el(10,90,text.data),{tagName:'SPAN',childNodes:[text],firstChild:text});
++  const head=el(10,10,title),minus=el(60,90,'−'),plus=el(120,90,'+'),roll=el(160,260,'サイコロを振る');
++  const count=Object.assign(el(90,90,'1'),{tagName:'SPAN',nextElementSibling:plus});
++  Object.assign(minus,{disabled:true,previousElementSibling:label,nextElementSibling:count});
++  const buttons=[minus,plus,roll],panel={querySelectorAll:()=>buttons};
++  const pip=Object.assign(el(160,180),{matches:()=>true});
++  const face=Object.assign(el(160,180),{matches:()=>true,firstElementChild:pip,children:[pip],contains:v=>v===pip});
++  const cube={matches:()=>true,firstElementChild:face,children:Array(6)};
++  const scene={firstElementChild:cube,closest:()=>panel};
++  const main={innerText:title+' 個数',contains:n=>n===head,querySelector:()=>minus,querySelectorAll:()=>[scene]};
++  head.closest=()=>main;
++  if(fault==='hidden')label.checkVisibility=()=>false;
++  if(fault==='wrong')text.data='正規';
++  if(fault==='missing')buttons.pop();
++  if(fault==='pip')pip.checkVisibility=()=>false;
++  if(fault==='count')count.innerText='2';
++  const range={setStart(n,i){this.n=n;this.i=i},setEnd(){},getBoundingClientRect(){return box(10+this.i*14,this.n===text?90:10)}};
++  const doc={URL:page.url,title,documentElement:{lang:'ja'},visibilityState:'visible',fonts:Object.assign(new Set(),{status:'loaded'}),
++    querySelectorAll:s=>s==='main'?[main]:[head],querySelector:()=>fault==='nuxt'?{}:null,createRange:()=>range,
++    createTreeWalker:()=>{let done=false;return {nextNode:()=>done?null:(done=true,htext)};},
++    elementFromPoint:(x,y)=>y>160?pip:x>115?plus:x>80?count:(fault==='covered'&&x>20)?{}:label};
++  const read=readDocument(doc,{NodeFilter:{SHOW_TEXT:4}});
++  const witness=runInNewContext('('+readExistingHeading.toString()+')()',{document:doc,innerWidth:412,innerHeight:823});
++  return {read,witness};
++}
++test('dice exact initial state and body region',()=>{
++  assert.equal(page.url,'https://staging.hirameki.dev/ja/random/dice/');
++  const {read,witness}=sample();
++  assert.deepEqual(read.bodyCrops,[[10,90,24,108],[24,90,38,108]]);
++  assert.equal(witness.tool,'DICE_INITIAL_ONE');
++  for(const fault of ['hidden','wrong','missing','covered'])assert.equal(sample(fault).read.bodyCrops,null);
++  for(const fault of ['missing','pip','count'])assert.equal(sample(fault).witness.state,'TOOL');
++  assert.equal(sample('nuxt').read.state,'ERROR_PAGE');
++});
++test('dice proof excludes wrong URL, missing ink, missing tool and wrong build of DOM',()=>{
++  const {input}=fixture(selectPage(182),'normal');
++  const {read,witness}=sample();
++  const bytes=Buffer.from('<html lang="ja"><head></head><body><main><h1>'+title+'</h1><button>+</button></main></body></html>');
++  input.originalHTML=bytes.toString('base64');
++  input.brokerDeliveries[0].documentBodyDigest=createHash('sha256').update(bytes).digest('hex');
++  input.operations[0].bytes=bytes.length;
++  for(const key of ['operations','log','trace'])input[key]=JSON.parse(JSON.stringify(input[key]).replaceAll(selectPage(182).url,page.url));
++  Object.assign(input,{existingDocument:witness,documentRead:{...read,currentPaint:'CURRENT_INK',crops:input.documentRead.crops}});
++  const proof=verifyDocument(input,page);
++  assert.equal(display(input,page,proof).reason,'INITIAL_DICE_ONE');
++  for(const v of [{url:page.url+'?'},{heading:'wrong'},{currentPaint:'CURRENT_BLANK'},{bodyCrops:null}])
++    assert.throws(()=>verifyDocument({...input,documentRead:{...input.documentRead,...v}},page));
++  assert.throws(()=>verifyDocument({...input,existingDocument:sample('pip').witness},page));
++});
+diff --git a/tools/sitemap-series/independent/document-read.mjs b/tools/sitemap-series/independent/document-read.mjs
+index fc96ee6..555c8a6 100644
+--- a/tools/sitemap-series/independent/document-read.mjs
++++ b/tools/sitemap-series/independent/document-read.mjs
+@@ -32,6 +32,26 @@ export function readDocument(doc, win) {
+   // Optional alternative on this one approved template: two glyphs of the static
+   // pattern label. No form value or screenshot is captured by this read.
+   let bodyCrops = null;
++  if (doc.URL==='https://staging.hirameki.dev/ja/random/dice/') {
++    const scenes=main[0].querySelectorAll('.prose .not-prose .dice-scene');
++    const panel=scenes.length===1 && scenes[0].closest('.not-prose');
++    const buttons=panel && panel.querySelectorAll('button');
++    const label=buttons?.length===3 && buttons[0].previousElementSibling;
++    const text=label?.firstChild;
++    if (label?.tagName==='SPAN' && label.childNodes.length===1 && text?.nodeType===3 &&
++        text.data==='個数' && label.innerText===text.data && !label.closest('[hidden],[inert]') &&
++        label.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) {
++      const boxes=[];
++      for(const i of [0,1]){
++        range.setStart(text,i); range.setEnd(text,i+1);
++        const r=range.getBoundingClientRect();
++        if(r.width<4 || r.height<5 || r.left<0 || r.top<0 || r.right>412 || r.bottom>823 ||
++          doc.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)!==label) break;
++        boxes.push([r.left,r.top,r.right,r.bottom]);
++      }
++      if(boxes.length===2 && boxes[0][2]<=boxes[1][0])bodyCrops=boxes;
++    }
++  } else {
+   const labels = main[0].querySelectorAll?.('.prose div.p-4.border.rounded-xl.bg-surfaceContainer label');
+   if (labels?.length === 4) {
+     const label = labels[0], text = label.firstChild;
+@@ -51,6 +71,7 @@ export function readDocument(doc, win) {
+       if (boxes.length === 2 && boxes[0][2] <= boxes[1][0]) bodyCrops = boxes;
+     }
+   }
++  }
+   return {state:'READ',url:doc.URL,lang:doc.documentElement.lang,heading:heading.innerText.trim(),
+     viewport:[win.innerWidth,win.innerHeight,win.devicePixelRatio,win.visualViewport?.scale,win.scrollX,win.scrollY],bodyCrops,crops:[crops[0],crops.at(-1)]};
+ }
+diff --git a/tools/sitemap-series/independent/document.mjs b/tools/sitemap-series/independent/document.mjs
+index da4f385..0a180b9 100644
+--- a/tools/sitemap-series/independent/document.mjs
++++ b/tools/sitemap-series/independent/document.mjs
+@@ -20,7 +20,8 @@ function sourceError(node) {
+ export function verifyDocument(input, page) {
+   const url = documentFor(page);
+   // Only the adapter reviewed for this pilot can use this entry, even for another plan member.
+-  need(page.index === 182, 'TEMPLATE_PENDING');
++  // The historical 182 branch is used by the offline control suite only.
++  need(page.index === 182 || (page.index===181 && url==='https://staging.hirameki.dev/ja/random/dice/'), 'TEMPLATE_PENDING');
+   const docs = input.operations.filter(o=>o.type==='Document');
+   const doc = docs[0];
+   need(docs.length===1 && doc.method==='GET' && doc.url===url && doc.mime==='text/html', 'DOCUMENT_ROUTE');
+@@ -43,6 +44,10 @@ export function verifyDocument(input, page) {
+   need(input.headingGlyphs?.some(f=>Number.isSafeInteger(f.glyphCount) && f.glyphCount>0 && f.postScriptName),'DOCUMENT_FONT');
+   const navigation=committedNavigation(input.trace.traceEvents,input.frame,input.loader,input.initialLoader,url,input.log);
+   need(Array.isArray(seen.crops) && seen.crops.length===2 && JSON.stringify(seen.crops[0])!==JSON.stringify(seen.crops[1]),'DOCUMENT_INK');
++  if(page.index===181){
++    need(seen.currentPaint==='CURRENT_INK' && Array.isArray(seen.bodyCrops) && seen.bodyCrops.length===2,'DOCUMENT_INK');
++    need(input.existingDocument?.state==='READ' && input.existingDocument.tool==='DICE_INITIAL_ONE','RENDER_WITNESS');
++  }
+   const proof={state:'NORMAL',navigation,documentDigest:html.documentDigest};
+   const paint=crops=>checkPaint(input.trace,input.frame,input.loader,{url,marker:'DOCUMENT',initial:[]},
+     {state:'READ',marker:'DOCUMENT',crops,functional:'NOT_VERIFIED_LIVE'},undefined,true);
+diff --git a/tools/sitemap-series/independent/hosted_report.py b/tools/sitemap-series/independent/hosted_report.py
+index 46d8c94..81beda3 100644
+--- a/tools/sitemap-series/independent/hosted_report.py
++++ b/tools/sitemap-series/independent/hosted_report.py
+@@ -9,7 +9,7 @@ FIELDS=set('binding build series reservationDigest settings score performance me
+ 
+ 
+ def axes_binding(base):
+-    checked(base==signed_binding(182,base['run'],base['head']), 'BINDING')
++    checked(base==signed_binding(181,base['run'],base['head']), 'BINDING')
+     return {**base,'series':SERIES}
+ 
+ 
+@@ -31,5 +31,5 @@ def validate(report,base,reservation_digest):
+             report['display'] in (dict(state='unknown',reason='PAINT_FRAME_STALE'),dict(state='unknown',reason='NAV_CONTRAST'),
+                 dict(state='unknown',reason='PAINT_REGION_VIEWPORT'),dict(state='unknown',reason='PAINT_REGION_SMALL'),
+                 dict(state='unknown',reason='READABILITY_UNCONFIRMED'),
+-                dict(state='unknown',reason='TEMPLATE_PENDING'),dict(state='pass',reason='INITIAL_INPUTS_AND_TWO_MATCHES'),
++                dict(state='unknown',reason='TEMPLATE_PENDING'),dict(state='pass',reason='INITIAL_DICE_ONE'),
+                 dict(state='fail',reason='CONTROL_MISSING_HIDDEN_OR_WRONG')), 'AXES_STATUS')
+diff --git a/tools/sitemap-series/native/audit_cli.mjs b/tools/sitemap-series/native/audit_cli.mjs
+index 7f266ad..ba30377 100644
+--- a/tools/sitemap-series/native/audit_cli.mjs
++++ b/tools/sitemap-series/native/audit_cli.mjs
+@@ -5,6 +5,7 @@ import {selectPage} from '../target.mjs';
+ try {
+   const index=Number(process.argv[2]);
+   if (process.argv.length!==3 || String(index)!==process.argv[2])throw Error('INDEX');
++  if(index!==181)throw Error("INDEX");
+   const page=selectPage(index),parts=[];let bytes=0;
+   for await(const chunk of process.stdin){bytes+=chunk.length;if(bytes>40*1024*1024)throw Error('INPUT_LIMIT');parts.push(chunk)}
+   const input=JSON.parse(Buffer.concat(parts));const result=await audit(input,page);
+diff --git a/tools/sitemap-series/native/cold.py b/tools/sitemap-series/native/cold.py
+index 0141a2a..d78741c 100644
+--- a/tools/sitemap-series/native/cold.py
++++ b/tools/sitemap-series/native/cold.py
+@@ -136,7 +136,7 @@ class ColdPage(CurrentCrop,DisposeNotice,RumEvents,CountedRetirement,ModulePage,
+         self.snapshot_owner=dict(page=self.owner.page,context=self.owner.context,session=self.session,frame=self.frame_key,loader=self.loader)
+         require(all(ident(x) for x in self.snapshot_owner.values()),'FRAME')
+         from independent.capture import capture
+-        require(INDEX == 182, 'PILOT_INDEX')
++        require(INDEX == 181, 'PILOT_INDEX')
+         evidence = capture(self)
+         self.document_read = {**evidence['documentRead'], 'currentPaint': evidence['currentPaint']}
+         self.presentation = evidence['existingDocument']
+diff --git a/tools/sitemap-series/runtime/https.mjs b/tools/sitemap-series/runtime/https.mjs
+index c778fba..c7099fc 100644
+--- a/tools/sitemap-series/runtime/https.mjs
++++ b/tools/sitemap-series/runtime/https.mjs
+@@ -26,7 +26,7 @@ export async function readResponse(op,signal,charge,{agent,ua,request=https.requ
+         }
+         check(res.statusCode===200,res.statusCode>=300&&res.statusCode<400?'REDIRECT':'HTTP_STATUS');
+         const h=res.headersDistinct;
+-        if (page?.index===182 && (op.kind==='MAIN_HTML'||op.type==='Document')) {
++        if (page?.index===181 && (op.kind==='MAIN_HTML'||op.type==='Document')) {
+           check(op.kind==='MAIN_HTML' && op.type==='Document' && op.url===documentFor(page) &&
+                 op.method==='GET','NAVIGATION');
+           const versions=h['x-cache-version'];
+diff --git a/tools/sitemap-series/runtime/measure.test.mjs b/tools/sitemap-series/runtime/measure.test.mjs
+index 2ca1a72..f744ff9 100644
+--- a/tools/sitemap-series/runtime/measure.test.mjs
++++ b/tools/sitemap-series/runtime/measure.test.mjs
+@@ -36,7 +36,7 @@ for (const [name,values,expected] of [
+   ['match',[build],null],['missing',undefined,'BUILD_MISSING'],['duplicate',[build,build],'BUILD_DUPLICATE'],
+   ['different',['0'.repeat(40)],'BUILD_MISMATCH'],['merged',[build+','+build],'BUILD_MISMATCH']]) {
+  test('reserved HTML build '+name,async()=>{
+-   const target=selectPage(182),ctx={...owner,campaignPage:target};
++   const target=selectPage(181),ctx={...owner,campaignPage:target};
+    const replies=[],failures=[];let sends=0;
+    const req=(o,cb)=>response()(o,res=>{
+      sends++;

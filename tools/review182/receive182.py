@@ -53,19 +53,19 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
     import campaign, signed_store
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         members=z.infolist()
-        require(len(members)==2 and {m.filename for m in members}=={'coverage.json','182-1.json'} and
+        require(len(members)==2 and {m.filename for m in members}=={'coverage.json','181-1.json'} and
                 all(m.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED) and not m.flag_bits&1
-                and 0<m.file_size<=(16384 if m.filename=='182-1.json' else 131072) for m in members),'ARCHIVE')
-        raw=z.read('182-1.json')
+                and 0<m.file_size<=(16384 if m.filename=='181-1.json' else 131072) for m in members),'ARCHIVE')
+        raw=z.read('181-1.json')
         cover=signed_store.parse(z.read('coverage.json'))
     require(set(cover)=={'run','head','plan','series','outcomes'} and cover['run']==str(run) and
             cover['head']==note['head'] and cover['plan']==PLAN and cover['series']==note['resultSeries'] and len(cover['outcomes'])==1,'COVERAGE')
     o=cover['outcomes'][0]
     report_sha=hashlib.sha256(raw).hexdigest()
-    require(set(o)=={'index','state','clean','report','retirement'} and o['index']==182 and
+    require(set(o)=={'index','state','clean','report','retirement'} and o['index']==181 and
             o['state']=='SCORED_AWAITING_OFFICIAL' and o['clean'] is True and
             campaign.completed_retirement(o) and o['report']==report_sha,'OUTCOME')
-    binding=campaign.signed_binding(182,str(run),note['head'])
+    binding=campaign.signed_binding(181,str(run),note['head'])
     from independent.hosted_report import validate
     report=signed_store.parse(raw)
     validate(report,binding,hashlib.sha256(canonical(note)).hexdigest())
@@ -75,7 +75,7 @@ def verify(api,reservation,run,job_id,artifact_id,blob,now,*,ticket):
                   profile_sha256=note['profileDigest'],idx=note['page'],run_id=str(run),job_id=str(job_id),
                   attempt=1,head_sha=note['head'],reservation_sha256=report['reservationDigest'],
                   artifact_id=str(artifact_id),zip_sha256=sha,report_sha256=report_sha,report_json=raw.decode('utf-8'))
-    return dict(expectedRow=expected,series=note['resultSeries'],page=182,url=note['url'],run=run,job=job_id,artifact=artifact_id,
+    return dict(expectedRow=expected,series=note['resultSeries'],page=181,url=note['url'],run=run,job=job_id,artifact=artifact_id,
                 attempt=1,head=note['head'],zipSha256=sha,reportSha256=report_sha,report=report,
                 speed=report['score'],display=report['display'],operation=report['operation'],qualified=False,
                 stored=False)
@@ -115,5 +115,5 @@ if __name__=='__main__':
         create(args.output,record)
         print('VERIFIED_INDEPENDENT_SPEED_ONLY')
     except Exception:
-        print('PAGEBENCH_182_RECEIVER_HOLD',file=sys.stderr)
+        print('PAGEBENCH_181_RECEIVER_HOLD',file=sys.stderr)
         sys.exit(2)

@@ -74,9 +74,9 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=33,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=34,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
-                      display_title='Pagebench v3 pilot 182 '+self.note['head'],created_at=stamp(now-10))
+                      display_title='Pagebench v3 pilot 181 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
                           run_number=number,status='completed',conclusion='success' if run in (48266483568,48278909343,48290955080,48529154355) else 'failure') for run,head,number,prefix in p.PRIOR_RUNS]
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
@@ -124,12 +124,12 @@ class Checks(unittest.TestCase):
         (self.d/'event').write_bytes(p.canonical(self.event))
         self.a.active(True)
         n=self.a.note
-        self.ready=self.d/'pilot-01-ready.json'
+        self.ready=self.d/'pilot-02-ready.json'
         policy=p.contract(n)
-        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=0,
-            issued=self.now-15,expires=n['until'],release=policy['releases'][0],
+        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=1,
+            issued=self.now-15,expires=n['until'],release=policy['releases'][1],
             members=[[n['page'],hashlib.sha256(n['url'].encode()).hexdigest(),1]]))
-        (self.d/'pilot-01-ticket.json').write_bytes(synthetic)
+        (self.d/'pilot-02-ticket.json').write_bytes(synthetic)
         self.ready.write_bytes(p.canonical(dict(ticket=hashlib.sha256(synthetic).hexdigest(),reservation=n,verifiedDeployment=n['build'],verifiedSchema=n['schema'],
                   independentReader=True,priorVerified=[],available=n['budgetBefore'])))
 
@@ -182,27 +182,27 @@ class Checks(unittest.TestCase):
         sys.path.insert(0,str(Path.cwd()/'tools/sitemap-series'))
         import campaign
         (folder/'consumed').write_text('1')
-        (folder/'lease-182').write_bytes(p.canonical(dict(binding=campaign.signed_binding(182,str(self.a.run),self.a.head),
+        (folder/'lease-181').write_bytes(p.canonical(dict(binding=campaign.signed_binding(181,str(self.a.run),self.a.head),
                                                           issued=self.now,closed=True,jit=True)))
         def page(i,extra=None):
             env=dict(self.env,PB_SEALED_OWNER_CHECK='1',**(extra or {}))
             return subprocess.run(['/usr/bin/python3','-I','-B','tools/sitemap-series/runner.py','--page',str(i)],
                                   env=env,capture_output=True,timeout=12)
         self.assertNotEqual(page(179).returncode,0)
-        self.assertNotEqual(page(181).returncode,0)
+        self.assertNotEqual(page(182).returncode,0)
         self.assertNotEqual(page(180).returncode,0)
-        self.assertNotEqual(page(182,{'GH_TOKEN':'fixture'}).returncode,0)
+        self.assertNotEqual(page(181,{'GH_TOKEN':'fixture'}).returncode,0)
         grant=local182.note_path(self.env,self.a.run,'admit')
         original=grant.read_bytes()
-        for field,bad in [('page',181),('url',self.a.note['url']+'?x'),('controlTree','1'*40),('workerTree','2'*40),
+        for field,bad in [('page',182),('url',self.a.note['url']+'?x'),('controlTree','1'*40),('workerTree','2'*40),
                           ('profileDigest','3'*64),('manifest','4'*64),('plan','5'*64),('until',self.now-1)]:
             grant.write_bytes(p.canonical(dict(json.loads(original),**{field:bad})))
-            self.assertNotEqual(page(182).returncode,0)
-            self.assertFalse((folder/'consumed-182').exists())
+            self.assertNotEqual(page(181).returncode,0)
+            self.assertFalse((folder/'consumed-181').exists())
         grant.write_bytes(original)
-        actual=page(182)
-        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=182,sealed=True,operations=0)))
-        self.assertNotEqual(page(182).returncode,0)
+        actual=page(181)
+        self.assertEqual((actual.returncode,json.loads(actual.stdout)),(0,dict(index=181,sealed=True,operations=0)))
+        self.assertNotEqual(page(181).returncode,0)
 
     def test_exact_push_and_reserved_ref(self):
         key='git/matching-refs/heads/'+p.OLD[0]
@@ -260,17 +260,17 @@ class Checks(unittest.TestCase):
         self.a.active(False)
         for now in (self.a.note['validFrom']-1,self.a.note['until']):
             with self.assertRaises(ValueError):operator182.preflight(self.a,self.a.head,now)
-        token=self.d/'pilot-01-ticket.json'
+        token=self.d/'pilot-02-ticket.json'
         original_token=token.read_bytes()
-        for field,bad in [('members',[]),('slot',1),('approval','0'*64),('issued',self.now+1),
-                          ('release',dict(p.contract(self.a.note)['releases'][0],tree='1'*40))]:
+        for field,bad in [('members',[]),('slot',0),('approval','0'*64),('issued',self.now+1),
+                          ('release',dict(p.contract(self.a.note)['releases'][1],tree='1'*40))]:
             token.write_bytes(p.canonical(dict(json.loads(original_token),**{field:bad})))
             with self.assertRaisesRegex(ValueError,'PILOT_TICKET'):
                 operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
         token.write_bytes(original_token)
         original=json.loads(self.ready.read_bytes())
         for k,v in [('verifiedDeployment','0'*40),('verifiedSchema','0'*64),('independentReader',False),
-                    ('reservation',dict(self.a.note,page=181)),('available',0)]:
+                    ('reservation',dict(self.a.note,page=182)),('available',0)]:
             self.ready.write_bytes(p.canonical(dict(original,**{k:v})))
             with self.assertRaisesRegex(ValueError,'PILOT_NOT_READY'):
                 operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
@@ -287,7 +287,7 @@ class Checks(unittest.TestCase):
         self.addCleanup(cmd,['git','restore','--staged','--worktree','.'],Path.cwd())
         p.bind_worker(self.a.note)
         with self.assertRaises(ValueError):p.bind_worker(dict(self.a.note,url='https://staging.hirameki.dev/'))
-        with self.assertRaises(ValueError):p.bind_worker(dict(self.a.note,page=181))
+        with self.assertRaises(ValueError):p.bind_worker(dict(self.a.note,page=182))
         cmd(['git','restore','--staged','tools/sitemap-series/campaign.py'],Path.cwd())
         with self.assertRaisesRegex(ValueError,'SOURCE_TREE'):p.bind_worker(self.a.note)
 
@@ -363,7 +363,7 @@ class Checks(unittest.TestCase):
             blob,_=fixtures.archive(['SCORED_AWAITING_OFFICIAL'])
         import io,zipfile
         with zipfile.ZipFile(io.BytesIO(blob)) as z:
-            r=json.loads(z.read('182-1.json'))
+            r=json.loads(z.read('181-1.json'))
             coverage=json.loads(z.read('coverage.json'))
         r.pop('presentation')
         series=self.a.note['resultSeries']
@@ -377,7 +377,7 @@ class Checks(unittest.TestCase):
         coverage['outcomes'][0]['report']=hashlib.sha256(raw).hexdigest()
         out=io.BytesIO()
         with zipfile.ZipFile(out,'w') as z:
-            z.writestr('182-1.json',raw)
+            z.writestr('181-1.json',raw)
             z.writestr('coverage.json',p.canonical(coverage))
         blob=out.getvalue()
         self.a.row.update(status='completed',conclusion='success')
@@ -388,13 +388,13 @@ class Checks(unittest.TestCase):
                repository_id=p.REPO_ID,head_repository_id=p.REPO_ID,head_branch=self.a.branch))
         self.a.rows[f'actions/runs/{self.a.run}/attempts/1/jobs?per_page=100']=dict(total_count=1,jobs=[job])
         self.a.rows[f'actions/runs/{self.a.run}/artifacts?per_page=100']=dict(total_count=1,artifacts=[a])
-        ticket=json.loads((self.d/'pilot-01-ticket.json').read_bytes())
+        ticket=json.loads((self.d/'pilot-02-ticket.json').read_bytes())
         def receive(data):
             return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now,ticket=ticket)
-        for change in (dict(issued=self.now),dict(slot=1),dict(members=[]),dict(approval='a'*64)):
+        for change in (dict(issued=self.now),dict(slot=0),dict(slot=2),dict(members=[]),dict(approval='a'*64)):
             with patch.dict(ticket,change),self.assertRaises(ValueError):receive(blob)
         record=receive(blob)
-        self.assertEqual((record['speed'],record['page'],record['run']),(80,182,self.a.run))
+        self.assertEqual((record['speed'],record['page'],record['run']),(80,181,self.a.run))
         self.assertIs(record['qualified'],False)
         expected=record['expectedRow']
         self.assertEqual(len(expected),14)
@@ -407,7 +407,7 @@ class Checks(unittest.TestCase):
             db.executescript(ddl.decode())
             insert='INSERT INTO pagebench_staging_speed213_v3 VALUES ('+','.join('?' for _ in expected)+')'
             db.execute(insert,tuple(expected.values()))
-            for conflict in (expected,dict(expected,idx=181),dict(expected,artifact_id='314159')):
+            for conflict in (expected,dict(expected,idx=182),dict(expected,artifact_id='314159')):
                 with self.assertRaises(sqlite3.IntegrityError):db.execute(insert,tuple(conflict.values()))
         with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as ro:
             ro.row_factory=sqlite3.Row
@@ -418,18 +418,18 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):receive182.check_readback(record,rows)
         from independent.hosted_report import validate
         import campaign
-        binding=campaign.signed_binding(182,str(self.a.run),self.a.head)
+        binding=campaign.signed_binding(181,str(self.a.run),self.a.head)
         projected=dict(r, document=dict(r['document'],displayHold='PAINT_REGION_VIEWPORT'),
                        display=dict(state='unknown',reason='PAINT_REGION_VIEWPORT'))
         validate(projected,binding,r['reservationDigest'])
         for altered in (dict(r,build='1'*40),{k:v for k,v in r.items() if k!='build'}):
             with self.assertRaises(ValueError):validate(altered,binding,r['reservationDigest'])
-        for bad in (dict(state='pass',reason='INITIAL_INPUTS_AND_TWO_MATCHES'),dict(state='unknown',reason='NAV_CONTRAST')):
+        for bad in (dict(state='pass',reason='INITIAL_DICE_ONE'),dict(state='unknown',reason='NAV_CONTRAST')):
             with self.assertRaises(ValueError):
                 validate(dict(projected,display=bad),binding,r['reservationDigest'])
         import campaign,signed_store
         with self.assertRaises(ValueError):
-            signed_store.validate_report(record['report'],campaign.signed_binding(182,str(self.a.run),self.a.head))
+            signed_store.validate_report(record['report'],campaign.signed_binding(181,str(self.a.run),self.a.head))
         with self.assertRaises(ValueError):receive(blob+b'changed')
         for changed in ({'run_attempt':2},{'conclusion':'failure'},{'steps':job['steps'][1:]}):
             with patch.dict(job,changed),self.assertRaises(ValueError):receive(blob)

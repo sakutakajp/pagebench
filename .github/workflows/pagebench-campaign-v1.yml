@@ -1,5 +1,5 @@
 name: Pagebench campaign
-run-name: Pagebench v3 pilot 182 ${{ github.sha }}
+run-name: Pagebench v3 pilot 181 ${{ github.sha }}
 on:
   push:
     branches: ['diag/pagebench-series-v3/fixed-*']
@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 33 && github.run_attempt == 1
+      github.run_number == 34 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -142,7 +142,7 @@ jobs:
       - name: Independent document and speed controls
         run: |
           /usr/bin/python3 -IB -m unittest discover -s tools/sitemap-series/independent -p test_current.py
-          node --test tools/sitemap-series/independent/axes.test.mjs tools/sitemap-series/independent/navigation.test.mjs tools/sitemap-series/independent/committed-navigation.test.mjs tools/sitemap-series/independent/paint.test.mjs tools/sitemap-series/independent/current.test.mjs
+          node --test tools/sitemap-series/independent/axes.test.mjs tools/sitemap-series/independent/navigation.test.mjs tools/sitemap-series/independent/committed-navigation.test.mjs tools/sitemap-series/independent/paint.test.mjs tools/sitemap-series/independent/current.test.mjs tools/sitemap-series/independent/dice.test.mjs
       - name: Closed exit observation controls
         run: |
           /usr/bin/python3 -IB tools/sitemap-series/review/native-exit-controls.py
