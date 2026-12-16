@@ -1,0 +1,204 @@
+"""Replay the closed hosted entry, including NativeWait, without a service manager."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hosted
+import closed_wait_trial
+import closed_queue_exit
+import wait_terminal as wt
+from test_expectations import result as navigation_result
+
+BOOT = 'a' * 32
+KEY = 'b' * 32
+ROOT = '/tmp/pb-private-root-abcdefgh/tree'
+
+
+class Replay(unittest.TestCase):
+    def replay(self, rc=1, message='timeout', stop=True, update=None, returned=None,
+               count=1, replay_change=None, second_wait=False, missing_wait=False,
+               change_boot=False, incomplete=False, sample_change=None, query_error=False, prefix=False, wait_timeout=False, full=False):
+        service = hosted.native_closed.producer.service
+        row_template = service.receipt()
+        producer = hosted.native_closed.producer
+        real_args = service.unit_args(Path(ROOT))
+        command = SimpleNamespace(args=real_args, returncode=None)
+        times = iter(range(100, 1000, 10))
+        key = KEY
+        expected = []
+        seen = []
+
+        def wait(*, timeout):
+            self.assertEqual(timeout, 65)
+            if wait_timeout:
+                raise subprocess.TimeoutExpired(command.args, 65)
+            command.returncode = rc
+            return rc
+
+        command.wait = wait
+
+        def sample(watch):
+            props = dict(Id=wt.UNIT, RootDirectory=ROOT, InvocationID=key, LoadState='loaded',
+                         ActiveState='deactivating' if stop else 'active',
+                         SubState='stop-sigterm' if stop else 'running',
+                         Result='success', ExecMainCode='1', ExecMainStatus='0')
+            props.update(sample_change or {})
+            watch.read = watch.observe(0, '\n'.join(k+'='+v for k,v in props.items()).encode())
+
+        def retire(wire):
+            # Same post-revocation observer as the production protocol; skip Chrome I/O.
+            watcher = wire.r['_closedNativeExit']
+            watcher.start(command)
+            watcher.thread.join()
+            return {}
+
+        def exercise(row):
+            nonlocal command, key
+            row.update(renderer_sandbox=True, unit_exit='CLEAN', unit_collected=True, root_removed=True,
+                       clean_protocol=True, binary=producer.BINARY, chrome='Chrome/158.0.8127.107',
+                       inside_boundary=True, page_bound=True)
+            row['shutdown'] = dict.fromkeys(('disposeAck','contextsEmpty','inventoryEmpty','rootSelf','ack','eof'), True)
+            if '_closedNativeExit' not in row:
+                return  # Sandbox probe, without a real browser.
+            if prefix and len(seen) < 4:
+                # Replay the gate-facing native receipts of the four completed #30 controls.
+                # Their live sampler missed the main exit, so this diagnostic must be UNKNOWN.
+                seen.append(False)
+                case = fake.Wire()
+                case.result = {}
+                return
+            if not full and any(seen):
+                raise RuntimeError('NEXT_CASE_REACHED')
+            if full:
+                command = SimpleNamespace(args=real_args.copy(), returncode=None, wait=wait)
+                key = format(len(seen) + 1, '032x')
+            seen.append(True)
+            case = fake.Wire()
+            case.child, case.r = command, row
+            case.retire()
+            if not missing_wait:
+                command.wait(timeout=65)
+            if second_wait:
+                command.wait(timeout=65)
+            if returned is not None:
+                command.returncode = returned
+            row['unit_exit'] = 'CLEAN' if rc == 0 else 'FAILURE'
+            row['root_removed'] = not incomplete
+            case.result = navigation_result(list(hosted.EXPECTED)[len(seen)-1]) if full else {}
+
+        def journal(args, **io_args):
+            self.assertEqual(args[0], '/usr/bin/journalctl')
+            self.assertIn('INVOCATION_ID='+key, args)
+            self.assertIn('--lines=2', args)
+            self.assertIn('--boot=0', args)
+            self.assertNotIn('MESSAGE', next(a for a in args if a.startswith('--output-fields')).split('=')[1].split(','))
+            self.assertIs(io_args['stderr'], subprocess.DEVNULL)
+            row = dict(wt.SENDER, _BOOT_ID=BOOT, INVOCATION_ID=key, __CURSOR='c1',
+                       __MONOTONIC_TIMESTAMP=str(125+70*(len(seen)-1) if full else 125), MESSAGE_ID=wt.SUCCESS)
+            if message != 'success':
+                row.update(MESSAGE_ID=wt.FAILURE, UNIT_RESULT=message)
+            row.update(update or {})
+            if expected:
+                row.update(replay_change or {})
+            expected.append(True)
+            return SimpleNamespace(returncode=int(query_error),
+                                   stdout=(json.dumps(row).encode()+b'\n') * count)
+
+        fake = SimpleNamespace(UNIT=wt.UNIT, receipt=lambda:dict(row_template), exercise=exercise,
+                               unit_args=service.unit_args)
+        out = io.StringIO()
+        patches = (patch.object(hosted, 'admit_child'),patch.object(hosted,'configure'),
+                   patch.object(producer,'service',fake),patch.object(hosted.subprocess,'check_output',return_value=b'{}'),
+                   patch.object(hosted.Probe,'__init__',lambda wire: None),patch.object(hosted.Probe,'retire',retire),patch.object(closed_queue_exit.NativeWait,'sample',sample),
+                   patch.object(wt,'boot_id',side_effect=iter([BOOT,'c'*32 if change_boot else BOOT]*5)),
+                   patch.object(wt,'now_us',side_effect=lambda:next(times)),
+                   patch.object(wt.subprocess,'run',side_effect=journal))
+        with contextlib.ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            stack.enter_context(contextlib.redirect_stdout(out))
+            if full:
+                with patch.object(hosted, 'create') as create, patch.object(hosted, 'event') as event:
+                    closed_wait_trial.run(['--closed'])
+                    create.assert_not_called()
+                    event.assert_not_called()
+                self.assertIn('HISTORY_WAIT_DIAGNOSTIC COMPLETE',out.getvalue())
+                self.assertEqual(out.getvalue().count('HISTORY_MANAGER_TERMINAL'), 5)
+                self.assertEqual(out.getvalue().count('NORMAL_TERMINAL IN_WAIT_WINDOW'), 5)
+                return
+            with self.assertRaises(Exception) as caught:
+                closed_wait_trial.run(['--closed'])
+        if wait_timeout:
+            self.assertIsInstance(caught.exception, subprocess.TimeoutExpired)
+        else:
+            self.assertEqual(str(caught.exception), 'NEXT_CASE_REACHED' if rc == 0 and not incomplete else 'CLEANUP')
+        self.assertIs(command.wait, wait)
+        lines = out.getvalue().splitlines()
+        role = 'OTHER_URL' if prefix else 'CONTROL'
+        if prefix:
+            self.assertEqual([s.split()[1] for s in lines if s.startswith('HISTORY_CASE ')],
+                             ['CONTROL','REPLACE','PUSH','RELOAD'])
+        line = next(s for s in lines if s.startswith('HISTORY_MANAGER_TERMINAL '+role+' '))
+        timing = [s for s in lines if s.startswith('HISTORY_WAIT_US '+role+' ')]
+        if line.endswith('UNKNOWN UNKNOWN'):
+            self.assertEqual(timing, [])
+        else:
+            self.assertEqual(len(timing), 1)
+            self.assertTrue(all(x.isdecimal() for x in timing[0].split()[2:]))
+        self.assertNotIn(KEY, out.getvalue())
+        return line.split()[-2:]
+
+    def test_positive_timeout_and_normal(self):
+        self.assertEqual(self.replay(), ['STOP_TIMEOUT','IN_WAIT_WINDOW'])
+        self.assertEqual(self.replay(rc=0,message='success'), ['NORMAL_TERMINAL','IN_WAIT_WINDOW'])
+        self.assertEqual(self.replay(message='success'), ['NORMAL_TERMINAL','IN_WAIT_WINDOW'])
+
+    def test_other_url_after_four_completed_controls(self):
+        self.assertEqual(self.replay(prefix=True), ['STOP_TIMEOUT','IN_WAIT_WINDOW'])
+
+    def test_existing_wait_timeout_propagates(self):
+        self.assertEqual(self.replay(wait_timeout=True), ['UNKNOWN','UNKNOWN'])
+
+    def test_all_five_finish_without_score_or_receipt(self):
+        self.replay(rc=0, message='success', full=True)
+
+    def test_only_closed_scope(self):
+        with patch.object(hosted,'run') as execute:
+            for args in ([],['--pilot'],['--page','182'],['--closed','--pilot']):
+                with self.assertRaisesRegex(Exception, '^ARGS$'):
+                    closed_wait_trial.run(args)
+            execute.assert_not_called()
+
+    def test_other_failure_remains_stopped(self):
+        self.assertEqual(self.replay(message='resources'), ['OTHER_TERMINAL','IN_WAIT_WINDOW'])
+
+    def test_receipt_order(self):
+        for stamp,expected in [('115','BEFORE_WAIT'),('120','IN_WAIT_WINDOW'),('130','IN_WAIT_WINDOW'),('135','AFTER_WAIT')]:
+            with self.subTest(stamp=stamp):
+                self.assertEqual(self.replay(update={'__MONOTONIC_TIMESTAMP':stamp}), ['STOP_TIMEOUT',expected])
+
+    def test_unconfirmed(self):
+        cases = [dict(stop=False),dict(rc=0),dict(message='bad-result'),dict(query_error=True),
+                 dict(count=0),dict(count=2),dict(change_boot=True),dict(incomplete=True),
+                 dict(second_wait=True),dict(missing_wait=True),dict(returned=0),
+                 dict(sample_change={'ExecMainStatus':'1'}),dict(sample_change={'RootDirectory':'/other'}),
+                 dict(update={'_BOOT_ID':'d'*32}),dict(update={'UNIT':'sibling.service'}),
+                 dict(update={'INVOCATION_ID':'e'*32}),dict(update={'_PID':'2'}),
+                 dict(update={'__MONOTONIC_TIMESTAMP':'99'}),dict(update={'__MONOTONIC_TIMESTAMP':'900'}),
+                 dict(update={'__MONOTONIC_TIMESTAMP':'105'}),dict(replay_change={'__CURSOR':'c2'}),
+                 dict(replay_change={'UNIT_RESULT':'other'}),
+                 dict(message='success',sample_change={'Result':'timeout'})]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertEqual(self.replay(**case), ['UNKNOWN','UNKNOWN'])
+
+
+if __name__ == '__main__':
+    unittest.main()

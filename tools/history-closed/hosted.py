@@ -15,6 +15,7 @@ from verdict import ONE,TWO,EXPECTED,observation,committed_pair
 from local182 import admit_child,create,event
 import native_closed
 from closed_queue_exit import NativeExits
+from wait_terminal import WaitTerminal
 from navigation_evidence import project_documents
 from retire import Probe
 from protocol import Wire,SANDBOX
@@ -37,7 +38,8 @@ def rendered_fixture(role):
     <link rel="icon" href="data:,"><main"""+error+"""><h1>"""+heading+"""</h1><div class="prose"><div class="p-4 border rounded-xl bg-surfaceContainer">
     <label>正規表現:</label><label>二</label><label>三</label><label>四</label><p>本文</p></div></div></main>"""+white+"</html>").encode()
 
-def run():
+def run(*, wait_diagnostic=False):
+    require(wait_diagnostic and tuple(EXPECTED)==tuple(EXPECTED_GATE), 'CLOSED_ONLY')
     admit_child()
     producer=native_closed.producer;configure(producer)
     service=producer.service;service.HERE=Path.cwd()/"tools/sitemap-series"
@@ -47,6 +49,11 @@ def run():
     exits=NativeExits()
     class Lab(CurrentCrop,Probe):
         current_fixture=False
+
+        def retire(self):
+            if observation is not None:
+                observation.attach(self.child, self.r.get('_closedNativeExit'))
+            return super().retire()
 
         def call(self,method,params=None,session=None):
             reply=super().call(method,params,session)
@@ -204,14 +211,24 @@ def run():
             probe["root_removed"] and probe["clean_protocol"] and probe["shutdown"]["eof"],"SANDBOX_PROBE")
     print("HISTORY_SANDBOX CLEAN",flush=True)
     current_rows={}
-    for role in (*EXPECTED,*CURRENT):
+    terminal_results={}
+    for role in (tuple(EXPECTED) if wait_diagnostic else (*EXPECTED,*CURRENT)):
         capture=[];row=service.receipt()
+        observation=WaitTerminal() if wait_diagnostic else None
         def factory(*args):
             w=Lab(*args);capture.append(w);return w
         service.Wire=factory
         try:exits.exercise(role,service,row)
         finally:
             facts=exits.records.get(role,{})
+            if observation is not None:
+                outcome,order=observation.finish(row,facts)
+                terminal_results[role]=outcome
+                print("HISTORY_PID1",role,observation.manager_result,flush=True)
+                print("HISTORY_MANAGER_TERMINAL",role,outcome,order,flush=True)
+                if observation.relative_us is not None:
+                    print("HISTORY_WAIT_US",role,*observation.relative_us,flush=True)
+            print("HISTORY_CLIENT",role,facts.get("clientStderr","UNOBSERVABLE_ID"),facts.get("launcherExit"),flush=True)
             print("HISTORY_EXIT",role,json.dumps({k:facts.get(k) for k in
                   ("observation","result","mainCode","mainStatus","waitCode","waitStatus","closeAck","closeEof")}),flush=True)
             print("HISTORY_RETIRE",role,row.get("unit_exit"),row.get("unit_collected"),row.get("root_removed"),flush=True)
@@ -226,6 +243,11 @@ def run():
         result["retirement"]={"unitExit":row["unit_exit"],"unitCollected":row["unit_collected"],"rootRemoved":row["root_removed"]}
         rows[role]=result
         print("HISTORY_CASE",role,json.dumps(result,separators=(",",":")),flush=True)
+    if wait_diagnostic:
+        require(all(accepted(k,rows[k]) for k in EXPECTED_GATE),"CLASSIFICATION")
+        require(all(terminal_results[k]=="NORMAL_TERMINAL" for k in EXPECTED_GATE),"TERMINAL_UNKNOWN")
+        print("HISTORY_WAIT_DIAGNOSTIC COMPLETE",flush=True)
+        return
     head,run_id=event(os.environ)
     ok=all(accepted(k,rows[k]) for k in EXPECTED_GATE)
     ok=ok and current_accepted(current_rows)

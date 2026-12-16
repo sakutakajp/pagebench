@@ -9,7 +9,7 @@ import time
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from policy import BRANCH_PREFIX, OWNER, PATH, REPO, REPO_ID, canonical, positive, require
+from policy import BRANCH_PREFIX, OWNER, PATH, REPO, REPO_ID, canonical, positive, require, reservation
 from source import source_check
 
 
@@ -39,7 +39,7 @@ def event(env):
 
 
 def note_path(env,run,stage):
-    return Path(env['RUNNER_TEMP'])/f'pagebench-182-review-{run}-{stage}.json'
+    return Path(env['RUNNER_TEMP'])/f'pagebench-closed-wait-{run}-{stage}.json'
 
 
 def control_checkout(head):
@@ -54,8 +54,9 @@ def admit_child():
     head,run=event(env)
     control_checkout(head)
     source_check(True)
-    args=sys.argv[1:]
-    require(args in (['--closed'],['--pilot'],['--page','182']),'SINGLE_PAGE')
-    stage='prepare' if args==['--closed'] else 'admit'
-    record=json.loads(note_path(env,run,stage).read_bytes())
-    require(record['run']==run and record['head']==head and record['ref']==env['GITHUB_REF'] and time.time()<record['until'],'LOCAL_GRANT')
+    require(sys.argv[1:]==['--closed'] and Path(sys.argv[0]).resolve()==HERE.parent/'history-closed/closed_wait_trial.py','CLOSED_ONLY')
+    record=json.loads(note_path(env,run,'prepare').read_bytes())
+    expected=reservation(head)
+    end=record.get('until')
+    require(type(end) in (int,float) and expected['validFrom']<=time.time()<end<=expected['until']
+            and record==dict(expected,run=run,until=end),'LOCAL_GRANT')

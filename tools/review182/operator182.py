@@ -31,7 +31,7 @@ class Cli:
 def preflight(api,head,now):
     note=reservation(head)
     control_checkout(head)
-    require(now<note['until'] and api('git/ref/heads/main')['object']['sha']==BASE,'BASE_OR_EXPIRY')
+    require(note['validFrom']<=now<note['until'] and api('git/ref/heads/main')['object']['sha']==BASE,'BASE_OR_EXPIRY')
     check_refs(api,note,published=False)
     allocation(api)
     prior=api('actions/runs?head_sha='+head+'&per_page=100')
@@ -48,9 +48,10 @@ def sync_directory(directory):
 def send_once(api,head,directory,submit,clock=time.time):
     note=preflight(api,head,clock())
     require(directory.is_absolute() and directory.resolve()==directory and directory.is_dir(),'LEDGER')
-    create(directory/'pagebench-stable107-182-sent.json',note)
+    create(directory/'pagebench-closed-wait32-sent.json',note)
     sync_directory(directory)
     require(note==preflight(api,head,clock()),'CHANGED')
+    require(note['validFrom']<=clock()<note['until'],'EXPIRED')
     submit(note)
     create(directory/'push-confirmed.json',note)
     sync_directory(directory)
@@ -98,6 +99,6 @@ if __name__=='__main__':
     if args.mode=='preflight': print(json.dumps(preflight(api,args.head,time.time())))
     elif args.mode=='send-once': send_once(api,args.head,args.ledger,push)
     else:
-        note=json.loads((args.ledger/'pagebench-stable107-182-sent.json').read_bytes())
+        note=json.loads((args.ledger/'pagebench-closed-wait32-sent.json').read_bytes())
         require(note==reservation(args.head),'RECEIPT')
         print(json.dumps(resolve(api,note,time.time())))

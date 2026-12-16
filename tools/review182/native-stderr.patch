@@ -1,0 +1,16 @@
+diff --git a/tools/sitemap-series/closed_queue_exit.py b/tools/sitemap-series/closed_queue_exit.py
+index 128d115..c95680f 100644
+--- a/tools/sitemap-series/closed_queue_exit.py
++++ b/tools/sitemap-series/closed_queue_exit.py
+@@ -166,6 +166,11 @@ class NativeExits:
+             try:
+                 rc = watch.manager.returncode if watch.manager is not None else None
+                 record = watch.finish(rc, timed_out)
++                # --pipe passes fd 2 to the service. The closed worker requires /dev/null.
++                # Never open this shared fd or infer a client message from the wait value.
++                bound = watch.manager is not None and watch.manager.args is watch.args
++                record['clientStderr'] = 'UNOBSERVABLE_SHARED_FD' if bound else 'UNOBSERVABLE_ID'
++                record['launcherExit'] = rc if bound and not timed_out and type(rc) is int and -64<=rc<=255 else None
+                 shutdown = row.get('shutdown') or {}
+                 for src, dest in (('ack', 'closeAck'), ('eof', 'closeEof')):
+                     value = shutdown.get(src)
