@@ -74,7 +74,7 @@ class Fixture:
         for prefix in ('heads/claims/sitemap-campaign-v1/','tags/pagebench-claims/ja-stable107-179-first','tags/pagebench-claims/ja-stable107-198-first','tags/pagebench-claims/ja-stable107-202-first','tags/pagebench-claims/ja-stable107-182-first','tags/pagebench-claims/ja-stable107-180-first','tags/pagebench-claims/ja-stable107-181-first','heads/control/sitemap-campaign-v1'):
             self.rows['git/matching-refs/'+prefix]=[]
         self.row=dict(id=self.run,repository=repo,head_repository=repo,workflow_id=p.WORKFLOW,path=p.PATH,
-                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=41,
+                      head_sha=head,head_branch=self.branch,event='push',run_attempt=1,run_number=42,
                       actor={'id':p.OWNER},triggering_actor={'id':p.OWNER},status='in_progress',
                       display_title='Pagebench v3 serial 58-59-61 '+self.note['head'],created_at=stamp(now-10))
         self.priors=[dict(self.row,id=run,head_sha=head,head_branch=prefix+head,
@@ -87,6 +87,11 @@ class Fixture:
             self.rows[f'actions/runs/{i}/artifacts?per_page=100']=dict(total_count=len(items),artifacts=[
                  dict(id=aid,digest='sha256:'+digest,name='pagebench-staging-speed213-v3-'+str(ix),
                       expired=False,workflow_run=dict(id=i,head_sha=release['head'])) for ix,aid,digest in items])
+        self.rows['actions/runs/49813408734/attempts/1/jobs?per_page=100']=dict(total_count=1,jobs=[
+            dict(id=153476221883,run_id=49813408734,run_attempt=1,head_sha=p.PRECHECK_41['head'],name='staging',
+                 status='completed',conclusion='failure',steps=[dict(name=k,conclusion=v) for k,v in p.PRIOR_STEPS_41])])
+        self.rows['actions/runs/49813408734/artifacts?per_page=100']=dict(total_count=0,artifacts=[])
+        self.rows['git/commits/'+p.PRECHECK_41['head']]=dict(tree=dict(sha=p.PRECHECK_41['tree']))
         for prior in self.priors:self.rows[f"actions/runs/{prior['id']}"]=prior
         self.rows[f'actions/runs/{self.run}']=self.row
         self.rows[f'actions/workflows/{p.WORKFLOW}']=dict(id=p.WORKFLOW,path=p.PATH,state='active')
@@ -132,12 +137,12 @@ class Checks(unittest.TestCase):
         (self.d/'event').write_bytes(p.canonical(self.event))
         self.a.active(True)
         n=self.a.note
-        self.ready=self.d/'serial-09-ready.json'
+        self.ready=self.d/'serial-10-ready.json'
         policy=p.contract(n)
-        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=8,
-            issued=self.now-15,expires=n['until'],release=policy['releases'][8],
+        synthetic=p.canonical(dict(approval=hashlib.sha256(p.canonical(policy)).hexdigest(),slot=9,
+            issued=self.now-15,expires=n['until'],release=policy['releases'][9],
             members=[[i,hashlib.sha256(u.encode()).hexdigest(),1] for i,u in p.ROUTES]))
-        (self.d/'serial-09-ticket.json').write_bytes(synthetic)
+        (self.d/'serial-10-ticket.json').write_bytes(synthetic)
         self.ready.write_bytes(p.canonical(dict(ticket=hashlib.sha256(synthetic).hexdigest(),reservation=n,verifiedDeployment=n['build'],verifiedSchema=n['schema'],
                   independentReader=True,priorVerified=[52,54,56,164,165,166,167,168,169,170,171],available=n['budgetBefore'])))
 
@@ -293,14 +298,25 @@ class Checks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'HEAD'):
             p.reservation(p.PRIOR_RUNS[0][1])
 
+    def test_unstarted(self):
+        j=self.a.rows['actions/runs/49813408734/attempts/1/jobs?per_page=100']['jobs'][0]
+        for i in range(25,32):
+            with patch.dict(j['steps'][i],conclusion='success'),self.assertRaisesRegex(ValueError,'PRIOR_NOT_SKIPPED'):
+                self.step('prepare')
+        for change in (dict(id=1),dict(head_sha='1'*40),dict(run_attempt=2),dict(conclusion='cancelled')):
+            with patch.dict(j,change),self.assertRaisesRegex(ValueError,'PRIOR_NOT_SKIPPED'):
+                self.step('prepare')
+        with patch.dict(self.a.rows['actions/runs/49813408734/artifacts?per_page=100'],total_count=1,artifacts=[{}]),self.assertRaisesRegex(ValueError,'PRIOR_ARCHIVE'):
+            self.step('prepare')
+
     def test_readiness_and_approval(self):
         self.a.active(False)
         for now in (self.a.note['validFrom']-1,self.a.note['until']):
             with self.assertRaises(ValueError):operator182.preflight(self.a,self.a.head,now)
-        token=self.d/'serial-09-ticket.json'
+        token=self.d/'serial-10-ticket.json'
         original_token=token.read_bytes()
         for field,bad in [('members',[]),('slot',0),('approval','0'*64),('issued',self.now+1),
-                          ('release',dict(p.contract(self.a.note)['releases'][8],tree='1'*40))]:
+                          ('release',dict(p.contract(self.a.note)['releases'][9],tree='1'*40))]:
             token.write_bytes(p.canonical(dict(json.loads(original_token),**{field:bad})))
             with self.assertRaisesRegex(ValueError,'PILOT_TICKET'):
                 operator182.send_once(self.a,self.a.head,self.d,self.a.push,lambda:self.now)
@@ -478,7 +494,7 @@ class Checks(unittest.TestCase):
         self.a.rows[f'actions/runs/{self.a.run}/artifacts?per_page=100']=dict(total_count=3,artifacts=[a,
             dict(a,id=a['id']+2,name=receive182.NAMESPACE+"-61",size_in_bytes=len(third),digest='sha256:'+hashlib.sha256(third).hexdigest()),
             dict(a,id=a['id']+1,name=receive182.NAMESPACE+"-59",size_in_bytes=len(other),digest='sha256:'+hashlib.sha256(other).hexdigest())])
-        ticket=json.loads((self.d/'serial-09-ticket.json').read_bytes())
+        ticket=json.loads((self.d/'serial-10-ticket.json').read_bytes())
         def receive(data):
             return receive182.verify(self.a,self.a.note,self.a.run,self.a.job,self.a.art,data,self.now,ticket=ticket)
         for change in (dict(issued=self.now),dict(slot=0),dict(slot=1),dict(slot=2),dict(members=[]),dict(approval='a'*64)):

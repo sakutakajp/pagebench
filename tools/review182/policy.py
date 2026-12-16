@@ -63,7 +63,26 @@ SERIAL_39={'head': '953e20dc3ef4d26e4a869a25be006226afbeb215', 'tree': '69058281
 SERIAL_40={'head': 'd586bd8b66e62301bb77e71b944ecfa8274e032d', 'tree': '8a743715f825257213235281db62c10913e4f008', 'number': 40}
 SERIAL=((49795390520,SERIAL_37,((164, 16997658998, '1fe777527350b292339f1261c77d063bf7e1bf556001a65b5ef4f551e0efedcd'), (169, 16997259221, 'c8fe82199d2b3ecf1a1114eab325f6661692d5547cb90acac804b5d98b8eafd7'))),(49799803380,SERIAL_38,((165, 17001445020, 'edd8e2f7fb873e8103ec4663525d7a9820612aa8c0c7f1811d3284c5cbf06438'), (167, 17001355198, '32419997a1c9b4fdf6af996ba3acbf690acf91ba9fd8ad952c7df8b729c6cd0c'), (168, 17000622174, '05227d955b724494adc9fa562a42f365d56e81248db033158d4afb0db8b86060'))),(49804524143,SERIAL_39,((171, 17004288034, '7a16e2dad86d4f70631d5cdd381439cb07d183bd1a7da3e7fb3dbd80d7e80a14'),)),(49808588135,SERIAL_40,((52, 17005942211, '653f3e73b15830cb4aaddbf5fca3a71bce19b8fc63acc0999fcc1a6938494a1b'), (54, 17005514891, '68317ff7441a2dd077512126e482b1b7a1fdd66cbae94c2bc55aa668aa695243'), (56, 17006901560, '8ce4878fb104c1f84a44f21909ce8dcf39437fcc0839d349dae8557778582c02'))),)
 PERCENT_PILOT=dict(head='9ca89676073e6fd417c90856a176a041d2aacd37',tree='65956c1d7e45c63f17e028e361f115ed93cce396',number=36)
+
+# This release consumed a workflow but issued no JIT grant, visited no page and produced no archive.
+PRECHECK_41={'head': 'b40a15924e5d2708cdb241d289e0ca219509cecd', 'tree': '6377183c930c4b38b68b83e282d7aba9976989d8', 'number': 41}
+PRIOR_STEPS_41=[('Set up job', 'success'), ('Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683', 'success'), ('Check campaign authorization', 'success'), ('Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683', 'success'), ('Restore the reviewed worker payload', 'success'), ('Prepare signed fixed browser outside the measurement root', 'success'), ('Closed local controls', 'success'), ('Private mount controls', 'success'), ('Root-relative mount controls', 'success'), ('Set up exact controller Node', 'success'), ('Install pinned Lighthouse on the controller', 'success'), ('Verify closed broker controls', 'success'), ('Single-page controls', 'success'), ('Offline Lighthouse and trace controls', 'success'), ('Terminal notification controls', 'success'), ('Revoked target projection controls', 'success'), ('Context retirement controls', 'success'), ('Exact pause correlation controls', 'success'), ('Blank-page font controls', 'success'), ('Staging contract controls', 'success'), ('Attach the reviewed admission check', 'success'), ('Regexp initial display controls', 'success'), ('Independent document and speed controls', 'success'), ('Closed exit observation controls', 'success'), ('Marker-free navigation controls', 'success'), ('Isolated navigation and current document controls', 'failure'), ('Native closed proof', 'skipped'), ('Consume campaign admission', 'skipped'), ('Measure the exact staging shard sequentially', 'skipped'), ('Publish bounded pilot coverage and individual sealed reports 58', 'skipped'), ('Publish bounded pilot coverage and individual sealed reports 59', 'skipped'), ('Publish bounded pilot coverage and individual sealed reports 61', 'skipped'), ('Post Set up exact controller Node', 'skipped'), ('Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683', 'success'), ('Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683', 'success'), ('Complete job', 'success')]
+
+def unstarted_41(api):
+    prior=49813408734
+    group=api(f'actions/runs/{prior}/attempts/1/jobs?per_page=100')
+    require(group['total_count']==len(group['jobs'])==1,'PRIOR_JOB')
+    j=group['jobs'][0]
+    require(j['id']==153476221883 and j['run_id']==prior and j['run_attempt']==1
+            and j['head_sha']==PRECHECK_41['head'] and j['name']=='staging'
+            and j['status']=='completed' and j['conclusion']=='failure' and
+            [(s['name'],s['conclusion']) for s in j['steps']]==PRIOR_STEPS_41,'PRIOR_NOT_SKIPPED')
+    data=api(f'actions/runs/{prior}/artifacts?per_page=100')
+    require(data['total_count']==len(data['artifacts'])==0,'PRIOR_ARCHIVE')
+    require(api('git/commits/'+PRECHECK_41['head'])['tree']['sha']==PRECHECK_41['tree'],'PRIOR_TREE')
+
 PRIOR_RUNS = (
+    (49813408734,PRECHECK_41["head"],41,BRANCH_PREFIX),
     (49808588135,SERIAL_40["head"],40,BRANCH_PREFIX),
     (49804524143,SERIAL_39["head"],39,BRANCH_PREFIX),
     (49799803380,SERIAL_38["head"],38,BRANCH_PREFIX),
@@ -196,7 +215,7 @@ def allocation(api, run=None):
     history=history_pages(api,HISTORY_PATH)
     rows=history['workflow_runs']
     expected=SPENT if run is None else SPENT|{run}
-    require(len(SPENT)==87 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=300 and len(SPENT)-79<100 and history['total_count']==len(rows)==len(expected)
+    require(len(SPENT)==88 and all(r in SPENT for r,_,_,_ in PRIOR_RUNS) and run not in SPENT and len(expected)<=300 and len(SPENT)-79<100 and history['total_count']==len(rows)==len(expected)
             and {r['id'] for r in rows}==expected and all(r['run_attempt']==1 and
             (r['id']==run or r['status']=='completed') for r in rows),'CAMPAIGN_OR_CONCURRENT_RUN')
     wf=api('actions/workflows/'+str(WORKFLOW))
@@ -226,6 +245,7 @@ def allocation(api, run=None):
             require(a['name']=='pagebench-staging-speed213-v3-'+str(ix) and not a['expired'] and
                     a['digest']=='sha256:'+digest and a['workflow_run']['id']==previous and
                     a['workflow_run']['head_sha']==release['head'],'SERIAL_IDENTITY')
+    unstarted_41(api)
     ids=([run] if run is not None else [])+[prior_id for prior_id,_,_,_ in PRIOR_RUNS]
     require(lane['total_count']==len(ids) and [r['id'] for r in lane['workflow_runs']]==ids,'USED')
 
@@ -237,11 +257,11 @@ def reservation(head):
     tree=subprocess.check_output(['git','-C',str(root),'rev-parse','--verify',head+'^{tree}'],text=True).strip()
     require(re.fullmatch('[0-9a-f]{40}',tree),'CONTROL_TREE')
     prior=hashlib.sha256(canonical(sorted(SPENT))).hexdigest()
-    require(prior=='b5bd35f3df384ece50936ea0b31f2e44b7ee79a09900be8cc24093c5e7f27ca0','PRIOR_SET')
+    require(prior=='52267ffaf7c56dd1f5d05b905eb9db19700aa9adcb0b542150f405a0131ca43b','PRIOR_SET')
     return dict(head=head,ref='refs/heads/'+BRANCH_PREFIX+head,workflow=WORKFLOW,
                 controlTree=tree,workerTree=ACTIVE_TREE,workflowHash=hashlib.sha256((root/PATH).read_bytes()).hexdigest(),
                 setHash='d055efb614b5130a0b3ee800e3c947e81f6baca739554c73e49204cd0f89a079',
-                prior=prior,budgetBefore=213,campaignLimit=100,maxStarts=1,number=41,attempt=1,pilot=9,
+                prior=prior,budgetBefore=212,campaignLimit=100,maxStarts=1,number=42,attempt=1,pilot=10,
                 validFrom=int(instant(VALID_FROM)),until=int(instant(EXPIRY)),
                 pages=[dict(page=i,url=u) for i,u in ROUTES],resultSeries='PB_STAGING_SPEED_213_V3',
                 plan=PLAN,manifest='68952dc981110ac65ed4e1820d39fa8c5fa8ccd4a095467756f0c7bb15ba1ab9',
@@ -255,10 +275,10 @@ def reservation(head):
 def contract(note):
     # One bounded release of the approved campaign. Future releases require real predecessor evidence.
     return dict(series=note['resultSeries'],plan=PLAN,method=note['method'],browser={'assets': 'bba2569388da8fd19d0fdb6d36b90567aefaeb685340b8ea5dbf396d58269abd', 'binary': 'bc039eee5ef2b9e0314c9c3b04732d3aa8aef033869601542dceb96af71c87f5', 'package': 'fad824640cf22c30d0107952e4fa725da307e249e3401ffce67106e9229d6c78', 'product': 'Chrome/158.0.8127.107', 'series': 'STAGING_BROKERED_MOBILE_SITEMAP_STABLE_107_V2', 'version': '158.0.8127.107-1'},
-                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=hashlib.sha256(canonical(sorted(SPENT-{49779385525,49783074037,49787229742,49791162847,49795390520,49799803380,49804524143,49808588135}))).hexdigest(),
-                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=9,visits=16,
+                lh='13.6.0',repo=REPO_ID,workflow=WORKFLOW,path=PATH,actor=OWNER,prior=hashlib.sha256(canonical(sorted(SPENT-{49779385525,49783074037,49787229742,49791162847,49795390520,49799803380,49804524143,49808588135,49813408734}))).hexdigest(),
+                setHash=note['setHash'],starts=note['validFrom'],expires=note['until'],runs=10,visits=16,
                 build=note['build'],worker=hashlib.sha256(canonical(dict(tree=note['workerTree']))).hexdigest(),
-                workflowHash=note['workflowHash'],stable=list(dict(ROUTES)),releases=[PREVIOUS,DICE_PILOT,DISCOUNT_PILOT,PERCENT_PILOT,SERIAL_37,SERIAL_38,SERIAL_39,SERIAL_40,dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
+                workflowHash=note['workflowHash'],stable=list(dict(ROUTES)),releases=[PREVIOUS,DICE_PILOT,DISCOUNT_PILOT,PERCENT_PILOT,SERIAL_37,SERIAL_38,SERIAL_39,SERIAL_40,PRECHECK_41,dict(head=note['head'],tree=note['controlTree'],number=note['number'])])
 
 
 def page_note(note,index):
@@ -269,8 +289,8 @@ def page_note(note,index):
 def check_ticket(note,ticket,now):
     require(note==reservation(note['head']),'SUBJECT')
     policy=contract(note)
-    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=8,issued=ticket['issued'],
-                  expires=note['until'],release=policy['releases'][8],
+    expected=dict(approval=hashlib.sha256(canonical(policy)).hexdigest(),slot=9,issued=ticket['issued'],
+                  expires=note['until'],release=policy['releases'][9],
                   members=[[i,hashlib.sha256(u.encode()).hexdigest(),1] for i,u in ROUTES])
     require(type(ticket['issued']) is int and note['validFrom']<=ticket['issued']<=now and
             now+1920<note['until'] and canonical(ticket)==canonical(expected),'PILOT_TICKET')
@@ -320,7 +340,7 @@ def official(api,run,note,now,finished=False,allow_queued=False):
     row=api(f'actions/runs/{run}')
     require(row['id']==run and repo(row['repository']) and repo(row['head_repository']) and
             row['workflow_id']==WORKFLOW and row['path']==PATH and row['head_sha']==note['head'] and
-            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==41 and row['run_attempt']==1 and
+            row['head_branch']==BRANCH_PREFIX+note['head'] and row['run_number']==42 and row['run_attempt']==1 and
             row['actor']['id']==row['triggering_actor']['id']==OWNER and row['event']=='push'
             and row['display_title']=='Pagebench v3 serial 58-59-61 '+note['head'] and
             row['status'] in (('completed',) if finished else (('queued','in_progress') if allow_queued else ('in_progress',))),'OFFICIAL_RUN')
@@ -346,7 +366,7 @@ PILOTS = (
 def series_history(note,legacy,run):
     import resume
     require(note==reservation(note['head']) and note['resultSeries']=='PB_STAGING_SPEED_213_V3'
-            and note['pages']==[dict(page=i,url=u) for i,u in ROUTES] and note['pilot']==9 and note['number']==41,'SERIES_BINDING')
+            and note['pages']==[dict(page=i,url=u) for i,u in ROUTES] and note['pilot']==10 and note['number']==42,'SERIES_BINDING')
     remaining,seen,_=resume.summary(legacy)
     require(legacy==resume.history() and remaining>0 and run not in legacy['runs']
             and all(r['kind']!='IN_PROGRESS' for r in legacy['runs'].values()),'PRIOR_HISTORY')
@@ -356,10 +376,10 @@ def series_history(note,legacy,run):
         statuses={k:r['states'][r['selection'].index(ix)] for k,r in legacy['runs'].items() if ix in r['selection']}
         require(ix in seen and statuses=={prior_id:'STORED_READBACK'},'LEGACY_READBACK')
     require([r for r in PRIOR_RUNS if r[3]==BRANCH_PREFIX]==
-            [(i,r['head'],r['number'],BRANCH_PREFIX) for i,r,_ in reversed(SERIAL)]+
+            [(49813408734,PRECHECK_41['head'],41,BRANCH_PREFIX)]+[(i,r['head'],r['number'],BRANCH_PREFIX) for i,r,_ in reversed(SERIAL)]+
             [(i,r['head'],r['number'],BRANCH_PREFIX) for i,r,_,_,_ in reversed(PILOTS)] and
-            contract(note)['releases'][:-1]==[r for _,r,_,_,_ in PILOTS]+[r for _,r,_ in SERIAL] and
-            len(PILOTS)+len(SERIAL)+1==note['pilot'] and run not in {str(i) for i in SPENT},'PILOT_HISTORY')
+            contract(note)['releases'][:-1]==[r for _,r,_,_,_ in PILOTS]+[r for _,r,_ in SERIAL]+[PRECHECK_41] and
+            len(PILOTS)+len(SERIAL)+2==note['pilot'] and run not in {str(i) for i in SPENT},'PILOT_HISTORY')
     current=dict(plan=PLAN,runs={str(i):dict(selection=[ix],states=['STORED_READBACK' if i in (49787229742,49791162847,49795390520,49799803380,49804524143,49808588135) else 'FAILED'],archive=digest,
                  kind='JA_BATCH',head=release['head']) for i,release,ix,_,digest in PILOTS})
     for i,r,items in SERIAL:

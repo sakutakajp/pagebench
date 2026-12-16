@@ -15,6 +15,7 @@ from verdict import ONE,TWO,EXPECTED,observation,committed_pair
 from local182 import admit_child,create,event
 import native_closed
 from closed_queue_exit import NativeExits
+from wait_terminal import WaitTerminal
 from navigation_evidence import project_documents
 from retire import Probe
 from protocol import Wire,SANDBOX
@@ -47,6 +48,10 @@ def run():
     exits=NativeExits()
     class Lab(CurrentCrop,Probe):
         current_fixture=False
+
+        def retire(self):
+            monitor.attach(self.child, self.r.get('_closedNativeExit'))
+            return super().retire()
 
         def call(self,method,params=None,session=None):
             reply=super().call(method,params,session)
@@ -205,6 +210,7 @@ def run():
     print("HISTORY_SANDBOX CLEAN",flush=True)
     current_rows={}
     for role in (*EXPECTED,*CURRENT):
+        monitor=WaitTerminal()
         capture=[];row=service.receipt()
         def factory(*args):
             w=Lab(*args);capture.append(w);return w
@@ -212,12 +218,20 @@ def run():
         try:exits.exercise(role,service,row)
         finally:
             facts=exits.records.get(role,{})
+            verdict,order=monitor.finish(row,facts)
+            print('HISTORY_TERMINAL',role,monitor.manager_result,verdict,order,
+                  'MAIN_ZERO' if monitor.saw_main_zero else 'MAIN_UNCONFIRMED',
+                  'STDERR_SHARED_DEVNULL',flush=True)
+            if monitor.relative_us is not None:
+                print('HISTORY_WAIT_US',role,*monitor.relative_us,flush=True)
             print("HISTORY_EXIT",role,json.dumps({k:facts.get(k) for k in
                   ("observation","result","mainCode","mainStatus","waitCode","waitStatus","closeAck","closeEof")}),flush=True)
             print("HISTORY_RETIRE",role,row.get("unit_exit"),row.get("unit_collected"),row.get("root_removed"),flush=True)
         require(len(capture)==1 and row["binary"]==producer.BINARY and row["chrome"]=="Chrome/158.0.8127.107" and
                 all(row[k] is True for k in ("inside_boundary","page_bound","renderer_sandbox","clean_protocol","unit_collected","root_removed"))
                 and row["unit_exit"]=="CLEAN" and all(row["shutdown"][k] is True for k in ("disposeAck","contextsEmpty","inventoryEmpty","rootSelf","ack","eof")),"CLEANUP")
+        require(verdict=='NORMAL_TERMINAL' and facts.get('waitCode')=='WAIT_ZERO'
+                and facts.get('waitStatus')==0, "TERMINAL_UNCONFIRMED")
         result=capture[0].result
         if role in CURRENT:
             current_rows[role]=dict(label=result["label"],collected=True)
