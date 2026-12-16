@@ -1,5 +1,5 @@
 name: Pagebench campaign
-run-name: Pagebench v3 serial 164-169 ${{ github.sha }}
+run-name: Pagebench v3 serial 165-167-168 ${{ github.sha }}
 on:
   push:
     branches: ['diag/pagebench-series-v3/fixed-*']
@@ -16,7 +16,7 @@ jobs:
       github.event.created == true && github.event.deleted == false && github.event.forced == false &&
       github.event.before == '0000000000000000000000000000000000000000' &&
       github.event.after == github.sha && github.event.head_commit.id == github.sha &&
-      github.run_number == 37 && github.run_attempt == 1
+      github.run_number == 38 && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     permissions:
@@ -169,21 +169,30 @@ jobs:
         env:
           PB_HOSTED: ${{ runner.environment }}
         run: /usr/bin/python3 -I -B tools/sitemap-series/runner.py --pilot
-      - name: Publish bounded pilot coverage and individual sealed reports 164
+      - name: Publish bounded pilot coverage and individual sealed reports 165
         if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-speed213-v3-164
-          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/164/
+          name: pagebench-staging-speed213-v3-165
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/165/
           if-no-files-found: error
           retention-days: 7
           overwrite: false
-      - name: Publish bounded pilot coverage and individual sealed reports 169
+      - name: Publish bounded pilot coverage and individual sealed reports 167
         if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: pagebench-staging-speed213-v3-169
-          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/169/
+          name: pagebench-staging-speed213-v3-167
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/167/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false
+      - name: Publish bounded pilot coverage and individual sealed reports 168
+        if: ${{ !cancelled() && steps.native.outcome == 'success' && steps.jit.outcome == 'success' && (steps.pilot.outcome == 'success' || steps.pilot.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pagebench-staging-speed213-v3-168
+          path: ${{ runner.temp }}/pagebench-staging-${{ github.run_id }}/reports/168/
           if-no-files-found: error
           retention-days: 7
           overwrite: false
