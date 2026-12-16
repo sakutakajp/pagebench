@@ -29,7 +29,7 @@ V3_SERIAL_37 = '9d8078cd8f9a701d0ab67f283fbb3c60339006b0'
 V3_SERIAL_38 = 'ea7233262ec6140ac68cf1d37f413ec9383066a6'
 V3_SERIAL_39 = 'a279c8845a1d1986852f38da3cebb30db87a4603'
 V3_SERIAL_40 = '1e4e876b142111bb772323d11bb225f3adffb027'
-ACTIVE_TREE = '143041f4c0b8cf3843bdc67d9bf9860e1b575676'
+ACTIVE_TREE = '71ed20190f079bfdfde60d4b80ffc8297ab33fe7'
 V3_BASE_TREE = 'c110a6f5c2f6442baad62345cae72e232b991ef5'
 QUEUE_FINAL_TREE = '4b0fb00b9043e5cacdb0b36ab1e1f7d8beb4d3ea'
 PATCH = '91ba711bb2c4acdfbe5a22670cecbd3bbc303f3235a701dc3ec96624627d28c7'
@@ -140,8 +140,8 @@ def activate():
     require(hashlib.sha256(delta).hexdigest()=='a8360e3b5ce0da88fe96442b8d27b857326d0dcee0da8568cbec29fd11d54205','LIST_THREE')
     git('apply','--index','-',data=delta)
     require(git('write-tree')==V3_SERIAL_40,'V3_SERIAL_40')
-    delta=(HERE/'list-58-59-61.patch').read_bytes()
-    require(hashlib.sha256(delta).hexdigest()=='d855b86fb0101adda21447bccebc603fb53ca7d80cd5d2642a253d4031b6616f','LIST_58_59_61')
+    delta=(HERE/'list-62-63-64.patch').read_bytes()
+    require(hashlib.sha256(delta).hexdigest()=='1eeacbe51a5f260960a6b9516f48f4e32944a8104aae18e7cf2edeeaa54e3560','LIST_62_63_64')
     git('apply','--index','-',data=delta)
     source_check(True)
 

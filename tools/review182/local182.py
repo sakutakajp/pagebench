@@ -56,7 +56,7 @@ def admit_child():
     expected=reservation(head)
     bind_worker(expected)
     args=sys.argv[1:]
-    require(args in (['--closed'],['--pilot'],['--page', '58'],['--page', '59'],['--page', '61']),'SINGLE_PAGE')
+    require(args in (['--closed'],['--pilot'],['--page', '62'],['--page', '63'],['--page', '64']),'SINGLE_PAGE')
     stage='prepare' if args==['--closed'] else 'admit'
     record=json.loads(note_path(env,run,stage).read_bytes())
     deadline=record['until']
